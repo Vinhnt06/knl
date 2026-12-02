@@ -197,3 +197,4 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
 - Thêm nút **AI soạn tất cả N ý còn thiếu** (mục Không sót và bước Lưu).
 - AI lỗi hoặc chưa nối thì báo lỗi và cho thử lại, không tự sinh khung từ kho mẫu.
 - **Khung của riêng từng người (2026-12-02):** mỗi khung Chuyên môn ghi người tạo, chỉ người đó và quản trị viên thấy. Khung Cốt lõi dùng chung, chỉ quản trị viên tạo và sửa; người dùng thường chỉ xem và tải. Bảng đối chiếu trùng chỉ so với khung của chính mình và Cốt lõi, nên hai người cùng đặt tên năng lực giống nhau ở hai khung riêng không bị chặn lẫn nhau.
+- **Xuất file nhiều định dạng (2026-12-02):** sau khi lưu, tải về dạng **Excel (.xlsx)**, **Word (.docx)**, **CSV**, **JSON** hoặc **PDF (in)**, kèm hoặc không kèm khung Cốt lõi. Vẫn đúng 6 cột. Excel có thêm sheet Thông tin (khung, loại, phiên bản, nguồn đã dùng), gộp ô tên và định nghĩa theo từng năng lực, cố định dòng tiêu đề. Word in ngang khổ A4. File dựng ngay trong trình duyệt.
