@@ -196,3 +196,4 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
 - **Gen lại: yêu cầu không còn bắt buộc** (để trống thì AI tự viết lại tốt hơn; bấm gợi ý là chạy ngay). Đã bỏ nút "Xem lệnh sẽ gửi AI" ở từng năng lực và nút "AI hỏi để viết đúng hơn" ở từng level (xem lệnh ở Quy tắc AI → Lệnh gửi AI). Các mục 5 và "Từ mơ hồ" ở trên về Gen lại bắt buộc ghi yêu cầu nay không còn đúng.
 - Thêm nút **AI soạn tất cả N ý còn thiếu** (mục Không sót và bước Lưu).
 - AI lỗi hoặc chưa nối thì báo lỗi và cho thử lại, không tự sinh khung từ kho mẫu.
+- **Khung của riêng từng người (2026-12-02):** mỗi khung Chuyên môn ghi người tạo, chỉ người đó và quản trị viên thấy. Khung Cốt lõi dùng chung, chỉ quản trị viên tạo và sửa; người dùng thường chỉ xem và tải. Bảng đối chiếu trùng chỉ so với khung của chính mình và Cốt lõi, nên hai người cùng đặt tên năng lực giống nhau ở hai khung riêng không bị chặn lẫn nhau.

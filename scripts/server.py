@@ -705,8 +705,8 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 )
                 return
             if path_only == "/api/state":
-                self._need_user()
-                self._send_json(HTTPStatus.OK, {"ok": True, **auth.read_state()})
+                user = self._need_user()
+                self._send_json(HTTPStatus.OK, {"ok": True, **auth.filter_state(auth.read_state(), user["username"], user["role"] == "admin")})
                 return
             if path_only == "/api/users":
                 self._need_user(admin=True)
@@ -834,7 +834,11 @@ class KNLHandler(SimpleHTTPRequestHandler):
             if user["mustChange"]:
                 raise AuthError(403, "Cần đổi mật khẩu trước.")
             body = self._read_body()
-            new = auth.write_state(int(body.get("baseVersion", -1)), body.get("data"), user["role"] == "admin")
+            admin = user["role"] == "admin"
+            try:
+                new = auth.write_state(int(body.get("baseVersion", -1)), body.get("data"), admin, user["username"])
+            except auth.StateConflict as exc:
+                raise auth.StateConflict(auth.filter_state(exc.current, user["username"], admin))
             self._send_json(HTTPStatus.OK, {"ok": True, "version": new["version"]})
             return
         if path == "/api/users" and method == "POST":

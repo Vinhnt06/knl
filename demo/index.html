@@ -1578,7 +1578,7 @@ function createFrame() {
   const F0 = form();
   if (formProblems().length) return null;
   const core = F0.type === "core";
-  const f = { id: uid(), type: F0.type, name: frameName(F0), dept: core ? "" : F0.dept.trim(), pos: core ? "" : F0.pos.trim(), senior: core ? "" : F0.senior.trim(), sel: selection(), items: [], skip: {}, keep: {}, removed: [], chat: [], versions: [], created: nowStamp() };
+  const f = { id: uid(), owner: AUTH.user.username, type: F0.type, name: frameName(F0), dept: core ? "" : F0.dept.trim(), pos: core ? "" : F0.pos.trim(), senior: core ? "" : F0.senior.trim(), sel: selection(), items: [], skip: {}, keep: {}, removed: [], chat: [], versions: [], created: nowStamp() };
   const g = generate(f);
   f.items = g.items; f.skip = g.skip; f.levels = { ...F0.levels }; f.srcVer = verMap(f.sel);
   const answered = applyAnswers(f, analysis(f.type, F0, f.sel), F0.answers);
@@ -2141,7 +2141,7 @@ async function createFrameAI(type) {
   const F0 = form();
   if (formProblems().length) return;
   const core = type === "core", sel = selection(), an = analysis(type, F0, sel);
-  const f = { id: uid(), type, name: frameName(F0), dept: core ? "" : F0.dept.trim(), pos: core ? "" : F0.pos.trim(), senior: core ? "" : F0.senior.trim(), sel, items: [], skip: {}, keep: {}, removed: [], chat: [], versions: [], created: nowStamp() };
+  const f = { id: uid(), owner: AUTH.user.username, type, name: frameName(F0), dept: core ? "" : F0.dept.trim(), pos: core ? "" : F0.pos.trim(), senior: core ? "" : F0.senior.trim(), sel, items: [], skip: {}, keep: {}, removed: [], chat: [], versions: [], created: nowStamp() };
   R.busy = { type, steps: [`Đọc ${sel.length} nguồn và câu trả lời`, `Gửi lệnh cho ${aiProviderLabel()}`, "Kiểm tra luật và chuẩn đầu ra"], n: 1 };
   render();
   try {
@@ -2323,8 +2323,14 @@ const flashView = () => R.flash ? `<div class="flash pop" role="status">${note("
    ===================================================================== */
 const STEPS = ["Chọn nguồn", "Phân tích level", "Soạn &amp; chỉnh", "Lưu"];
 const typeHead = (type, right = "") => `<header class="typehead ${type} rv"><div><span class="who-tag">${ic("user")}Người dùng</span><h1>Khung ${TYPES[type].label}</h1><p>${TYPES[type].about}</p></div>${right ? `<div class="row">${right}</div>` : ""}</header>`;
+/* Cốt lõi chỉ quản trị viên sửa; khung Chuyên môn chỉ người tạo (quản trị viên sửa được tất cả) */
+const canEdit = f => !!AUTH.user && (AUTH.user.role === "admin" || (f.type !== "core" && f.owner === AUTH.user.username));
 function pageFrames(type) {
   if (R.busy && R.busy.type === type) return `${typeHead(type)}<section class="panel pad"><h2 class="h3">AI đang soạn khung</h2><ul class="prog" aria-live="polite">${R.busy.steps.map((t, i) => { const st = i < R.busy.n ? "done" : i === R.busy.n ? "now" : ""; return `<li class="${st}"><span class="mk">${st === "done" ? ic("check") : ""}</span>${esc(t)}</li>`; }).join("")}</ul></section>`;
+  if (type === "core" && AUTH.user.role !== "admin") {
+    const g = S.frames.find(x => x.type === "core" && x.versions.length);
+    return g ? pageDetail(g) : `${typeHead("core")}<section class="panel">${empty("seal", "Chưa có khung Cốt lõi", "Khung Cốt lõi do quản trị viên tạo cho cả công ty. Khi có, bạn sẽ xem và tải ở đây.")}</section>`;
+  }
   const f = frameById(S.cur[type]);
   if (f) return S.step[type] === 3 ? stepSave(f) : stepEdit(f);
   if (type === "core") { const g = S.frames.find(x => x.type === "core"); return g ? pageDetail(g) : pageDraft("core"); }
@@ -2594,16 +2600,17 @@ function pageMine() {
   if (v0) return pageDetail(v0);
   const list = S.frames.filter(f => R.mineFilter === "all" || f.type === R.mineFilter);
   const count = k => S.frames.filter(f => k === "all" || f.type === k).length;
-  return `${head("Người dùng", "Khung của tôi", "Mọi khung bạn đã tạo, ngày tạo và lịch sử từng phiên bản.", btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p"))}
+  return `${head("Người dùng", "Khung của tôi", (AUTH.user.role === "admin" ? "Khung của mọi người, ngày tạo và lịch sử từng phiên bản." : "Khung bạn đã tạo và khung Cốt lõi chung, ngày tạo và lịch sử từng phiên bản."), btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p"))}
   <section class="panel">${S.frames.length ? `<div class="filters"><div class="seg">${[["all", "Tất cả"], ["core", "Cốt lõi"], ["cm", "Chuyên môn"]].map(([k, n]) => btn("mine-filter", `${n} <span class="mono">${count(k)}</span>`, k, "", `aria-pressed="${R.mineFilter === k}"`)).join("")}</div></div>
-    ${list.length ? `<div class="tw" style="border:0;border-radius:0"><table class="tbl" style="min-width:860px"><thead><tr><th style="min-width:210px">Tên khung</th><th>Loại</th><th>Áp dụng</th><th>Ngày tạo</th><th>Lưu gần nhất</th><th>Trạng thái</th></tr></thead><tbody>${list.map(x => { const [t, c] = frameStatus(x), v = latest(x); return `<tr><td>${btn("view", esc(x.name || "(chưa đặt tên)"), x.id, "linkbtn")}</td><td>${kindBadge(x.type)}</td><td>${scopeLine(x)}</td><td class="small">${fmtStamp(x.created)}</td><td class="small">${v ? `${fmtStamp(v.at)}<div class="muted">v${v.v}</div>` : `<span class="muted">Chưa lưu</span>`}</td><td><span class="tag ${c}">${t}</span></td></tr>`; }).join("")}</tbody></table></div>` : empty("clock", "Chưa có khung loại này", "Đổi bộ lọc, hoặc tạo khung mới.")}` : empty("clock", "Bạn chưa tạo khung nào", "Khung bạn tạo sẽ nằm ở đây cùng ngày tạo và lịch sử.", `${btn("sec", "Tạo khung Cốt lõi", "core")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`)}</section>`;
+    ${list.length ? `<div class="tw" style="border:0;border-radius:0"><table class="tbl" style="min-width:860px"><thead><tr><th style="min-width:210px">Tên khung</th><th>Loại</th><th>Áp dụng</th><th>Ngày tạo</th><th>Lưu gần nhất</th><th>Trạng thái</th></tr></thead><tbody>${list.map(x => { const [t, c] = frameStatus(x), v = latest(x); return `<tr><td>${btn("view", esc(x.name || "(chưa đặt tên)"), x.id, "linkbtn")}</td><td>${kindBadge(x.type)}</td><td>${scopeLine(x)}${AUTH.user.role === "admin" && x.owner ? `<div class="small muted">Người tạo: ${esc(x.owner)}</div>` : ""}</td><td class="small">${fmtStamp(x.created)}</td><td class="small">${v ? `${fmtStamp(v.at)}<div class="muted">v${v.v}</div>` : `<span class="muted">Chưa lưu</span>`}</td><td><span class="tag ${c}">${t}</span></td></tr>`; }).join("")}</tbody></table></div>` : empty("clock", "Chưa có khung loại này", "Đổi bộ lọc, hoặc tạo khung mới.")}` : empty("clock", "Bạn chưa tạo khung nào", "Khung bạn tạo sẽ nằm ở đây cùng ngày tạo và lịch sử.", `${btn("sec", "Tạo khung Cốt lõi", "core")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`)}</section>`;
 }
 function pageDetail(f) {
   const v = f.versions.find(x => x.v === R.ver) || latest(f), prev = v && f.versions.find(x => x.v === v.v - 1), d = v && versionDiff(prev, v), rn = reviewNotes(f), [t, c] = frameStatus(f);
-  const del = btn("fw-del", `${ic("trash")}${R.arm === `del:${f.id}` ? "Bấm lần nữa để xóa cả lịch sử" : "Xóa khung"}`, f.id, "btn btn-q btn-danger");
-  const actions = `<span class="tag ${c}">${t}</span>${btn("edit", `${ic("edit")}${v ? "Sửa khung" : "Soạn tiếp"}`, f.id, "btn btn-p")}`;
+  const mine = canEdit(f);
+  const del = mine ? btn("fw-del", `${ic("trash")}${R.arm === `del:${f.id}` ? "Bấm lần nữa để xóa cả lịch sử" : "Xóa khung"}`, f.id, "btn btn-q btn-danger") : "";
+  const actions = `<span class="tag ${c}">${t}</span>${mine ? btn("edit", `${ic("edit")}${v ? "Sửa khung" : "Soạn tiếp"}`, f.id, "btn btn-p") : ""}`;
   return `${f.type === "core" && S.ui.sec === "core" ? typeHead("core", actions) : head(btn("home", `${ic("left")}Khung của tôi`, "", "linkbtn"), esc(f.name || "(chưa đặt tên)"), scopeLine(f), `${kindBadge(f.type)}${actions}`)}
-  <p class="born small muted">${ic("clock")}Tạo ngày <b>${fmtStamp(f.created)}</b> · ${f.versions.length} phiên bản đã lưu</p>
+  <p class="born small muted">${ic("clock")}Tạo ngày <b>${fmtStamp(f.created)}</b> · ${f.versions.length} phiên bản đã lưu${AUTH.user.role === "admin" && f.owner ? ` · Người tạo: <b>${esc(f.owner)}</b>` : ""}</p>
   ${rn.length ? `<div style="margin-bottom:14px">${note("n-yellow", "warn", "Cần rà soát", `<p>${rn.map(esc).join(" ")} Bấm “Sửa khung” để cập nhật.</p>`)}</div>` : ""}
   ${!v ? `<section class="panel">${empty("edit", "Chưa lưu phiên bản nào", "Khung đang là bản nháp.", del)}</section>` : `<div class="hist">
     <aside class="panel vlist" aria-label="Lịch sử phiên bản">${f.versions.slice().reverse().map(x => `<button type="button" data-act="ver" data-a="${x.v}" aria-pressed="${x.v === v.v}"><span class="mono">v${x.v}</span><span class="two-l"><small>Lưu ${fmtStamp(x.at)}</small>${x.note ? `<small class="strong">${esc(x.note)}</small>` : ""}</span>${x === latest(f) ? `<span class="tag t-green">Mới nhất</span>` : ""}</button>`).join("")}</aside>
@@ -2835,7 +2842,7 @@ const ACT = {
     const n = selection().length, F0 = S.forms[type], used = analysis(type, F0, selection()).questions.some(q => answerOk(F0.answers[q.id]));
     runBusy(type, [`Đọc ${n} nguồn`, "Gom các ý cùng chủ đề", ...(used ? ["Đưa câu trả lời của bạn vào đúng level"] : []), "Đặt tên năng lực, viết định nghĩa và 3 level", "Kiểm tra trùng và sót"], () => { R.add = newAdd(); R.open = {}; R.board = "table"; createFrame(); });
   },
-  edit(id) { const f = frameById(id); if (!f) return; leave(); R.open = {}; R.board = "table"; S.ui.sec = f.type; S.cur[f.type] = id; S.step[f.type] = 2; render(true); scrollTop(); },
+  edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; R.board = "table"; S.ui.sec = f.type; S.cur[f.type] = id; S.step[f.type] = 2; render(true); scrollTop(); },
   analyze() { R.createErr = ""; const t = S.ui.sec; if (!TYPES[t] || formProblems().length) return; R.add = newAdd(); R.flash = ""; S.forms[t].stage = 2; render(true); scrollTop(); if (aiActive()) runAnalyzeAI(t); },
   "analyze-ai"(t) { if (TYPES[t] && aiActive()) runAnalyzeAI(t); },
   more() { R.more = !R.more; const f = cur(); if (R.more && f && aiActive()) runMoreAI(f); else { R.moreAI = null; render(); } },
@@ -2943,7 +2950,7 @@ const ACT = {
   view(id) { const f = frameById(id); if (!f) return; leave(); if (S.cur[f.type] === id) S.cur[f.type] = null; S.ui.sec = "mine"; S.view = id; R.ver = null; render(true); scrollTop(); },
   ver(v) { R.ver = +v; R.arm = null; render(); },
   restore(a) { const [id, v] = split(a), f = frameById(id); if (!f || !armed(`restore:${v}`)) return; restoreVersion(f, +v); ACT.edit(f.id); },
-  "fw-del"(id) { const f = frameById(id); if (!f || !armed(`del:${id}`)) return; S.frames = S.frames.filter(x => x.id !== id); delete S.forms.cm.pick[`fw:${id}`]; if (S.cur[f.type] === id) S.cur[f.type] = null; S.view = null; render(true); scrollTop(); },
+  "fw-del"(id) { const f = frameById(id); if (!f || !canEdit(f) || !armed(`del:${id}`)) return; S.frames = S.frames.filter(x => x.id !== id); delete S.forms.cm.pick[`fw:${id}`]; if (S.cur[f.type] === id) S.cur[f.type] = null; S.view = null; render(true); scrollTop(); },
   "a-dcreset"() { S.cfg.dauChi = { ...DAU_CHI }; render(); },
   "a-chipdel"(a) { const [kind, lv, i] = split(a), B = S.cfg.rules; (kind === "verb" ? B.verbs[lv] : kind === "vague" ? B.vague : kind === "wide" ? S.cfg.ask.wide : B.high).splice(+i, 1); render(); },
   "a-verbadd"(lv) { addChip(S.cfg.rules.verbs[lv], R.a.verbIn[lv] || ""); R.a.verbIn[lv] = ""; render(); },

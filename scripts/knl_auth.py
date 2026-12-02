@@ -419,7 +419,7 @@ def read_state() -> dict[str, Any]:
         return _read_json(STATE_FILE, {"version": 0, "data": None})
 
 
-def write_state(base_version: int, data: Any, is_admin: bool) -> dict[str, Any]:
+def write_state(base_version: int, data: Any, is_admin: bool, username: str = "") -> dict[str, Any]:
     """Lưu dữ liệu chung nếu người gửi đang giữ bản mới nhất; sai phiên bản thì báo xung đột."""
     if not isinstance(data, dict):
         raise AuthError(400, "Dữ liệu không hợp lệ.")
@@ -435,12 +435,46 @@ def write_state(base_version: int, data: Any, is_admin: bool) -> dict[str, Any]:
             # Nguồn (tài liệu) chỉ quản trị viên được tải, sửa, xóa
             if _docs_key(data.get("docs")) != _docs_key(cur["data"].get("docs")):
                 raise AuthError(403, "Chỉ quản trị viên được tải, sửa hoặc xóa tài liệu nguồn.")
+        data = dict(data, frames=_merge_frames(cur.get("data"), data.get("frames"), is_admin, username))
         new = {"version": cur["version"] + 1, "data": data}
         raw = json.dumps(new, ensure_ascii=False)
         if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
             raise AuthError(413, "Dữ liệu quá lớn.")
         _write_json(STATE_FILE, new)
         return new
+
+
+def visible_frame(username: str, frame: dict[str, Any]) -> bool:
+    """Khung Cốt lõi dùng chung cho mọi người; khung Chuyên môn chỉ người tạo (và quản trị viên) thấy."""
+    return frame.get("type") == "core" or frame.get("owner") == username
+
+
+def filter_state(state: dict[str, Any], username: str, is_admin: bool) -> dict[str, Any]:
+    if is_admin or not isinstance(state.get("data"), dict):
+        return state
+    data = dict(state["data"])
+    data["frames"] = [f for f in (data.get("frames") or []) if visible_frame(username, f)]
+    return {**state, "data": data}
+
+
+def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> list[dict[str, Any]]:
+    cur_frames = [f for f in ((cur_data or {}).get("frames") or []) if isinstance(f, dict)]
+    cur_by_id = {f.get("id"): f for f in cur_frames}
+    sent = [f for f in (sent or []) if isinstance(f, dict)]
+    if is_admin:
+        # Khung mới chưa có người tạo thì ghi tên người gửi
+        return [f if (f.get("owner") or f.get("id") in cur_by_id) else dict(f, owner=username) for f in sent]
+    out: list[dict[str, Any]] = []
+    for f in sent:
+        if f.get("type") == "core":
+            continue  # Cốt lõi chỉ quản trị viên sửa: bản của người dùng thường bị bỏ qua
+        old = cur_by_id.get(f.get("id"))
+        if old is not None and old.get("owner") != username:
+            raise AuthError(403, "Bạn không sửa được khung của người khác.")
+        out.append(dict(f, owner=username))
+    cores = [f for f in cur_frames if f.get("type") == "core"]
+    others = [f for f in cur_frames if f.get("type") != "core" and f.get("owner") != username]
+    return out + cores + others
 
 
 def _docs_key(docs: Any) -> str:
