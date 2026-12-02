@@ -431,12 +431,22 @@ def write_state(base_version: int, data: Any, is_admin: bool) -> dict[str, Any]:
             # Quy tắc AI do quản trị viên đặt; người dùng thường không được đổi
             if json.dumps(data.get("cfg"), sort_keys=True) != json.dumps(cur["data"].get("cfg"), sort_keys=True):
                 raise AuthError(403, "Chỉ quản trị viên được đổi quy tắc AI.")
+        if not is_admin and cur.get("data") is not None:
+            # Nguồn (tài liệu) chỉ quản trị viên được tải, sửa, xóa
+            if _docs_key(data.get("docs")) != _docs_key(cur["data"].get("docs")):
+                raise AuthError(403, "Chỉ quản trị viên được tải, sửa hoặc xóa tài liệu nguồn.")
         new = {"version": cur["version"] + 1, "data": data}
         raw = json.dumps(new, ensure_ascii=False)
         if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
             raise AuthError(413, "Dữ liệu quá lớn.")
         _write_json(STATE_FILE, new)
         return new
+
+
+def _docs_key(docs: Any) -> str:
+    keep = ("id", "name", "type", "pos", "dept", "ver", "at", "lines", "history")
+    rows = [{k: d.get(k) for k in keep} for d in (docs or []) if isinstance(d, dict)]
+    return json.dumps(sorted(rows, key=lambda r: str(r["id"])), sort_keys=True, ensure_ascii=False)
 
 
 class StateConflict(Exception):

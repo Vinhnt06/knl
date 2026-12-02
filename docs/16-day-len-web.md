@@ -10,7 +10,7 @@
 | Tạo tài khoản | Quản trị viên: web → **Quản trị viên → Tài khoản**. Hệ thống sinh mật khẩu tạm, hiện **một lần**; người dùng bị buộc đổi ở lần đăng nhập đầu. |
 | Quên mật khẩu | Quản trị viên bấm **Đặt lại mật khẩu** (sinh mật khẩu tạm mới). Chưa có gửi email. |
 | Chống đoán mật khẩu | Sai 5 lần trong 10 phút thì khóa 10 phút (theo tên + địa chỉ máy). |
-| Phân quyền | Quản trị viên: Nguồn, Tài khoản, Quy tắc AI. Người dùng: tạo khung Cốt lõi, Chuyên môn, xem lịch sử. Máy chủ từ chối người dùng thường đổi Quy tắc AI. |
+| Phân quyền | Quản trị viên: Nguồn, Tài khoản, Quy tắc AI. Người dùng: tạo khung Cốt lõi, Chuyên môn, xem lịch sử. Máy chủ từ chối người dùng thường đổi Quy tắc AI và tải, sửa, xóa tài liệu nguồn. |
 | Dữ liệu chung | Nguồn, khung, quy tắc lưu ở máy chủ (`data/state.json`), mọi người thấy cùng dữ liệu. Phần đang soạn dở của từng người lưu riêng ở trình duyệt. |
 | Hai người cùng sửa | Web tự ghép theo từng tài liệu/khung. Cùng sửa **một** khung cùng lúc thì bản lưu sau thắng. |
 | Khóa API AI | Chỉ nằm ở biến môi trường của máy chủ. Gọi AI bắt buộc đăng nhập. |

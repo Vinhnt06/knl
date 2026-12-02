@@ -70,6 +70,7 @@ h1,h2,h3{text-wrap:balance}
 .tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:1px 8px;border-radius:9999px;white-space:nowrap;background:var(--surface-2);color:var(--muted);line-height:1.7}
 .tag .i{width:12px;height:12px}
 .t-red{background:var(--red-bg);color:var(--red)} .t-blue{background:var(--blue-bg);color:var(--blue)}
+.nonadmin [data-act="add-open"],.nonadmin [data-act="doc-new"],.nonadmin [data-act="doc-del"],.nonadmin .srcpanel .add-note{display:none!important}
 .ubox{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
 .ubox .who{font-weight:600} .ubox .sv{color:var(--muted,#6b7280);font-size:12px}
 .login{max-width:380px;margin:72px auto;padding:0 16px} .login h1{font-size:22px;margin:0 0 4px} .login .fld{margin-top:12px}
@@ -2414,7 +2415,7 @@ function stepChoose(type) {
     <div class="row between"><h2 class="h2">${core ? "Nguồn của công ty" : "2. Tài liệu"} <span class="tag">${sel.length} đang chọn</span></h2>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-sm")}</div>
     <p class="small muted" style="margin:0 0 10px">${core ? "Chỉ nhận tài liệu toàn công ty: Giá trị văn hóa, Chiến lược. JD và KPI thuộc khung Chuyên môn." : "Tài liệu đúng vị trí và tài liệu dùng chung đã được chọn sẵn."}</p>
     ${flashView()}${R.add.open ? addForm() : ""}
-    ${!docs.length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", "Tải tài liệu lên (.docx, .xlsx, .txt, .csv). Quản trị viên tải ở mục Nguồn.", `${btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`) : ""}
+    ${!docs.length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", (AUTH.user && AUTH.user.role !== "admin" ? "Nhờ quản trị viên tải tài liệu ở mục Nguồn." : "Tải tài liệu lên (.docx, .xlsx, .txt, .csv). Quản trị viên tải ở mục Nguồn."), `${btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`) : ""}
     ${core ? (docs.length ? `<div class="slist">${docs.map(d => docRow(d)).join("")}</div>` : "") : (docs.length || F0.pos.trim() ? netPick(F0) : "")}
     ${dup ? `<div style="margin-top:12px">${note("n-yellow", "warn", core ? "Cả công ty chỉ có một khung Cốt lõi" : "Đã có khung cùng vị trí và thâm niên", `<p>“${esc(dup.name)}”. Sửa khung đó sẽ lưu thành phiên bản mới.</p><div class="row" style="margin-top:8px">${btn("edit", `${ic("edit")}Sửa khung đó`, dup.id, "btn btn-sm")}${core ? "" : btn("f-dupok", F0.dupOk ? `${ic("check")}Sẽ tạo khung riêng` : "Vẫn tạo khung riêng", "", `btn btn-sm ${F0.dupOk ? "on" : ""}`)}</div>`)}</div>` : ""}
     <div class="unav stick">${probs.length ? `<span class="hint">${esc(probs[0])}</span>` : lack ? `<span class="hint wa">${ic("warn")} ${esc(lack)}</span>` : `<span class="hint">File xuất ra có đủ 6 cột. ${aiActive() ? `Đang nối AI thật (${esc(aiProviderLabel())}).` : "Đang chạy chế độ giả lập (chưa nối AI thật)."}</span>`}${btn("analyze", `Tiếp: Phân tích level ${ic("right")}`, "", "btn btn-p", probs.length ? "disabled" : "")}</div>
@@ -3016,6 +3017,7 @@ document.addEventListener("click", e => {
   if (R.arm && !keepArm) { R.arm = null; if (!el) { if (!e.target.closest("label")) render(); return; } }
   if (!el || el.disabled) return;
   const fn = ACT[el.dataset.act];
+  if (["add-open", "add-save", "doc-new", "doc-del"].includes(el.dataset.act) && AUTH.user && AUTH.user.role !== "admin") return;
   if (fn) { fn(el.dataset.a, el); save(); }
 });
 function handleField(el, noRender) {
@@ -3064,6 +3066,7 @@ async function api(method, url, body) {
   return { ok: res.ok && j.ok !== false, status: res.status, body: j };
 }
 function updateUserBox() {
+  document.body.classList.toggle("nonadmin", !!AUTH.user && AUTH.user.role !== "admin");
   const el = $("user-box"); if (!el) return;
   if (!AUTH.user) { el.innerHTML = ""; return; }
   const st = { saving: "Đang lưu…", saved: "Đã lưu", offline: "Chưa lưu được, đang thử lại" }[AUTH.status] || "";
@@ -3155,7 +3158,8 @@ function mergeById(L, Sv, B) {
 function mergeShared(server) {
   const sd = server.data || {}, base = SYNC.base || {};
   const out = {};
-  ["docs", "frames"].forEach(k => { out[k] = mergeById(S[k] || [], sd[k] || [], base[k] || []); });
+  out.frames = mergeById(S.frames || [], sd.frames || [], base.frames || []);
+  out.docs = AUTH.user.role === "admin" ? mergeById(S.docs || [], sd.docs || [], base.docs || []) : (sd.docs || S.docs || []);
   ["cfg", "parked"].forEach(k => { out[k] = jsEq(S[k], base[k]) && sd[k] !== undefined ? sd[k] : S[k]; });
   out.codes = { ...(sd.codes || {}), ...(S.codes || {}) };
   out.seq = Math.max(sd.seq || 0, S.seq || 0);
@@ -3166,7 +3170,10 @@ function mergeShared(server) {
 }
 function dataToPush() {
   const d = sharedOf(S);
-  if (AUTH.user.role !== "admin" && SYNC.base && SYNC.base.cfg) d.cfg = SYNC.base.cfg;   /* quy tắc AI chỉ quản trị viên đổi */
+  if (AUTH.user.role !== "admin" && SYNC.base) {                                          /* quy tắc AI và nguồn chỉ quản trị viên đổi */
+    if (SYNC.base.cfg) d.cfg = SYNC.base.cfg;
+    if (SYNC.base.docs) d.docs = SYNC.base.docs;
+  }
   return d;
 }
 function scheduleSync() {
