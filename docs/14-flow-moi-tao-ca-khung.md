@@ -18,7 +18,7 @@ NGƯỜI DÙNG
      └─▶ Khung của tôi  ◀────┘ ngày tạo, lịch sử; (5) khung Chuyên môn dùng lại làm nguồn
 ```
 
-Chưa phân quyền: ai cũng vào được cả hai khu.
+**Đã có đăng nhập và phân quyền (2026-12-02), xem `docs/16`.** Quản trị viên: Nguồn, Tài khoản, Quy tắc AI. Người dùng: tạo và xem khung. Máy chủ chỉ chặn người dùng thường đổi Quy tắc AI; tải, sửa, xóa nguồn và khung của nhau thì chưa chặn.
 
 ## 2. Hai loại khung, tách bạch
 
@@ -189,3 +189,10 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
 - **Bỏ chat với AI.** Mỗi năng lực có **Gen lại**: chọn phần (cả năng lực, định nghĩa, Level 1–3) và **bắt buộc ghi yêu cầu**. Xem được lệnh sẽ gửi AI. Lời của AI hiện thành một dòng trên khung.
 - **Từ mơ hồ không được có trong khung**: là lỗi chặn lưu, không giữ kèm lý do được; câu trả lời và yêu cầu gen lại có từ mơ hồ cũng không được dùng.
 - **Lệnh gửi AI**: màn mới trong Quy tắc AI và file `config/ai-rules.json`. Chi tiết ở `docs/15-noi-gemini.md`.
+
+## 13. Thay đổi 2026-12-02 (làm thật)
+
+- Bỏ chữ demo và tài liệu mẫu; dữ liệu chung nằm ở máy chủ (Supabase), phần đang soạn dở nằm ở trình duyệt từng người.
+- **Gen lại: yêu cầu không còn bắt buộc** (để trống thì AI tự viết lại tốt hơn; bấm gợi ý là chạy ngay). Đã bỏ nút "Xem lệnh sẽ gửi AI" ở từng năng lực và nút "AI hỏi để viết đúng hơn" ở từng level (xem lệnh ở Quy tắc AI → Lệnh gửi AI). Các mục 5 và "Từ mơ hồ" ở trên về Gen lại bắt buộc ghi yêu cầu nay không còn đúng.
+- Thêm nút **AI soạn tất cả N ý còn thiếu** (mục Không sót và bước Lưu).
+- AI lỗi hoặc chưa nối thì báo lỗi và cho thử lại, không tự sinh khung từ kho mẫu.

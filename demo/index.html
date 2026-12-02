@@ -1941,7 +1941,7 @@ function systemText(task) {
     `2. Phân biệt 3 level:\n${lv}`,
     `3. Không được dùng các từ mơ hồ: ${r.forbiddenWords.join(", ")}. Viết thành hành vi quan sát được.`,
     `4. Level 1 không dùng: ${r.highVerbsNotInLevel1.join(", ")}.`,
-    `5. Định nghĩa bắt đầu bằng “${r.sentence.definitionStartsWith}”. Mỗi biểu hiện hành vi ${r.sentence.minWords}–${r.sentence.maxWords} từ, kết thúc bằng dấu chấm.`,
+    `5. Định nghĩa bắt đầu bằng “${r.sentence.definitionStartsWith}”. Mỗi biểu hiện hành vi ${r.sentence.minWords}–${r.sentence.maxWords} từ, kết thúc bằng dấu chấm. Nội dung biểu hiện không ghi nhãn “Level 1/2/3” ở đầu câu.`,
     `6. Hai level liền kề không giống nhau quá ${pct(r.sentence.adjacentLevelMaxSimilarity)}.`,
     `7. Không trùng: không hai năng lực cùng ý (tên, định nghĩa hay hành vi). Không sót: mỗi ý nguồn cần phủ phải nằm trong from của ít nhất một năng lực.`,
     "8. Chỉ dùng thông tin trong dữ liệu được gửi. Chỗ phải tự suy ra thì đánh dấu, không bịa số liệu.",
@@ -2114,12 +2114,20 @@ function draftInput(f, F0, an) {
     coreCompetencies: f.type === "cm" ? coreNames(f) : []
   };
 }
+/* Chữ AI trả về: bỏ nhãn "Level N:" thừa ở đầu biểu hiện; định nghĩa phải mở bằng "Khả năng" (sửa lỗi chữ lạc ở đầu) */
+const cleanLevel = t => String(t || "").trim().replace(/^level\s*[123]\s*[:：.\-–]\s*/i, "").trim();
+function cleanDef(t) {
+  let d = String(t || "").trim();
+  const at = d.toLocaleLowerCase("vi").indexOf("khả năng");
+  if (at > 0 && at <= 6) d = d.slice(at);
+  return d ? d[0].toLocaleUpperCase("vi") + d.slice(1) : d;
+}
 function mapAICompetencies(f, list) {
   const items = [];
   list.forEach(c => {
     const name = String(c.name || "").trim();
-    const def = String(c.definition || "").trim();
-    const lv = Array.isArray(c.levels) ? [0, 1, 2].map(i => String(c.levels[i] || "").trim()) : ["", "", ""];
+    const def = cleanDef(c.definition);
+    const lv = Array.isArray(c.levels) ? [0, 1, 2].map(i => cleanLevel(c.levels[i])) : ["", "", ""];
     if (!name && !def) return;
     const refs = matchSourceRefs(f, c.from);
     const it = makeItem({ name, def, l: lv }, refs, refs.length ? "doc" : "ai");
@@ -2140,6 +2148,14 @@ async function createFrameAI(type) {
     R.busy = null;
     const items = mapAICompetencies(f, data.competencies || []);
     if (!items.length) throw new Error("AI không trả về năng lực hợp lệ.");
+    /* Câu trả lời đã gửi cho AI: ghi nguồn "Câu trả lời của bạn" vào năng lực dùng nó nhiều nhất */
+    const usedAns = [];
+    an.questions.filter(q => answerOk(F0.answers[q.id])).forEach(q => {
+      const ans = sentence(F0.answers[q.id]), aw = new Set(words(ans)), li = Math.max(0, LEVELS.indexOf(q.level));
+      let best = null, bs = 0;
+      items.forEach(it => { const tw = words(it.l[li] || ""); const sc = tw.length ? tw.filter(w => aw.has(w)).length / Math.max(aw.size, 1) : 0; if (sc > bs) { bs = sc; best = it; } });
+      if (best && bs >= 0.3) { best.from.push({ doc: "qa", text: ans }); usedAns.push(`“${best.name}” (${LEVELS[li]})`); }
+    });
     f.items = items; f.levels = { ...F0.levels }; f.srcVer = verMap(f.sel);
     S.frames.unshift(f);
     S.cur[type] = f.id; S.step[type] = 2; S.forms[type] = newForm(type); S.view = null;
@@ -2147,7 +2163,8 @@ async function createFrameAI(type) {
     const fbNote = meta.fallbackUsed ? " (đã tự chuyển sang model dự phòng)" : "";
     const p = openPairs(f).length, q = openGaps(f).length, n = flaggedItems(f).length;
     const todo = (p || q || n) ? ` Cần bạn xem: ${[p && `${p} cặp trùng ý`, q && `${q} ý trong nguồn chưa có năng lực`, n && `${n} năng lực bị gắn cờ`].filter(Boolean).join(", ")}.` : "";
-    f.chat.push({ me: false, text: `AI (${meta.providerLabel || "AI"} · ${meta.model || ""}${fbNote}) đã soạn ${f.items.length} năng lực từ ${f.sel.length} nguồn.${todo}` });
+    const ansNote = usedAns.length ? ` Câu trả lời của bạn đã đưa vào ${usedAns.join(", ")}.` : "";
+    f.chat.push({ me: false, text: `AI (${meta.providerLabel || "AI"} · ${meta.model || ""}${fbNote}) đã soạn ${f.items.length} năng lực từ ${f.sel.length} nguồn.${ansNote}${todo}` });
     save(); render(true); scrollTop();
   } catch (e) {
     R.busy = null;
@@ -2845,7 +2862,7 @@ const ACT = {
       if (cur() !== f) return;
       const fields = targetPart === "all" ? ["def", "l0", "l1", "l2"] : [targetPart];
       fields.forEach(fd => {
-        const nextVal = fd === "def" ? String(data.definition || "").trim() : Array.isArray(data.levels) ? String(data.levels[+fd.slice(1)] || "").trim() : "";
+        const nextVal = fd === "def" ? cleanDef(data.definition) : Array.isArray(data.levels) ? cleanLevel(data.levels[+fd.slice(1)]) : "";
         if (!nextVal) return;
         it.prev[fd] = getField(it, fd);
         setField(it, fd, nextVal);
@@ -2874,8 +2891,8 @@ const ACT = {
       if (aiActive()) {
         callAI("regen", regenInput(f, it, "all", `Viết đầy đủ định nghĩa và 3 level cho năng lực "${cand.name}". Lý do đề xuất: ${cand.why}`), d => validateRegen(d, "all")).then(({ data }) => {
           if (cur() !== f || !f.items.includes(it)) return;
-          if (data.definition) it.def = String(data.definition).trim();
-          if (Array.isArray(data.levels) && data.levels.length === 3) it.l = data.levels.map(x => String(x || "").trim());
+          if (data.definition) it.def = cleanDef(data.definition);
+          if (Array.isArray(data.levels) && data.levels.length === 3) it.l = data.levels.map(cleanLevel);
           save(); render();
         }).catch(() => { /* giữ nguyên bản mẫu nếu lỗi */ });
       }
@@ -2910,8 +2927,8 @@ const ACT = {
     if (aiActive()) made.forEach(it => {
       callAI("regen", regenInput(f, it, "all", `Viết đầy đủ định nghĩa và 3 level cho năng lực "${it.name}" từ ý nguồn: ${it.from.map(x => x.text).join("; ")}`), d => validateRegen(d, "all")).then(({ data }) => {
         if (cur() !== f || !f.items.includes(it)) return;
-        if (data.definition) it.def = String(data.definition).trim();
-        if (Array.isArray(data.levels) && data.levels.length === 3) it.l = data.levels.map(x => String(x || "").trim());
+        if (data.definition) it.def = cleanDef(data.definition);
+        if (Array.isArray(data.levels) && data.levels.length === 3) it.l = data.levels.map(cleanLevel);
         save(); render();
       }).catch(() => { /* giữ bản mẫu nếu AI lỗi */ });
     });
@@ -3078,7 +3095,7 @@ async function showLogin(msg) {
   const qerr = new URLSearchParams(location.search).get("login_error");
   if (qerr) { msg = GOOGLE_ERR[qerr] || qerr; history.replaceState(null, "", location.pathname); }
   const google = cfg.google ? `<button type="button" class="btn" id="auth-google">Đăng nhập bằng Google</button>` : "";
-  authScreen("Đăng nhập", "Khung năng lực KNL. Dùng tài khoản được cấp, hoặc Google nếu email của bạn đã được thêm.", [
+  authScreen("Đăng nhập", "Khung năng lực KNL. Đăng nhập bằng tài khoản được cấp, hoặc bằng Google.", [
     { id: "username", label: "Tên đăng nhập", ac: "username" }, { id: "password", label: "Mật khẩu", type: "password", ac: "current-password" }], "Đăng nhập", async v => {
     if (!v.username.trim() || !v.password) return "Nhập tên đăng nhập và mật khẩu.";
     const r = await api("POST", "/api/login", { username: v.username, password: v.password });
