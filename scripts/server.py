@@ -586,7 +586,7 @@ def google_user_for(info: dict[str, Any]) -> str:
 
 COOKIE = "knl_sid"
 OAUTH_COOKIE = "knl_oauth"
-PUBLIC_FILES = {"/demo/index.html", "/favicon.ico"}  # chỉ trang web được phát công khai, không phát file nào khác
+PUBLIC_FILES = {"/demo/index.html", "/demo/privacy.html", "/favicon.ico"}  # chỉ trang web được phát công khai, không phát file nào khác
 
 
 class KNLHandler(SimpleHTTPRequestHandler):
