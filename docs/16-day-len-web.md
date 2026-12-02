@@ -20,6 +20,7 @@
 
 Chỉ người **có email được cấp** mới vào được (không phải ai có Gmail cũng vào). Hai cách cấp:
 - Quản trị viên nhập **Email Google** ở trang Tài khoản (khi tạo, hoặc sửa ở từng dòng). Tick "Chỉ đăng nhập Google" nếu không muốn cấp mật khẩu.
+- Hoặc đặt `GOOGLE_AUTO_DOMAIN=*`: **ai** đăng nhập Google cũng vào, tự có tài khoản Người dùng. Nên giữ app Google ở chế độ Testing để chỉ những email trong Test users qua được.
 - Hoặc đặt `GOOGLE_AUTO_DOMAIN=congty.com.vn`: mọi email Google Workspace thuộc tên miền đó tự có tài khoản Người dùng ở lần đăng nhập đầu.
 
 Lấy khóa (làm một lần, tài khoản Google bất kỳ):

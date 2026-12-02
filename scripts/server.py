@@ -568,7 +568,9 @@ def google_user_for(info: dict[str, Any]) -> str:
             raise AuthError(403, "Tài khoản đã bị khóa.")
         return username
     domain = os.environ.get("GOOGLE_AUTO_DOMAIN", "").strip().lower().lstrip("@")
-    if domain and email.endswith("@" + domain) and info.get("hd", "").lower() == domain:
+    # GOOGLE_AUTO_DOMAIN=* : mọi tài khoản Google đã xác minh email đều vào được, mặc định là Người dùng
+    allowed = domain == "*" or (domain and email.endswith("@" + domain) and info.get("hd", "").lower() == domain)
+    if allowed:
         base = re.sub(r"[^a-z0-9._-]", "", email.split("@")[0])[:30] or "user"
         username, n = base if len(base) >= 3 else base + "usr", 1
         while True:
