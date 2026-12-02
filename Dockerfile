@@ -1,0 +1,11 @@
+# KNL: chỉ cần Python, không có thư viện ngoài.
+FROM python:3.12-slim
+WORKDIR /app
+COPY scripts/ scripts/
+COPY demo/index.html demo/index.html
+ENV HOST=0.0.0.0 PORT=8000 KNL_DATA_DIR=/data TRUST_PROXY=1 COOKIE_SECURE=1
+RUN useradd -r -u 10001 knl && mkdir /data && chown knl /data
+USER knl
+VOLUME /data
+EXPOSE 8000
+CMD ["python3", "-I", "scripts/server.py"]

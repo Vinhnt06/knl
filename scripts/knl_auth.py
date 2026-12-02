@@ -1,0 +1,445 @@
+"""Tài khoản, phiên đăng nhập và kho dữ liệu chung cho KNL. Chỉ dùng thư viện chuẩn Python.
+
+Dữ liệu nằm trong thư mục data/ (không commit):
+  users.json     tài khoản (mật khẩu đã băm bằng scrypt, không lưu mật khẩu gốc)
+  sessions.json  phiên đăng nhập đang còn hạn
+  state.json     dữ liệu chung: nguồn, khung, quy tắc (mọi người cùng thấy)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.environ.get("KNL_DATA_DIR") or (ROOT_DIR / "data"))
+USERS_FILE = DATA_DIR / "users.json"
+SESSIONS_FILE = DATA_DIR / "sessions.json"
+STATE_FILE = DATA_DIR / "state.json"
+
+ROLES = ("admin", "user")
+SESSION_TTL = 7 * 24 * 3600
+MIN_PASSWORD = 10
+USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,40}$")
+MAX_STATE_BYTES = 20 * 1024 * 1024
+
+# Sai mật khẩu 5 lần trong 10 phút thì khoá 10 phút (theo tên đăng nhập + địa chỉ máy)
+MAX_FAILS = 5
+FAIL_WINDOW = 600
+LOCK_SECONDS = 600
+
+_lock = threading.RLock()
+_fails: dict[str, list[float]] = {}
+_sessions: dict[str, dict[str, Any]] | None = None
+
+
+class AuthError(Exception):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+# ---------------------------------------------------------------- file helpers
+def _ensure_dir() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(DATA_DIR, 0o700)
+    except OSError:
+        pass
+
+
+def _supabase() -> tuple[str, str] | None:
+    """Có SUPABASE_URL và SUPABASE_SERVICE_KEY thì lưu ở Supabase (Postgres) thay vì file."""
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    return (url, key) if url and key else None
+
+
+_cache: dict[str, str] = {}  # bản nhớ tạm theo khóa (chỉ một máy chủ ghi), giảm số lần gọi ra ngoài
+
+
+def _sb_request(method: str, query: str, body: Any = None, prefer: str = "") -> Any:
+    import urllib.error
+    import urllib.request
+
+    url, key = _supabase() or ("", "")
+    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    if prefer:
+        headers["Prefer"] = prefer
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(f"{url}/rest/v1/knl_store{query}", data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:200]
+        raise AuthError(503, f"Cơ sở dữ liệu báo lỗi {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise AuthError(503, "Không kết nối được cơ sở dữ liệu.") from exc
+
+
+def _read_json(path: Path, default: Any) -> Any:
+    key = path.stem  # users | sessions | state
+    if _supabase():
+        if key not in _cache:
+            rows = _sb_request("GET", f"?key=eq.{key}&select=value")
+            if not rows:
+                return default
+            _cache[key] = json.dumps(rows[0]["value"], ensure_ascii=False)
+        return json.loads(_cache[key])
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def _write_json(path: Path, obj: Any) -> None:
+    """File: ghi nguyên tử (file tạm rồi đổi tên). Supabase: upsert một dòng theo khóa."""
+    key = path.stem
+    if _supabase():
+        _sb_request(
+            "POST",
+            "?on_conflict=key",
+            {"key": key, "value": obj, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        _cache[key] = json.dumps(obj, ensure_ascii=False)
+        return
+    _ensure_dir()
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------ passwords
+def hash_password(password: str, salt: bytes | None = None) -> dict[str, str]:
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return {"salt": salt.hex(), "hash": digest.hex()}
+
+
+def check_password(password: str, salt_hex: str, hash_hex: str) -> bool:
+    if not salt_hex or not hash_hex:
+        return False
+    try:
+        digest = hash_password(password, bytes.fromhex(salt_hex))["hash"]
+    except ValueError:
+        return False
+    return hmac.compare_digest(digest, hash_hex)
+
+
+def validate_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD:
+        raise AuthError(400, f"Mật khẩu cần ít nhất {MIN_PASSWORD} ký tự.")
+    if len(password) > 200:
+        raise AuthError(400, "Mật khẩu quá dài.")
+    if password.lower() == password and not any(c.isdigit() for c in password):
+        raise AuthError(400, "Mật khẩu cần có chữ hoa hoặc chữ số.")
+
+
+def random_password() -> str:
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    while True:
+        pw = "".join(secrets.choice(alphabet) for _ in range(12))
+        if any(c.isdigit() for c in pw) and any(c.isupper() for c in pw) and any(c.islower() for c in pw):
+            return pw
+
+
+# ---------------------------------------------------------------------- users
+def _load_users() -> dict[str, dict[str, Any]]:
+    return _read_json(USERS_FILE, {}).get("users", {})
+
+
+def _save_users(users: dict[str, dict[str, Any]]) -> None:
+    _write_json(USERS_FILE, {"users": users})
+
+
+def public_user(username: str, rec: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "username": username,
+        "name": rec.get("name", username),
+        "role": rec.get("role", "user"),
+        "email": rec.get("email", ""),
+        "hasPassword": bool(rec.get("hash")),
+        "disabled": bool(rec.get("disabled")),
+        "mustChange": bool(rec.get("mustChange")),
+        "created": rec.get("created", ""),
+    }
+
+
+def list_users() -> list[dict[str, Any]]:
+    with _lock:
+        return [public_user(u, r) for u, r in sorted(_load_users().items())]
+
+
+def create_user(username: str, name: str, role: str, password: str | None = None, email: str = "", google_only: bool = False) -> tuple[dict[str, Any], str]:
+    """Tạo tài khoản. Không đưa mật khẩu thì sinh ngẫu nhiên; trả về (tài khoản, mật khẩu tạm)."""
+    username = (username or "").strip().lower()
+    if not USERNAME_RE.match(username):
+        raise AuthError(400, "Tên đăng nhập 3–40 ký tự: chữ thường, số, dấu . _ -")
+    if role not in ROLES:
+        raise AuthError(400, "Vai trò không hợp lệ.")
+    email = _clean_email(email)
+    pw = "" if google_only else (password or random_password())
+    if pw:
+        validate_password(pw)
+    with _lock:
+        users = _load_users()
+        if username in users:
+            raise AuthError(409, "Tên đăng nhập đã tồn tại.")
+        if email and any(r.get("email") == email for r in users.values()):
+            raise AuthError(409, "Email này đã gắn với tài khoản khác.")
+        rec = {
+            "name": (name or username).strip()[:80],
+            "role": role,
+            "email": email,
+            "mustChange": bool(pw),
+            "disabled": False,
+            "created": time.strftime("%Y-%m-%d %H:%M"),
+            **(hash_password(pw) if pw else {}),
+        }
+        users[username] = rec
+        _save_users(users)
+        return public_user(username, rec), pw
+
+
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
+
+
+def _clean_email(email: str) -> str:
+    email = (email or "").strip().lower()
+    if email and not EMAIL_RE.match(email):
+        raise AuthError(400, "Email chưa đúng dạng.")
+    return email
+
+
+def find_by_email(email: str) -> tuple[str, dict[str, Any]] | None:
+    email = (email or "").strip().lower()
+    if not email:
+        return None
+    with _lock:
+        for u, r in _load_users().items():
+            if r.get("email") == email:
+                return u, r
+    return None
+
+
+def _active_admins(users: dict[str, dict[str, Any]], excluding: str | None = None) -> int:
+    return sum(
+        1 for u, r in users.items() if r.get("role") == "admin" and not r.get("disabled") and u != excluding
+    )
+
+
+def update_user(username: str, *, role: str | None = None, disabled: bool | None = None, name: str | None = None, email: str | None = None) -> dict[str, Any]:
+    with _lock:
+        users = _load_users()
+        rec = users.get(username)
+        if not rec:
+            raise AuthError(404, "Không có tài khoản này.")
+        if role is not None:
+            if role not in ROLES:
+                raise AuthError(400, "Vai trò không hợp lệ.")
+            if rec.get("role") == "admin" and role != "admin" and _active_admins(users, username) == 0:
+                raise AuthError(400, "Phải còn ít nhất một quản trị viên đang hoạt động.")
+            rec["role"] = role
+        if disabled is not None:
+            if disabled and rec.get("role") == "admin" and _active_admins(users, username) == 0:
+                raise AuthError(400, "Phải còn ít nhất một quản trị viên đang hoạt động.")
+            rec["disabled"] = bool(disabled)
+        if name is not None:
+            rec["name"] = name.strip()[:80] or username
+        if email is not None:
+            email = _clean_email(email)
+            if email and any(r.get("email") == email for u, r in users.items() if u != username):
+                raise AuthError(409, "Email này đã gắn với tài khoản khác.")
+            rec["email"] = email
+        _save_users(users)
+        if rec.get("disabled"):
+            drop_sessions(username)
+        return public_user(username, rec)
+
+
+def delete_user(username: str) -> None:
+    with _lock:
+        users = _load_users()
+        rec = users.get(username)
+        if not rec:
+            raise AuthError(404, "Không có tài khoản này.")
+        if rec.get("role") == "admin" and _active_admins(users, username) == 0:
+            raise AuthError(400, "Phải còn ít nhất một quản trị viên đang hoạt động.")
+        del users[username]
+        _save_users(users)
+        drop_sessions(username)
+
+
+def reset_password(username: str) -> str:
+    """Đặt lại mật khẩu tạm; người dùng phải đổi ở lần đăng nhập sau."""
+    pw = random_password()
+    with _lock:
+        users = _load_users()
+        rec = users.get(username)
+        if not rec:
+            raise AuthError(404, "Không có tài khoản này.")
+        rec.update(hash_password(pw))
+        rec["mustChange"] = True
+        _save_users(users)
+        drop_sessions(username)
+    return pw
+
+
+def change_password(username: str, old: str, new: str) -> None:
+    with _lock:
+        users = _load_users()
+        rec = users.get(username)
+        if not rec or not check_password(old, rec.get("salt", ""), rec.get("hash", "")):
+            raise AuthError(403, "Mật khẩu hiện tại chưa đúng.")
+        validate_password(new)
+        if new == old:
+            raise AuthError(400, "Mật khẩu mới phải khác mật khẩu cũ.")
+        rec.update(hash_password(new))
+        rec["mustChange"] = False
+        _save_users(users)
+
+
+def bootstrap_admin() -> str | None:
+    """Chưa có tài khoản nào mà có KNL_ADMIN_USER/KNL_ADMIN_PASSWORD thì tạo quản trị viên đầu tiên.
+
+    Dùng cho máy chủ đám mây không có cửa sổ lệnh. Người đó bị buộc đổi mật khẩu khi đăng nhập.
+    """
+    user = os.environ.get("KNL_ADMIN_USER", "").strip().lower()
+    pw = os.environ.get("KNL_ADMIN_PASSWORD", "")
+    with _lock:
+        if _load_users() or not user or not pw:
+            return None
+        create_user(user, os.environ.get("KNL_ADMIN_NAME", "Quản trị viên"), "admin", pw)
+        return user
+
+
+# ------------------------------------------------------------------- sessions
+def _sessions_map() -> dict[str, dict[str, Any]]:
+    global _sessions
+    if _sessions is None:
+        _sessions = _read_json(SESSIONS_FILE, {})
+    return _sessions
+
+
+def _persist_sessions() -> None:
+    _write_json(SESSIONS_FILE, _sessions_map())
+
+
+def _token_key(token: str) -> str:
+    # Chỉ lưu băm của mã phiên: lộ file sessions.json cũng không dùng được để đăng nhập
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _client_key(username: str, ip: str) -> str:
+    return f"{username}|{ip}"
+
+
+def login(username: str, password: str, ip: str) -> tuple[str, dict[str, Any]]:
+    username = (username or "").strip().lower()
+    key = _client_key(username, ip)
+    now = time.time()
+    with _lock:
+        recent = [t for t in _fails.get(key, []) if now - t < FAIL_WINDOW]
+        _fails[key] = recent
+        if len(recent) >= MAX_FAILS and now - recent[-1] < LOCK_SECONDS:
+            raise AuthError(429, "Sai quá nhiều lần. Thử lại sau ít phút.")
+        rec = _load_users().get(username)
+        # Luôn băm một lần dù không có tài khoản, để thời gian trả lời không lộ tên đăng nhập có thật
+        ok = check_password(password or "", rec.get("salt", ""), rec.get("hash", "")) if rec else check_password(password or "", "00" * 16, "00" * 32)
+        if not rec or not ok or rec.get("disabled"):
+            recent.append(now)
+            _fails[key] = recent
+            raise AuthError(401, "Sai tên đăng nhập hoặc mật khẩu.")
+        _fails.pop(key, None)
+        return create_session(username), public_user(username, rec)
+
+
+def create_session(username: str) -> str:
+    now = time.time()
+    with _lock:
+        token = secrets.token_urlsafe(32)
+        sessions = _sessions_map()
+        for k in [k for k, v in sessions.items() if v["exp"] < now]:
+            del sessions[k]
+        sessions[_token_key(token)] = {"user": username, "exp": now + SESSION_TTL}
+        _persist_sessions()
+        return token
+
+
+def user_for_token(token: str | None) -> dict[str, Any] | None:
+    if not token:
+        return None
+    with _lock:
+        sess = _sessions_map().get(_token_key(token))
+        if not sess or sess["exp"] < time.time():
+            return None
+        rec = _load_users().get(sess["user"])
+        if not rec or rec.get("disabled"):
+            return None
+        return public_user(sess["user"], rec)
+
+
+def logout(token: str | None) -> None:
+    if not token:
+        return
+    with _lock:
+        if _sessions_map().pop(_token_key(token), None) is not None:
+            _persist_sessions()
+
+
+def drop_sessions(username: str) -> None:
+    with _lock:
+        sessions = _sessions_map()
+        gone = [k for k, v in sessions.items() if v["user"] == username]
+        for k in gone:
+            del sessions[k]
+        if gone:
+            _persist_sessions()
+
+
+# ----------------------------------------------------------------- shared state
+def read_state() -> dict[str, Any]:
+    with _lock:
+        return _read_json(STATE_FILE, {"version": 0, "data": None})
+
+
+def write_state(base_version: int, data: Any, is_admin: bool) -> dict[str, Any]:
+    """Lưu dữ liệu chung nếu người gửi đang giữ bản mới nhất; sai phiên bản thì báo xung đột."""
+    if not isinstance(data, dict):
+        raise AuthError(400, "Dữ liệu không hợp lệ.")
+    with _lock:
+        cur = read_state()
+        if base_version != cur["version"]:
+            raise StateConflict(cur)
+        if not is_admin and cur.get("data") is not None:
+            # Quy tắc AI do quản trị viên đặt; người dùng thường không được đổi
+            if json.dumps(data.get("cfg"), sort_keys=True) != json.dumps(cur["data"].get("cfg"), sort_keys=True):
+                raise AuthError(403, "Chỉ quản trị viên được đổi quy tắc AI.")
+        new = {"version": cur["version"] + 1, "data": data}
+        raw = json.dumps(new, ensure_ascii=False)
+        if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
+            raise AuthError(413, "Dữ liệu quá lớn.")
+        _write_json(STATE_FILE, new)
+        return new
+
+
+class StateConflict(Exception):
+    def __init__(self, current: dict[str, Any]) -> None:
+        super().__init__("conflict")
+        self.current = current

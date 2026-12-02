@@ -1,0 +1,191 @@
+# Flow mới: người dùng tạo cả khung, hai loại tách riêng
+
+> **Bản đang dùng (2026-11-27).** Thay `docs/13` (admin tạo khung, người dùng thêm từng năng lực) và kịch bản `docs/08`.
+> Web: `demo/index.html`. Bản trước khi bỏ khung Lãnh đạo: `demo/ban-co-lanh-dao.html`; trước flow mới: `demo/ban-truoc-flow-moi.html`.
+> Demo **chưa có AI thật**: soạn bằng kho năng lực mẫu và khuôn câu, chat chỉ hiểu một số câu lệnh.
+
+## 1. Ai làm gì
+
+```
+QUẢN TRỊ VIÊN
+   Nguồn  ──(1) Đề xuất từ nguồn──▶  Quy tắc AI
+     ▲    ◀─(2) quy tắc lọc trùng, gắn cờ──┘
+- - -│- - - - - - - - - - - - - - - - - - - - - -
+     │ (3) lấy tài liệu
+NGƯỜI DÙNG
+     ├─▶ Khung Cốt lõi      ─┐ (4) lưu phiên bản
+     ├─▶ Khung Chuyên môn   ─┤
+     └─▶ Khung của tôi  ◀────┘ ngày tạo, lịch sử; (5) khung Chuyên môn dùng lại làm nguồn
+```
+
+Chưa phân quyền: ai cũng vào được cả hai khu.
+
+## 2. Hai loại khung, tách bạch
+
+| | Khung Cốt lõi | Khung Chuyên môn |
+|---|---|---|
+| Áp cho | Toàn công ty | Vị trí, phòng ban, thâm niên |
+| Số khung | **Chỉ một** | Nhiều |
+| Phải nhập | Không | Vị trí (phòng ban tự nhận), thâm niên không bắt buộc |
+| Tài liệu nhận | Giá trị văn hóa, Chiến lược, Tài liệu khác (toàn công ty) | JD, KPI, Chiến lược, Tài liệu khác |
+| Không nhận | JD, KPI | Giá trị văn hóa |
+| Cách xem tài liệu | Danh sách | **Mạng phòng ban** |
+| Nên có | 5–8 năng lực | 4–8 năng lực |
+| Mã | `CL` | `CM` |
+
+Hai loại không được trùng tên năng lực. Khi soạn khung Chuyên môn có bảng đối chiếu năng lực Cốt lõi.
+
+## 3. Mạng phòng ban
+
+```
+                ┌── Chung cả phòng ........ KPI Kinh doanh
+  [Kinh doanh] ─┼── Nhân viên kinh doanh .. JD
+                └── Giám đốc kinh doanh ... JD
+  Chung toàn công ty ...................... Chiến lược
+```
+
+- Gõ vị trí, hệ thống **tự nhận phòng ban** theo thứ tự: trùng chức danh của tài liệu đã có → chức danh chứa tên một mạng đã có → bỏ chữ chỉ cấp bậc ("Nhân viên", "Giám đốc", "Trưởng phòng"…) và địa bàn, phần còn lại là mạng mới.
+- Gõ tay phòng ban thì giữ đúng chữ đã gõ. Xóa trống thì tự nhận lại.
+- **Gợi ý khi gõ** (2026-11-27): dưới ô Phòng ban hiện các phòng đã có, dưới ô Vị trí hiện các vị trí đã có của phòng đó; gõ không dấu vẫn khớp. Bấm là điền, vẫn gõ tự do được.
+- **Tải tài liệu lên tự nhận phòng ban:** ô Vị trí, Phòng ban đang trống thì đoán từ tên file hoặc dòng đầu (ví dụ "JD Giám đốc kinh doanh" → Giám đốc kinh doanh, phòng Kinh doanh; file KPI chỉ nhận phòng ban). Sửa được trước khi lưu.
+- **Chọn sẵn:** tài liệu toàn công ty, tài liệu chung của phòng, tài liệu đúng vị trí. Tài liệu của vị trí khác không chọn sẵn.
+- Vị trí hoặc phòng chưa có tài liệu được đánh dấu **Vị trí mới** / **Mạng mới**.
+- Nhận diện theo chữ, chưa hiểu nghĩa. Chức danh lạ có thể xếp sai, người dùng sửa ô Phòng ban.
+
+## 4. Tải tài liệu
+
+- Người dùng tải được **cả bộ nhiều file** cùng lúc, hoặc dán nội dung.
+- Đọc trên máy, không gửi đi đâu: `.docx`, `.xlsx` (mỗi hàng một ý), `.txt`, `.md`, `.csv`. `.pdf` chưa đọc được. Tối đa 2 MB mỗi file, 20 file mỗi lần.
+- Loại tài liệu đoán theo tên file, sửa được trước khi lưu.
+- Ý trùng với tài liệu khác (giống từ 80% theo chữ) không lưu lại.
+- Mỗi tài liệu giữ **lịch sử các lần tải lên** kèm nội dung từng bản.
+- **Không có hạn dùng** (chốt 2026-11-27, cả hai loại khung): chỉ ghi **ngày tải lên**. Khung đã lưu ghi kèm ngày tải lên của từng nguồn đã dùng.
+- Thiếu loại tài liệu nên có (Cốt lõi: Văn hóa, Chiến lược; Chuyên môn: JD, KPI) thì **nhắc một câu, không chặn**.
+- Tài liệu có bản mới: khung đã dùng nó hiện **Cần rà soát**.
+
+## 5. Bốn bước tạo khung
+
+| Bước | Làm gì | Được đi tiếp khi |
+|---|---|---|
+| 1. Chọn nguồn | Nhập vị trí (Chuyên môn); chọn hoặc tải tài liệu | Có phòng ban (Chuyên môn) và ít nhất **3 ý rõ ràng** |
+| 2. Phân tích level | Xem việc nào thuộc Level nào, sửa nếu sai; trả lời câu AI hỏi | Luôn đi tiếp được, câu hỏi không bắt buộc |
+| 3. Soạn & chỉnh | Xem **bảng 6 cột**, sửa; chat; gen lại; **gen thêm**; AI hỏi; xử lý trùng và sót | Đi tiếp lúc nào cũng được |
+| 4. Lưu | Đặt tên, ghi chú, lưu phiên bản, tải CSV | Không còn lỗi chặn |
+
+### Phân biệt 3 level
+
+| | Level 1: Thực hiện | Level 2: Quản trị | Level 3: Dẫn dắt |
+|---|---|---|---|
+| Làm gì | Làm theo quy trình | Phân tích, xử lý, cải tiến | Đặt ra cách làm chung |
+| Phạm vi | Việc của mình | Nhóm, nhiều bên | Cả phòng, công ty |
+| Gặp vấn đề | Báo lại, làm theo hướng dẫn | Tự tìm nguyên nhân và xử lý | Ngăn từ trước, dạy người khác |
+
+Demo xếp level theo **động từ đứng sớm nhất**; câu có "cho cả phòng / toàn công ty" xếp Level 3. Mỗi việc ghi lý do, người dùng đổi được.
+
+### AI hỏi lúc nào
+
+- **Bước 2, trước khi soạn** (tối đa 3 câu): level chưa có việc nào (Chuyên môn); giá trị chưa được tả ở một level (Cốt lõi); ý mơ hồ hoặc quá ngắn. Câu trả lời từ 6 từ trở lên mới được dùng: đưa vào đúng level của năng lực soạn từ ý được hỏi; không có thì năng lực nói cùng việc (tên trùng ít nhất nửa số cụm từ, hoặc gần giống ý nguồn); vẫn không có thì **tạo năng lực mới**, không ghi đè năng lực khác. Ghi nguồn "Câu trả lời của bạn", dòng nhắn của AI trên khung báo đã đưa vào đâu. Bỏ trống thì AI tự suy ra.
+- **Bước 3:** hai level liền kề gần giống thì AI tự hỏi; level nào cũng có nút **AI hỏi để viết đúng hơn**; câu chat chưa rõ (không biết năng lực nào) thì AI hỏi lại.
+
+### Quản trị viên chỉnh luật hỏi (Quy tắc AI → Câu hỏi của AI)
+
+| Chỉnh được | Mặc định |
+|---|---|
+| Lời từng câu hỏi (để trống thì dùng câu mặc định) | Mẫu sẵn cho 2 loại khung |
+| Bật, tắt từng câu | Cốt lõi tắt Level 2, còn lại bật |
+| Số câu tối đa trước khi soạn (0–6) | 3 |
+| Ngưỡng ý quá ngắn; riêng KPI | dưới 4 từ; dưới 3 từ |
+| Câu hỏi ý mơ hồ (`{ý}`) và hai level gần giống (`{trước}`, `{sau}`) | Bật |
+| Cụm chỉ phạm vi rộng (xếp Level 3) | "cho cả phòng", "toàn công ty"… |
+
+Chỉnh ở màn khác: từ mơ hồ, số từ tối thiểu của câu trả lời, ngưỡng gần giống (Chất lượng câu chữ); động từ theo level (Động từ theo Level). Thứ tự hỏi level cố định: Chuyên môn 3, 2, 1; Cốt lõi 3, 1, 2.
+
+### Gen thêm
+
+Nút **Gen thêm** (hoặc gõ "gen thêm") đưa tối đa 5 đề xuất: từ ý chưa có năng lực, từ kho mẫu theo tài liệu đã chọn, và đề xuất chung. **Chỉ thêm khi người dùng bấm.** Đề xuất không có nguồn bị gắn cờ. Khung ít hơn mức tối thiểu thì có lời nhắc.
+
+Giới hạn: đây là mô phỏng theo luật chữ. AI thật cần hiểu nghĩa để xếp level, đặt câu hỏi và viết lại.
+
+## 6. Khung đầu ra: 6 cột cố định
+
+Nhóm · Tên Năng lực · Định nghĩa/Mô tả · Level · Dấu chỉ · Biểu hiện hành vi (mới)
+
+**Không có cột Phòng ban** (chốt 2026-11-27). Mỗi năng lực 3 dòng (Level 1–3). Dấu chỉ do quản trị viên cài. File không ghi phòng ban, vị trí, thâm niên; vị trí hoặc phòng ban nằm trong tên khung và tên file. Khung Chuyên môn tải kèm được khung Cốt lõi, phân biệt bằng cột Nhóm.
+
+## 7. Quy tắc kiểm tra khi lưu
+
+**Chặn lưu**
+
+- Khung chưa có năng lực, tên khung trống hoặc trùng, còn ô trống.
+- Hai năng lực trùng tên trong một khung.
+- Khung Chuyên môn trùng tên năng lực Cốt lõi, hoặc ngược lại.
+- Cùng tên ở khung Chuyên môn khác nhưng khác nội dung. Cách gỡ: đổi tên, lấy nội dung bên kia, hoặc dùng cho cả hai.
+- **Không trùng:** còn cặp trùng ý chưa quyết (mục MECE bên dưới).
+- **Không sót:** ý cần phủ chưa có năng lực và chưa ghi lý do. Quản trị viên tắt được.
+- Còn cờ chưa sửa hoặc chưa ghi lý do giữ.
+
+**Gắn cờ:** không có nguồn; độ dài ngoài 6–60 từ; thiếu dấu chấm; Level 1 dùng động từ cấp cao; từ mơ hồ; hai level liền kề giống quá 60%; định nghĩa không bắt đầu bằng "Khả năng".
+
+**Chỉ nhắc:** số năng lực ngoài khoảng; thiếu động từ của level; gần giống tên Cốt lõi; nguồn bị xóa.
+
+### MECE: không trùng, không sót (chỉnh 2026-11-27)
+
+**Không trùng.** Báo một cặp khi có một trong các dấu hiệu:
+
+| So | Ngưỡng mặc định |
+|---|---|
+| Tên năng lực | giống từ 55% |
+| Định nghĩa | giống từ 55% |
+| Một biểu hiện hành vi bất kỳ (kể cả khác level) | giống từ 70% |
+| Cả 3 biểu hiện hành vi gộp lại | giống từ 55% |
+
+So trong khung, và **giữa Cốt lõi với Chuyên môn** (kể cả khi khác tên). Xử lý: bỏ một, hoặc giữ cả hai kèm lý do. Với cặp khác khung chỉ bỏ được phía khung đang sửa. **Nội dung đổi thì quyết định cũ hết hiệu lực.** Câu viết theo khuôn chỉ so phần tên công việc; chữ nối ("khả năng", "và", "của"…) không tính khi so hành vi.
+
+**Không sót.** Mọi ý trong nguồn đã chọn rơi vào đúng một trong bốn nhóm, đều nhìn thấy được: đã phủ; còn sót; bỏ qua kèm lý do; **ngoài phạm vi** kèm lý do (thái độ chung thuộc Cốt lõi, câu chung chung hoặc quá ngắn, Chiến lược đối với khung Chuyên môn) và đưa vào kiểm tra được. **Bản đồ phủ** cho xem từng ý vào năng lực nào, và báo ý được nhiều năng lực cùng dùng.
+
+**Giới hạn.** So theo chữ, nên hai năng lực cùng nghĩa viết bằng từ khác vẫn lọt. "Đã phủ" dựa trên liên kết giữa năng lực và ý nguồn, chưa kiểm nội dung có thật sự nói đúng ý đó. Chỉ kiểm sót trong phạm vi tài liệu đã chọn. Cần AI thật và người duyệt.
+
+## 8. Quy tắc khác
+
+- Cả công ty chỉ một khung Cốt lõi. Cùng phòng, vị trí, thâm niên: hỏi sửa khung cũ hay tạo khung riêng.
+- Thâm niên quyết định bộ năng lực.
+- Mã cấp khi lưu; cùng tên thì cùng mã.
+- **Khung Lãnh đạo: tạm gỡ** (2026-11-27).
+
+## 9. Kịch bản demo 5 phút
+
+1. **Khung Cốt lõi** → **Dùng tài liệu mẫu** → **AI soạn** → giữ một trong hai năng lực đồng đội, ghi lý do cho năng lực AI tự thêm → lưu.
+2. **Khung Chuyên môn** → gõ "Nhân viên kinh doanh": thấy mạng Kinh doanh → **Phân tích level**: Level 3 chưa có việc → trả lời câu AI hỏi → soạn → xem bảng 6 cột, thử **Gen thêm**.
+3. Xử lý **Không trùng**, **Không sót**, ghi lý do cho "Đàm phán hợp đồng" → lưu.
+4. Tạo tiếp với "Giám đốc kinh doanh": cùng mạng, bộ năng lực khác.
+5. Gõ "Trưởng phòng Nhân sự" → **Mạng mới** → tải vài file Word, Excel → soạn.
+6. **Khung của tôi**: ngày tạo, lịch sử phiên bản. **Nguồn → Khung Chuyên môn**: toàn bộ mạng.
+
+## 10. Còn thiếu để dùng thật
+
+AI thật (và quyết định tài liệu nào được gửi cho dịch vụ nào), đọc `.pdf`, máy chủ và cơ sở dữ liệu, đăng nhập và phân quyền, so trùng và nhận phòng ban theo nghĩa thay vì theo chữ. Đầu vào cho AI nên có thêm: ví dụ hành vi theo từng giá trị, việc ở mức phân tích và dẫn dắt trong JD, KPI có mức đạt, một khung mẫu đã duyệt.
+
+## 11. Luồng đã đủ để soạn chưa (chạy thử 2026-11-27)
+
+Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 6 cột), không ô bắt buộc nào trống: Cốt lõi; Chuyên môn cho nhân viên, giám đốc, kỹ sư; phòng mới tự tải tài liệu; vị trí mới chưa có JD.
+
+Đủ **về luồng**, chưa đủ **về chất lượng nội dung**:
+
+- Tài liệu người dùng tải lên được viết theo khuôn câu, cần AI thật.
+- Khung Nhân viên kinh doanh mẫu: chỉ 3 trên 21 level có việc tương ứng trong JD, 18 level là suy ra.
+- Vị trí chưa có JD vẫn soạn được từ KPI, toàn bộ level là suy ra.
+
+## 12. Thay đổi 2026-11-27 (bản 4)
+
+- **Bỏ ô Phòng ban.** Khung Chuyên môn chỉ nhập **Vị trí** (có gợi ý vị trí đã có). Hệ thống tự nhận nhóm từ chức danh để tìm tài liệu; tài liệu liên quan **tự hiện** và được chọn sẵn: đúng vị trí, dùng chung cùng nhóm, toàn công ty. Khung trùng xét theo vị trí và thâm niên.
+- **Nguồn khung Chuyên môn dạng mạng theo từ khoá** (đưa lại ngày 2026-11-27 sau khi từng đổi sang một bảng): hệ thống bỏ chữ chỉ cấp bậc trong chức danh, phần còn lại là từ khoá (ví dụ “Giám đốc kinh doanh” → “Kinh doanh”). Mạng: **Từ khoá → Dùng chung / từng vị trí → tài liệu**, dùng ở màn Nguồn và bước 1 (nhánh đúng vị trí lên đầu, từ khoá khác thu gọn). Tài liệu toàn công ty đứng riêng. Không hiện chữ “Phòng ban”. Khung Cốt lõi vẫn là bảng. Ô tải lên chỉ còn "Dùng cho": gõ vị trí, hoặc gõ tên nhóm (ví dụ "Kinh doanh") nếu dùng chung.
+- **Đầu ra chỉ là khung năng lực**: khi đọc tài liệu, tự bỏ tiêu đề mục; với JD và tài liệu khác còn bỏ thông tin chung, mục yêu cầu ứng viên, mục quyền lợi. Không có bước duyệt thêm: ô tải lên chỉ báo số dòng đã lọc; ở bước 3 các dòng đó (trừ tiêu đề) nằm trong danh sách ngoài phạm vi, đưa lại được. Demo nhận theo chữ.
+- **Bỏ ý trùng chỉ trong phạm vi đi cùng nhau** (toàn công ty, dùng chung cùng từ khoá, đúng vị trí). Hai vị trí khác nhau có nhiệm vụ giống nhau thì giữ cả hai. Thay quy tắc cũ so với mọi tài liệu. Ý bị bỏ được báo sau khi lưu.
+- **Tự nhận vị trí khi tải file**: chỉ tự điền khi tên file hoặc dòng đầu là một chức danh (nhân viên, trưởng phòng, kỹ sư…, hoặc kết thúc bằng “viên”, “trưởng”), hay chứa từ khoá đã có (khi đó coi là dùng chung của từ khoá). Không chắc thì để trống và nhắc người tải. Ưu tiên dòng “Vị trí: …” trong tài liệu; tên không dấu vẫn khớp với vị trí có dấu. Nhiều file chọn cùng lúc dùng chung một ô “Dùng cho”.
+- **Tài liệu đã dùng cho khung nào** (màn Nguồn, cả hai loại): tên khung (bấm mở được), trạng thái (bản nháp, đã lưu vN, mới thêm chưa lưu), bản tài liệu đã dùng, cảnh báo “Tài liệu đã có bản mới”. Tính theo bản lưu mới nhất và bản đang soạn, không tính phiên bản cũ đã bỏ nguồn. Xóa tài liệu đang dùng thì nhắc số khung.
+- **Câu hỏi động**: điền đúng vị trí (`{vị trí}`) hoặc từng giá trị văn hóa (`{giá trị}`) trong nguồn, kèm dòng "Vì sao hỏi". Câu trả lời của câu hỏi gắn giá trị được đưa vào năng lực của giá trị đó.
+- **Chỉ hỏi level còn thiếu** ở cả hai khung. Chuyên môn: level mà JD chưa có việc nào. Cốt lõi: level (trong các level đang bật) mà còn giá trị chưa được nguồn tả. Nguồn được tính là đã tả khi có câu rõ dạng “Tên giá trị: việc làm…” chứa động từ hoặc cụm phạm vi của level đó; ý đó được gắn nhãn level ở bước 2. Mọi giá trị đã đủ thì không hỏi level đó. Demo nhận bằng chữ, chưa hiểu nghĩa.
+- **Hỏi động trong giới hạn**: AI gom mọi chỗ còn thiếu rồi tự chọn, tối đa bằng số quản trị viên đặt (0–6, mặc định 3), thiếu ít thì hỏi ít, đủ rõ thì không hỏi, không hỏi trùng. Cốt lõi: mỗi câu một giá trị và một level, xen kẽ Level 3, Level 1, ý mơ hồ, trải đều các giá trị. Chuyên môn: level chưa có việc (3, 2, 1) rồi ý mơ hồ. Người dùng thấy số câu, giới hạn và số chỗ không được hỏi. Giới hạn chỉ áp cho bước 2; câu hỏi khi chỉnh ở bước 3 không tính.
+- **Bỏ chat với AI.** Mỗi năng lực có **Gen lại**: chọn phần (cả năng lực, định nghĩa, Level 1–3) và **bắt buộc ghi yêu cầu**. Xem được lệnh sẽ gửi AI. Lời của AI hiện thành một dòng trên khung.
+- **Từ mơ hồ không được có trong khung**: là lỗi chặn lưu, không giữ kèm lý do được; câu trả lời và yêu cầu gen lại có từ mơ hồ cũng không được dùng.
+- **Lệnh gửi AI**: màn mới trong Quy tắc AI và file `config/ai-rules.json`. Chi tiết ở `docs/15-noi-gemini.md`.

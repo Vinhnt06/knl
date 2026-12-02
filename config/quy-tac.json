@@ -1,0 +1,92 @@
+{
+  "_ghi_chu": "Quy tắc kiểm tra khung năng lực (MVP). Quản trị viên chỉnh tại đây; xem docs/04-quy-tac-chat-luong.md và docs/13-khung-cot-loi-va-chuyen-mon.md.",
+  "cot_phong_ban": "Phòng ban",
+  "cot": [
+    "Nhóm",
+    "Tên Năng lực",
+    "Định nghĩa/Mô tả",
+    "Level",
+    "Dấu chỉ",
+    "Biểu hiện hành vi (mới)"
+  ],
+  "levels": [
+    "Level 1",
+    "Level 2",
+    "Level 3"
+  ],
+  "dau_chi": {
+    "Level 1": "Thực hiện: Thực hiện tốt trong phạm vi công việc/đội ngũ phụ trách",
+    "Level 2": "Quản trị: Chủ động phân tích, tổ chức, xử lý và cải tiến",
+    "Level 3": "Dẫn dắt: Thiết lập cách làm, giải quyết vấn đề phức tạp và tạo ảnh hưởng rộng"
+  },
+  "nhom_hop_le": [
+    "NL Cốt lõi",
+    "NL Chuyên môn"
+  ],
+  "nhom_cot_loi": "NL Cốt lõi",
+  "phong_ban_cot_loi": "Toàn công ty",
+  "dong_tu_theo_level": {
+    "Level 1": [
+      "xác định",
+      "theo dõi",
+      "tổ chức",
+      "kiểm soát",
+      "thực hiện",
+      "nắm bắt",
+      "ghi nhận",
+      "hỗ trợ",
+      "sử dụng",
+      "áp dụng",
+      "lựa chọn",
+      "hiểu",
+      "thích nghi",
+      "sắp xếp",
+      "tuân thủ"
+    ],
+    "Level 2": [
+      "phân tích",
+      "chủ động",
+      "xử lý",
+      "điều chỉnh",
+      "đánh giá",
+      "điều phối",
+      "kết hợp",
+      "lập kế hoạch",
+      "cải thiện"
+    ],
+    "Level 3": [
+      "thiết lập",
+      "dẫn dắt",
+      "xây dựng",
+      "cải tiến",
+      "định hướng",
+      "dự báo",
+      "chuẩn hóa",
+      "nhận diện sớm",
+      "phòng ngừa",
+      "khởi xướng",
+      "tối ưu"
+    ]
+  },
+  "dong_tu_cap_cao_khong_dung_o_level_1": [
+    "thiết lập",
+    "dẫn dắt",
+    "định hướng",
+    "chuẩn hóa",
+    "khởi xướng"
+  ],
+  "tu_mo_ho": [
+    "xuất sắc",
+    "hiểu biết sâu sắc",
+    "tốt nhất",
+    "tuyệt vời",
+    "nhiều kinh nghiệm",
+    "v.v",
+    "..."
+  ],
+  "dinh_nghia_nen_bat_dau_bang": "Khả năng",
+  "so_tu_toi_thieu": 6,
+  "so_tu_toi_da": 60,
+  "nguong_giong_level_ke": 0.6,
+  "nguong_giong_nang_luc_khac": 0.7
+}

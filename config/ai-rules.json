@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "note": "Sinh từ cấu hình Quy tắc AI của web demo. Máy chủ dùng file này để dựng lệnh gửi Gemini; khóa API chỉ để ở máy chủ.",
+  "rules": {
+    "columns": [
+      "Nhóm",
+      "Tên Năng lực",
+      "Định nghĩa/Mô tả",
+      "Level",
+      "Dấu chỉ",
+      "Biểu hiện hành vi (mới)"
+    ],
+    "levels": [
+      {
+        "level": "Level 1",
+        "dauChi": "Thực hiện: Thực hiện tốt trong phạm vi công việc/đội ngũ phụ trách",
+        "scope": "Làm tốt việc của mình, theo quy trình.",
+        "verbs": [
+          "xác định",
+          "theo dõi",
+          "tổ chức",
+          "kiểm soát",
+          "thực hiện",
+          "nắm bắt",
+          "ghi nhận",
+          "hỗ trợ",
+          "sử dụng",
+          "áp dụng",
+          "lựa chọn",
+          "hiểu",
+          "thích nghi",
+          "sắp xếp",
+          "tuân thủ"
+        ]
+      },
+      {
+        "level": "Level 2",
+        "dauChi": "Quản trị: Chủ động phân tích, tổ chức, xử lý và cải tiến",
+        "scope": "Phân tích, xử lý khi có vấn đề; điều phối trong nhóm.",
+        "verbs": [
+          "phân tích",
+          "chủ động",
+          "xử lý",
+          "điều chỉnh",
+          "đánh giá",
+          "điều phối",
+          "kết hợp",
+          "lập kế hoạch",
+          "cải thiện"
+        ]
+      },
+      {
+        "level": "Level 3",
+        "dauChi": "Dẫn dắt: Thiết lập cách làm, giải quyết vấn đề phức tạp và tạo ảnh hưởng rộng",
+        "scope": "Tạo cách làm chung cho cả phòng hoặc công ty.",
+        "verbs": [
+          "thiết lập",
+          "dẫn dắt",
+          "xây dựng",
+          "cải tiến",
+          "định hướng",
+          "dự báo",
+          "chuẩn hóa",
+          "nhận diện sớm",
+          "phòng ngừa",
+          "khởi xướng",
+          "tối ưu"
+        ]
+      }
+    ],
+    "forbiddenWords": [
+      "xuất sắc",
+      "hiểu biết sâu sắc",
+      "tốt nhất",
+      "tuyệt vời",
+      "nhiều kinh nghiệm",
+      "v.v",
+      "..."
+    ],
+    "highVerbsNotInLevel1": [
+      "thiết lập",
+      "dẫn dắt",
+      "định hướng",
+      "chuẩn hóa",
+      "khởi xướng"
+    ],
+    "sentence": {
+      "minWords": 6,
+      "maxWords": 60,
+      "endsWithPeriod": true,
+      "definitionStartsWith": "Khả năng",
+      "adjacentLevelMaxSimilarity": 0.6
+    },
+    "mece": {
+      "duplicateThreshold": 0.55,
+      "behaviorDuplicateThreshold": 0.7,
+      "mustCoverSourceLines": true
+    },
+    "frameSize": {
+      "core": [
+        5,
+        8
+      ],
+      "cm": [
+        4,
+        8
+      ]
+    },
+    "questions": {
+      "max": 3,
+      "templates": {
+        "cm|Level 1": "Hằng ngày người ở vị trí “{vị trí}” làm những việc gì theo quy trình?",
+        "cm|Level 2": "Khi gặp khó khăn, người làm tốt ở vị trí “{vị trí}” tự phân tích và xử lý việc gì?",
+        "cm|Level 3": "Người giỏi nhất ở vị trí “{vị trí}” làm được việc gì cho cả phòng mà người khác chưa làm?",
+        "core|Level 1": "Với giá trị “{giá trị}”, một nhân viên làm tốt thể hiện bằng việc gì hằng ngày?",
+        "core|Level 3": "Với giá trị “{giá trị}”, người dẫn dắt làm được việc gì cho cả công ty?",
+        "line": "“{ý}” cụ thể là làm được việc gì?"
+      }
+    },
+    "glossary": []
+  },
+  "tasks": {
+    "analyze": {
+      "label": "Phân tích level và đặt câu hỏi",
+      "when": "Bước 2, sau khi chọn nguồn",
+      "system": "Bạn là chuyên gia xây dựng khung năng lực cho một công ty. Viết tiếng Việt. Chỉ trả về JSON đúng khuôn được yêu cầu, không thêm chữ nào khác.\n\nLUẬT BẮT BUỘC\n1. Khung xuất ra có đúng 6 cột: Nhóm | Tên Năng lực | Định nghĩa/Mô tả | Level | Dấu chỉ | Biểu hiện hành vi (mới). Mỗi năng lực có đúng 3 level.\n2. Phân biệt 3 level:\n- Level 1 (Thực hiện: Thực hiện tốt trong phạm vi công việc/đội ngũ phụ trách): Làm tốt việc của mình, theo quy trình. Động từ nên dùng: xác định, theo dõi, tổ chức, kiểm soát, thực hiện, nắm bắt, ghi nhận, hỗ trợ, sử dụng, áp dụng, lựa chọn, hiểu, thích nghi, sắp xếp, tuân thủ.\n- Level 2 (Quản trị: Chủ động phân tích, tổ chức, xử lý và cải tiến): Phân tích, xử lý khi có vấn đề; điều phối trong nhóm. Động từ nên dùng: phân tích, chủ động, xử lý, điều chỉnh, đánh giá, điều phối, kết hợp, lập kế hoạch, cải thiện.\n- Level 3 (Dẫn dắt: Thiết lập cách làm, giải quyết vấn đề phức tạp và tạo ảnh hưởng rộng): Tạo cách làm chung cho cả phòng hoặc công ty. Động từ nên dùng: thiết lập, dẫn dắt, xây dựng, cải tiến, định hướng, dự báo, chuẩn hóa, nhận diện sớm, phòng ngừa, khởi xướng, tối ưu.\n3. Không được dùng các từ mơ hồ: xuất sắc, hiểu biết sâu sắc, tốt nhất, tuyệt vời, nhiều kinh nghiệm, v.v, .... Viết thành hành vi quan sát được.\n4. Level 1 không dùng: thiết lập, dẫn dắt, định hướng, chuẩn hóa, khởi xướng.\n5. Định nghĩa bắt đầu bằng “Khả năng”. Mỗi biểu hiện hành vi 6–60 từ, kết thúc bằng dấu chấm.\n6. Hai level liền kề không giống nhau quá 60%.\n7. Không trùng: không hai năng lực cùng ý (tên, định nghĩa hay hành vi). Không sót: mỗi ý nguồn cần phủ phải nằm trong from của ít nhất một năng lực.\n8. Chỉ dùng thông tin trong dữ liệu được gửi. Chỗ phải tự suy ra thì đánh dấu, không bịa số liệu.\n\nVIỆC CẦN LÀM: Xếp từng việc trong JD vào Level 1, 2 hoặc 3 kèm lý do ngắn; bỏ qua tiêu đề mục, thông tin chung, yêu cầu ứng viên và quyền lợi. Tìm chỗ còn thiếu (khung Chuyên môn: level chưa có việc; khung Cốt lõi: giá trị chưa được tả bằng việc làm cụ thể ở level đó; câu mơ hồ hoặc quá ngắn) rồi tự chọn câu cần hỏi, tối đa 3 câu (ít hơn nếu thiếu ít hơn, không hỏi chỗ nguồn đã rõ, không hỏi trùng). Ưu tiên Level 3, rồi trải đều các giá trị và level. Mỗi câu gắn với vị trí hoặc giá trị cụ thể trong nguồn. Dùng câu mẫu bên dưới làm gợi ý văn phong.\nCâu hỏi mẫu: “Hằng ngày người ở vị trí “{vị trí}” làm những việc gì theo quy trình?” “Khi gặp khó khăn, người làm tốt ở vị trí “{vị trí}” tự phân tích và xử lý việc gì?” “Người giỏi nhất ở vị trí “{vị trí}” làm được việc gì cho cả phòng mà người khác chưa làm?” “Với giá trị “{giá trị}”, một nhân viên làm tốt thể hiện bằng việc gì hằng ngày?” “Với giá trị “{giá trị}”, người dẫn dắt làm được việc gì cho cả công ty?” ““{ý}” cụ thể là làm được việc gì?”",
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "tasks",
+          "questions"
+        ],
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "text",
+                "level",
+                "reason"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "Level 1",
+                    "Level 2",
+                    "Level 3",
+                    "Chưa rõ"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "questions": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "why"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "string"
+                },
+                "sourceLine": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "draft": {
+      "label": "Soạn khung",
+      "when": "Bấm Soạn khung",
+      "system": "Bạn là chuyên gia xây dựng khung năng lực cho một công ty. Viết tiếng Việt. Chỉ trả về JSON đúng khuôn được yêu cầu, không thêm chữ nào khác.\n\nLUẬT BẮT BUỘC\n1. Khung xuất ra có đúng 6 cột: Nhóm | Tên Năng lực | Định nghĩa/Mô tả | Level | Dấu chỉ | Biểu hiện hành vi (mới). Mỗi năng lực có đúng 3 level.\n2. Phân biệt 3 level:\n- Level 1 (Thực hiện: Thực hiện tốt trong phạm vi công việc/đội ngũ phụ trách): Làm tốt việc của mình, theo quy trình. Động từ nên dùng: xác định, theo dõi, tổ chức, kiểm soát, thực hiện, nắm bắt, ghi nhận, hỗ trợ, sử dụng, áp dụng, lựa chọn, hiểu, thích nghi, sắp xếp, tuân thủ.\n- Level 2 (Quản trị: Chủ động phân tích, tổ chức, xử lý và cải tiến): Phân tích, xử lý khi có vấn đề; điều phối trong nhóm. Động từ nên dùng: phân tích, chủ động, xử lý, điều chỉnh, đánh giá, điều phối, kết hợp, lập kế hoạch, cải thiện.\n- Level 3 (Dẫn dắt: Thiết lập cách làm, giải quyết vấn đề phức tạp và tạo ảnh hưởng rộng): Tạo cách làm chung cho cả phòng hoặc công ty. Động từ nên dùng: thiết lập, dẫn dắt, xây dựng, cải tiến, định hướng, dự báo, chuẩn hóa, nhận diện sớm, phòng ngừa, khởi xướng, tối ưu.\n3. Không được dùng các từ mơ hồ: xuất sắc, hiểu biết sâu sắc, tốt nhất, tuyệt vời, nhiều kinh nghiệm, v.v, .... Viết thành hành vi quan sát được.\n4. Level 1 không dùng: thiết lập, dẫn dắt, định hướng, chuẩn hóa, khởi xướng.\n5. Định nghĩa bắt đầu bằng “Khả năng”. Mỗi biểu hiện hành vi 6–60 từ, kết thúc bằng dấu chấm.\n6. Hai level liền kề không giống nhau quá 60%.\n7. Không trùng: không hai năng lực cùng ý (tên, định nghĩa hay hành vi). Không sót: mỗi ý nguồn cần phủ phải nằm trong from của ít nhất một năng lực.\n8. Chỉ dùng thông tin trong dữ liệu được gửi. Chỗ phải tự suy ra thì đánh dấu, không bịa số liệu.\n\nVIỆC CẦN LÀM: Soạn khung theo frameType trong dữ liệu (Cốt lõi 5–8 năng lực, Chuyên môn 4–8 năng lực) từ nguồn và câu trả lời. Chỉ dựa trên nội dung là việc làm, chỉ tiêu, giá trị, định hướng; không tạo năng lực từ tiêu đề mục, thông tin chung, yêu cầu ứng viên (bằng cấp, số năm kinh nghiệm, độ tuổi) hay quyền lợi. Chỉ trả về khung năng lực, không kèm lời dẫn. Mỗi năng lực ghi các ý nguồn đã dùng (from): chép NGUYÊN VĂN từng dòng trong sources[].lines, không diễn đạt lại, không ghi dòng không có trong nguồn. Level nào nguồn không nói tới thì ghi vào inferredLevels. Không trùng năng lực Cốt lõi đã có.",
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "competencies"
+        ],
+        "properties": {
+          "competencies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "definition",
+                "levels",
+                "from"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "definition": {
+                  "type": "string"
+                },
+                "levels": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "from": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "inferredLevels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "regen": {
+      "label": "Gen lại theo yêu cầu",
+      "when": "Bấm Gen lại ở một năng lực",
+      "system": "Bạn là chuyên gia xây dựng khung năng lực cho một công ty. Viết tiếng Việt. Chỉ trả về JSON đúng khuôn được yêu cầu, không thêm chữ nào khác.\n\nLUẬT BẮT BUỘC\n1. Khung xuất ra có đúng 6 cột: Nhóm | Tên Năng lực | Định nghĩa/Mô tả | Level | Dấu chỉ | Biểu hiện hành vi (mới). Mỗi năng lực có đúng 3 level.\n2. Phân biệt 3 level:\n- Level 1 (Thực hiện: Thực hiện tốt trong phạm vi công việc/đội ngũ phụ trách): Làm tốt việc của mình, theo quy trình. Động từ nên dùng: xác định, theo dõi, tổ chức, kiểm soát, thực hiện, nắm bắt, ghi nhận, hỗ trợ, sử dụng, áp dụng, lựa chọn, hiểu, thích nghi, sắp xếp, tuân thủ.\n- Level 2 (Quản trị: Chủ động phân tích, tổ chức, xử lý và cải tiến): Phân tích, xử lý khi có vấn đề; điều phối trong nhóm. Động từ nên dùng: phân tích, chủ động, xử lý, điều chỉnh, đánh giá, điều phối, kết hợp, lập kế hoạch, cải thiện.\n- Level 3 (Dẫn dắt: Thiết lập cách làm, giải quyết vấn đề phức tạp và tạo ảnh hưởng rộng): Tạo cách làm chung cho cả phòng hoặc công ty. Động từ nên dùng: thiết lập, dẫn dắt, xây dựng, cải tiến, định hướng, dự báo, chuẩn hóa, nhận diện sớm, phòng ngừa, khởi xướng, tối ưu.\n3. Không được dùng các từ mơ hồ: xuất sắc, hiểu biết sâu sắc, tốt nhất, tuyệt vời, nhiều kinh nghiệm, v.v, .... Viết thành hành vi quan sát được.\n4. Level 1 không dùng: thiết lập, dẫn dắt, định hướng, chuẩn hóa, khởi xướng.\n5. Định nghĩa bắt đầu bằng “Khả năng”. Mỗi biểu hiện hành vi 6–60 từ, kết thúc bằng dấu chấm.\n6. Hai level liền kề không giống nhau quá 60%.\n7. Không trùng: không hai năng lực cùng ý (tên, định nghĩa hay hành vi). Không sót: mỗi ý nguồn cần phủ phải nằm trong from của ít nhất một năng lực.\n8. Chỉ dùng thông tin trong dữ liệu được gửi. Chỗ phải tự suy ra thì đánh dấu, không bịa số liệu.\n\nVIỆC CẦN LÀM: Chỉ viết lại phần “part” của năng lực, theo đúng yêu cầu của người dùng (instruction). Giữ nguyên các phần khác. Yêu cầu trái luật bắt buộc thì làm theo luật và ghi lý do vào note.",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "type": "string"
+          },
+          "levels": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "more": {
+      "label": "Gen thêm năng lực",
+      "when": "Bấm Gen thêm",
+      "system": "Bạn là chuyên gia xây dựng khung năng lực cho một công ty. Viết tiếng Việt. Chỉ trả về JSON đúng khuôn được yêu cầu, không thêm chữ nào khác.\n\nLUẬT BẮT BUỘC\n1. Khung xuất ra có đúng 6 cột: Nhóm | Tên Năng lực | Định nghĩa/Mô tả | Level | Dấu chỉ | Biểu hiện hành vi (mới). Mỗi năng lực có đúng 3 level.\n2. Phân biệt 3 level:\n- Level 1 (Thực hiện: Thực hiện tốt trong phạm vi công việc/đội ngũ phụ trách): Làm tốt việc của mình, theo quy trình. Động từ nên dùng: xác định, theo dõi, tổ chức, kiểm soát, thực hiện, nắm bắt, ghi nhận, hỗ trợ, sử dụng, áp dụng, lựa chọn, hiểu, thích nghi, sắp xếp, tuân thủ.\n- Level 2 (Quản trị: Chủ động phân tích, tổ chức, xử lý và cải tiến): Phân tích, xử lý khi có vấn đề; điều phối trong nhóm. Động từ nên dùng: phân tích, chủ động, xử lý, điều chỉnh, đánh giá, điều phối, kết hợp, lập kế hoạch, cải thiện.\n- Level 3 (Dẫn dắt: Thiết lập cách làm, giải quyết vấn đề phức tạp và tạo ảnh hưởng rộng): Tạo cách làm chung cho cả phòng hoặc công ty. Động từ nên dùng: thiết lập, dẫn dắt, xây dựng, cải tiến, định hướng, dự báo, chuẩn hóa, nhận diện sớm, phòng ngừa, khởi xướng, tối ưu.\n3. Không được dùng các từ mơ hồ: xuất sắc, hiểu biết sâu sắc, tốt nhất, tuyệt vời, nhiều kinh nghiệm, v.v, .... Viết thành hành vi quan sát được.\n4. Level 1 không dùng: thiết lập, dẫn dắt, định hướng, chuẩn hóa, khởi xướng.\n5. Định nghĩa bắt đầu bằng “Khả năng”. Mỗi biểu hiện hành vi 6–60 từ, kết thúc bằng dấu chấm.\n6. Hai level liền kề không giống nhau quá 60%.\n7. Không trùng: không hai năng lực cùng ý (tên, định nghĩa hay hành vi). Không sót: mỗi ý nguồn cần phủ phải nằm trong from của ít nhất một năng lực.\n8. Chỉ dùng thông tin trong dữ liệu được gửi. Chỗ phải tự suy ra thì đánh dấu, không bịa số liệu.\n\nVIỆC CẦN LÀM: Đề xuất tối đa 5 năng lực còn thiếu, ưu tiên ý nguồn chưa có năng lực phủ. Không trùng ý với năng lực đang có và năng lực Cốt lõi.",
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "why"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+# Khai báo cho Render (https://render.com). Các khóa bí mật (sync: false) bạn tự nhập ở trang Render, không ghi vào file này.
+# Gói free của Render không giữ file khi khởi động lại, nên dữ liệu được lưu ở Supabase (xem docs/16, mục 7).
+services:
+  - type: web
+    name: knl
+    runtime: docker
+    plan: free
+    healthCheckPath: /demo/index.html
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: KNL_ADMIN_USER
+        value: admin
+      - key: KNL_ADMIN_PASSWORD
+        sync: false
+      - key: KNL_ADMIN_NAME
+        value: Quản trị viên

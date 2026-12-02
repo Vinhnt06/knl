@@ -1,0 +1,23 @@
+# API keys & local secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# OS artifacts
+.DS_Store
+
+# Tài khoản và dữ liệu chung của máy chủ
+data/
+
+# Không đưa lên GitHub: tài liệu nội bộ, dữ liệu thử, cấu hình công cụ cá nhân
+*.docx
+output/
+.agents/
+.ag-kit-backups/
+.claude/
+.mcp.json
+skills-lock.json

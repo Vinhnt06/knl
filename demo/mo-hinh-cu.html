@@ -1,0 +1,1747 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soạn khung năng lực</title>
+<style>
+:root{
+  --bg:#F7F6F3; --surface:#FFFFFF; --surface-2:#F3F2EE; --hover:#EEEDE8; --border:#EAEAEA; --border-2:#DEDCD6;
+  --text:#2F3437; --strong:#111111; --muted:#787774; --faint:#A8A7A2;
+  --btn:#111111; --btn-ink:#FFFFFF; --btn-hover:#333333;
+  --red-bg:#FDEBEC; --red:#9F2F2D; --blue-bg:#E1F3FE; --blue:#1F6C9F;
+  --green-bg:#EDF3EC; --green:#346538; --yellow-bg:#FBF3DB; --yellow:#956400;
+  --focus:#1F6C9F;
+  --sans:"SF Pro Text","SF Pro Display","Geist","Helvetica Neue","Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono","Geist Mono","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+  --shadow:0 1px 2px rgba(17,17,17,.03),0 10px 28px -16px rgba(17,17,17,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#191918; --surface:#212120; --surface-2:#292927; --hover:#30302D; --border:#33322F; --border-2:#3E3D39;
+    --text:#E4E2DD; --strong:#F5F4F0; --muted:#9C9B96; --faint:#6E6D68;
+    --btn:#F2F1EC; --btn-ink:#191918; --btn-hover:#D9D8D2;
+    --red-bg:#3A2423; --red:#F0A8A4; --blue-bg:#1B2C38; --blue:#8DC3EA;
+    --green-bg:#203024; --green:#A6CFA9; --yellow-bg:#382F1E; --yellow:#E2C27C;
+    --focus:#8DC3EA; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#191918; --surface:#212120; --surface-2:#292927; --hover:#30302D; --border:#33322F; --border-2:#3E3D39;
+  --text:#E4E2DD; --strong:#F5F4F0; --muted:#9C9B96; --faint:#6E6D68;
+  --btn:#F2F1EC; --btn-ink:#191918; --btn-hover:#D9D8D2;
+  --red-bg:#3A2423; --red:#F0A8A4; --blue-bg:#1B2C38; --blue:#8DC3EA;
+  --green-bg:#203024; --green:#A6CFA9; --yellow-bg:#382F1E; --yellow:#E2C27C;
+  --focus:#8DC3EA; --shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14.5px/1.6 var(--sans);-webkit-font-smoothing:antialiased;min-height:100dvh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(900px 480px at 88% -8%,rgba(205,160,100,.07),transparent 62%),radial-gradient(700px 420px at -8% 108%,rgba(140,150,160,.06),transparent 60%)}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;vertical-align:-3px}
+.i-lg{width:20px;height:20px}
+.mono{font-family:var(--mono);font-feature-settings:"tnum"}
+.muted{color:var(--muted)} .strong{color:var(--strong)} .small{font-size:13px}
+.wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 24px 56px}
+@media (max-width:640px){.wrap{padding:0 16px 40px}}
+
+/* ---------- Thanh trên ---------- */
+.topbar{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--border);
+  background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:saturate(1.2) blur(12px);-webkit-backdrop-filter:saturate(1.2) blur(12px)}
+.topbar .in{max-width:1240px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+@media (max-width:640px){.topbar .in{padding:10px 16px;gap:10px}}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--strong);letter-spacing:-.01em;white-space:nowrap}
+.mark{width:28px;height:28px;border-radius:7px;background:var(--btn);color:var(--btn-ink);display:grid;place-items:center;font:600 11px var(--mono);letter-spacing:.02em}
+.grow{flex:1}
+.seg{display:inline-flex;padding:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:550;display:inline-flex;gap:7px;align-items:center;transition:background .2s var(--ease),color .2s}
+.seg button:hover{color:var(--strong)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--strong);box-shadow:0 1px 2px rgba(17,17,17,.07),inset 0 0 0 1px var(--border)}
+
+/* ---------- Thành phần chung ---------- */
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px;border-radius:9999px;white-space:nowrap;background:var(--surface-2);color:var(--muted);line-height:1.6}
+.t-red{background:var(--red-bg);color:var(--red)} .t-blue{background:var(--blue-bg);color:var(--blue)}
+.t-green{background:var(--green-bg);color:var(--green)} .t-yellow{background:var(--yellow-bg);color:var(--yellow)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--border-2);background:var(--surface);color:var(--strong);padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:560;line-height:1.25;white-space:nowrap;transition:background .2s var(--ease),transform .15s var(--ease),border-color .2s}
+.btn:hover:not(:disabled){background:var(--hover)}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn-p{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+.btn-p:hover:not(:disabled){background:var(--btn-hover)}
+.btn-sm{padding:5px 10px;font-size:13px}
+.btn-q{border-color:transparent;background:transparent;color:var(--muted)}
+.btn-q:hover:not(:disabled){color:var(--strong)}
+.btn-danger{color:var(--red)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.icon-btn{border:0;background:none;width:28px;height:28px;border-radius:6px;display:inline-grid;place-items:center;cursor:pointer;color:var(--muted);transition:background .2s}
+.icon-btn:hover:not(:disabled){background:var(--hover);color:var(--strong)}
+.icon-btn:disabled{opacity:.3;cursor:not-allowed}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+.pad{padding:24px} @media (max-width:640px){.pad{padding:18px}}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:30px 0 20px}
+.eyebrow{font:650 10.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+.title{font-size:24px;line-height:1.2;letter-spacing:-.02em;color:var(--strong);margin:0;font-weight:650}
+.h3{font-size:15px;font-weight:650;color:var(--strong);margin:0 0 4px;letter-spacing:-.005em}
+.lede{color:var(--muted);max-width:65ch;margin:7px 0 0}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.stack{display:grid;gap:16px}
+.hr{height:1px;background:var(--border);margin:18px 0;border:0}
+
+.fld{display:grid;gap:6px;margin-bottom:18px}
+.lbl{font-weight:600;color:var(--strong);font-size:13.5px}
+.help{font-size:12.5px;color:var(--muted)}
+.errt{font-size:12.5px;color:var(--red);display:flex;gap:6px;align-items:center}
+.in-t{width:100%;border:1px solid var(--border-2);background:var(--surface);border-radius:6px;padding:9px 11px;transition:border-color .2s}
+.in-t:hover{border-color:var(--faint)}
+.in-t.bad{border-color:var(--red)}
+textarea.in-t{resize:vertical;min-height:76px;line-height:1.55}
+.in-t:disabled{background:var(--surface-2);color:var(--muted)}
+.search{position:relative}
+.search .i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search input{padding-left:32px}
+.opt{display:flex;gap:10px;align-items:center;border:1px solid var(--border-2);border-radius:8px;padding:9px 12px;cursor:pointer;transition:border-color .2s,background .2s}
+.opt:has(input:checked){border-color:var(--strong);background:var(--surface-2)}
+.opt input{accent-color:var(--strong)}
+.chk{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.sw{appearance:none;-webkit-appearance:none;width:34px;height:20px;border-radius:99px;background:var(--border-2);position:relative;cursor:pointer;transition:background .25s var(--ease);flex:0 0 auto;margin:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .25s var(--ease)}
+.sw:checked{background:var(--strong)}
+.sw:disabled{opacity:.45;cursor:not-allowed}
+.sw:checked::after{transform:translateX(14px)}
+input[type=range]{accent-color:var(--strong);width:100%}
+kbd{font:500 11px var(--mono);border:1px solid var(--border-2);border-bottom-width:2px;border-radius:4px;background:var(--surface-2);padding:1px 5px}
+
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:8px;font-size:13.5px;line-height:1.55}
+.note .i{margin-top:2px}
+.n-yellow{background:var(--yellow-bg);color:var(--yellow)} .n-red{background:var(--red-bg);color:var(--red)}
+.n-green{background:var(--green-bg);color:var(--green)} .n-blue{background:var(--blue-bg);color:var(--blue)}
+.note b{font-weight:650}
+.note .body{flex:1;min-width:0}
+.note p{margin:2px 0 0}
+
+.bar{height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--strong);border-radius:99px}
+.empty{display:grid;justify-items:center;text-align:center;gap:6px;padding:44px 16px;color:var(--muted)}
+.empty .bub{width:44px;height:44px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;color:var(--strong);margin-bottom:6px}
+.sk{background:linear-gradient(90deg,var(--surface-2) 0%,var(--hover) 45%,var(--surface-2) 90%);background-size:220% 100%;animation:sh 1.3s linear infinite;border-radius:6px}
+@keyframes sh{to{background-position:-220% 0}}
+
+/* Hiệu ứng xuất hiện (chỉ khi chuyển màn) */
+.anim .rv{animation:rv .55s var(--ease) both;animation-delay:calc(var(--i,0) * 55ms)}
+@keyframes rv{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.pop{animation:pop .45s var(--ease) both}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.anim .rv,.pop,.sk{animation:none}}
+
+/* Bảng */
+.tw{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font-size:10.5px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr{transition:background .2s}
+.tbl tbody tr:hover td{background:color-mix(in srgb,var(--surface-2) 55%,transparent)}
+.tbl .num{font-family:var(--mono);font-size:12.5px;color:var(--strong)}
+
+/* ---------- Người soạn ---------- */
+.stepper{display:flex;align-items:center;overflow-x:auto;margin:26px 0 20px;padding:2px 2px 6px;scrollbar-width:none}
+.stepper::-webkit-scrollbar{display:none}
+.st{display:flex;align-items:center;gap:8px;flex:0 0 auto;color:var(--faint);font-size:13px;background:none;border:0;padding:4px 2px;cursor:default;border-radius:6px}
+.st .num{width:22px;height:22px;border-radius:50%;border:1px solid var(--border-2);display:grid;place-items:center;font:600 11px var(--mono);background:var(--surface)}
+.st .num .i{width:12px;height:12px;stroke-width:2.4}
+.st[data-act]{color:var(--text);cursor:pointer}
+.st.done{color:var(--text)}
+.st.done .num{background:var(--green-bg);border-color:transparent;color:var(--green)}
+.st.cur{color:var(--strong);font-weight:650}
+.st.cur .num{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+.st-line{flex:0 0 18px;height:1px;background:var(--border-2);margin:0 8px}
+.ulay{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media (max-width:920px){.ulay{grid-template-columns:minmax(0,1fr)}}
+.side{position:sticky;top:78px}
+@media (max-width:920px){.side{position:static}}
+.who{display:flex;gap:11px;margin-bottom:12px}
+.who .av{flex:0 0 auto;width:30px;height:30px;border-radius:8px;background:var(--surface-2);display:grid;place-items:center;color:var(--strong)}
+.why{padding-top:12px;margin-top:4px;border-top:1px dashed var(--border-2);color:var(--muted);font-size:13.5px}
+.cfg{margin-top:12px;padding:11px 12px;border-radius:8px;background:var(--surface-2);font-size:13px}
+.cfg .row{gap:6px}
+.linkbtn{border:0;background:none;padding:0;color:var(--blue);cursor:pointer;font-weight:560;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.linkbtn:hover{text-decoration:underline}
+.unav{display:flex;align-items:center;gap:10px;margin-top:16px}
+.unav .hint{flex:1;text-align:right;color:var(--muted);font-size:13px}
+.q{padding:16px 0;border-top:1px solid var(--border)}
+.q:first-of-type{border-top:0;padding-top:4px}
+.q .qt{font-weight:600;color:var(--strong)}
+.q .qh{font-size:12.5px;color:var(--muted);margin:2px 0 10px}
+.q.is-ai .in-t{display:none}
+.covered{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.sum{list-style:none;padding:0;margin:4px 0 22px;border-left:2px solid var(--strong)}
+.sum li{padding:6px 0 6px 16px}
+.sum b{color:var(--strong)}
+.prog{list-style:none;padding:0;margin:8px 0 18px;display:grid;gap:4px}
+.prog li{display:flex;gap:10px;align-items:center;padding:6px 0;color:var(--faint);transition:color .3s}
+.prog li.done{color:var(--text)}
+.prog li.now{color:var(--strong);font-weight:560}
+.prog .mk{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--border-2);flex:0 0 auto}
+.prog li.done .mk{background:var(--green-bg);color:var(--green);border-color:transparent}
+.prog .mk .i{width:12px;height:12px;stroke-width:2.4}
+.prog li.now .mk{border-color:var(--strong)}
+.prog li.now .mk::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--strong);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.res{border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.rh,.rr{display:grid;grid-template-columns:96px 104px minmax(0,1fr) 176px 40px;gap:14px;padding:13px 16px;align-items:start}
+.rh{background:var(--surface-2);font-size:10.5px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.rr{border-top:1px solid var(--border);transition:background .3s}
+.rr.fl{background:color-mix(in srgb,var(--red-bg) 45%,transparent)}
+.rr .lv{font-weight:650;color:var(--strong)}
+.rr .dc{font-size:13px;color:var(--muted)}
+.rr textarea{min-height:0;font-size:14px}
+.rr .src{display:flex;flex-wrap:wrap;gap:5px}
+.rr .st2{display:flex;justify-content:flex-end}
+.flag{border:0;width:30px;height:28px;border-radius:7px;background:var(--red-bg);color:var(--red);cursor:pointer;display:grid;place-items:center}
+.okm{width:30px;height:28px;border-radius:7px;background:var(--green-bg);color:var(--green);display:grid;place-items:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:12.5px;color:var(--muted);margin-bottom:14px}
+.legend > span{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.flag.sm,.okm.sm{width:22px;height:20px;border-radius:5px;display:inline-grid;cursor:default}
+.flag.sm .i,.okm.sm .i{width:12px;height:12px}
+.impact{display:flex;align-items:flex-start;gap:9px;flex-wrap:wrap;margin-top:14px;padding:9px 12px;border:1px dashed var(--border-2);border-radius:8px;font-size:13px;color:var(--muted);max-width:68ch}
+.impact .i{margin-top:3px;color:var(--strong)}
+.impact span{flex:1;min-width:200px}
+.impact b{color:var(--strong);font-weight:600}
+.reason{grid-column:1/-1;border:1px solid color-mix(in srgb,var(--red) 30%,transparent);background:var(--surface);border-radius:8px;padding:11px 13px;font-size:13.5px}
+.reason ul{margin:4px 0 0;padding-left:18px}
+@media (max-width:760px){
+  .rh{display:none}
+  .rr{grid-template-columns:1fr auto;gap:6px 10px}
+  .rr .dc,.rr .tx,.rr .src{grid-column:1/-1}
+  .rr .st2{grid-row:1;grid-column:2}
+}
+.qa{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:7px;font-size:13.5px}
+.qa li{display:flex;gap:9px;align-items:flex-start}
+.qa .i{margin-top:2px}
+.ok{color:var(--green)} .no{color:var(--red)} .wa{color:var(--yellow)}
+.chat{display:flex;flex-direction:column;gap:10px;margin:6px 0 14px}
+.msg{max-width:86%;padding:10px 13px;border-radius:10px;font-size:14px}
+.msg.me{align-self:flex-end;background:var(--btn);color:var(--btn-ink);border-bottom-right-radius:3px}
+.msg.bot{align-self:flex-start;background:var(--surface-2);border-bottom-left-radius:3px}
+.msg .new{margin-top:7px;padding:9px 11px;border-radius:7px;background:var(--surface);color:var(--strong);font-weight:560}
+.cmd{display:flex;gap:8px}
+.cmd .in-t{flex:1}
+.sugs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sug{border:1px dashed var(--border-2);background:none;border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--muted);transition:color .2s,border-color .2s}
+.sug:hover{color:var(--strong);border-color:var(--strong)}
+.stamp{display:inline-flex;align-items:center;gap:8px;font-weight:650;color:var(--green);background:var(--green-bg);padding:9px 14px;border-radius:8px}
+.cmdbox{margin-top:16px;padding:16px 18px;border:1px solid var(--border);border-radius:10px}
+.cmdbox .h3{margin-bottom:10px}
+/* Khung hẹp: ô lệnh và tên file chiếm cả hàng, nút xuống dưới */
+@media (max-width:640px){.cmdbox .cmd{flex-wrap:wrap}.cmdbox .cmd .in-t{flex-basis:100%}.cmdbox .cmd .btn{flex:1}}
+.filebox > div{flex-basis:180px}
+fieldset.lock{border:0;padding:0;margin:0;min-width:0}
+.why-f{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.why-f .in-t{flex:1;min-width:220px}
+.boss{margin-top:18px;padding:18px 20px;border:1px dashed var(--border-2);border-radius:10px}
+.bi{padding:14px 0;border-top:1px solid var(--border)}
+.bi:last-child{padding-bottom:0}
+.diff{margin-top:8px}
+.diff del,.diff ins{display:block;padding:6px 10px;border-radius:6px;margin-top:4px;font-size:13.5px}
+.diff del{background:var(--red-bg);color:var(--red)}
+.diff ins{background:var(--green-bg);color:var(--green);text-decoration:none}
+@media (max-width:640px){.boss{padding:14px}.boss .cmd{flex-wrap:wrap}}
+.pv{min-width:780px;font-size:13px}
+.pv td{vertical-align:top}
+.filebox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--border);border-radius:10px}
+.filebox .fi{width:36px;height:36px;border-radius:8px;background:var(--surface-2);display:grid;place-items:center;color:var(--strong)}
+
+/* ---------- Quản trị ---------- */
+.alay{display:grid;grid-template-columns:236px minmax(0,1fr);gap:32px;align-items:start}
+.snav{position:sticky;top:64px;padding-top:30px;display:grid;gap:2px}
+.snav .grp{font:650 10.5px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--faint);padding:14px 10px 8px}
+.snav button{display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;color:var(--muted);cursor:pointer;font-weight:550;transition:background .2s,color .2s}
+.snav button:hover{background:var(--hover);color:var(--strong)}
+.snav button[aria-current="page"]{background:var(--surface);color:var(--strong);box-shadow:inset 0 0 0 1px var(--border),0 1px 2px rgba(17,17,17,.04)}
+.snav .cnt{margin-left:auto;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;background:var(--yellow-bg);color:var(--yellow)}
+.snav .cnt.r{background:var(--red-bg);color:var(--red)}
+@media (max-width:920px){
+  .alay{grid-template-columns:minmax(0,1fr);gap:0}
+  .snav{position:static;display:flex;overflow-x:auto;padding:16px 0 4px;scrollbar-width:none}
+  .snav::-webkit-scrollbar{display:none}
+  .snav .grp{display:none}
+  .snav button{flex:0 0 auto}
+}
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.two.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.two.aside{grid-template-columns:minmax(0,1fr) 300px}
+@media (max-width:980px){.two,.two.eq,.two.aside{grid-template-columns:minmax(0,1fr)}}
+.inline-in.bad{border-color:color-mix(in srgb,var(--red) 45%,transparent)}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--border)}
+.ck:first-child{border-top:0;padding-top:2px}
+.ck .dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}
+.ck .dot .i{width:13px;height:13px;stroke-width:2.3}
+.d-done{background:var(--green-bg);color:var(--green)} .d-warn{background:var(--yellow-bg);color:var(--yellow)} .d-todo{background:var(--surface-2);color:var(--faint);border:1px dashed var(--border-2)}
+.ck .t{font-weight:600;color:var(--strong)}
+.ck .s{font-size:13px;color:var(--muted)}
+.bento{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:14px;margin-top:16px}
+.bento .wide{grid-column:span 3}
+@media (max-width:980px){.bento{grid-template-columns:1fr 1fr}.bento > :first-child{grid-column:span 2}.bento .wide{grid-column:span 2}}
+@media (max-width:560px){.bento{grid-template-columns:1fr}.bento .wide{grid-column:span 1}}
+.big{font:600 34px/1.05 var(--mono);letter-spacing:-.03em;color:var(--strong);margin:10px 0 4px}
+.big small{font-size:15px;color:var(--muted);letter-spacing:0;margin-left:4px}
+.spark{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:14px}
+.spark i{flex:1;background:var(--surface-2);border-radius:3px}
+.spark i.on{background:var(--strong)}
+.todo{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--border)}
+.todo:first-child{border-top:0;padding-top:2px}
+.todo .t{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:2px;padding:3px 3px 3px 10px;border:1px solid var(--border-2);border-radius:6px;font-size:13px;background:var(--surface)}
+.chip button{border:0;background:none;padding:2px;border-radius:4px;cursor:pointer;color:var(--muted);display:grid}
+.chip button:hover{color:var(--red);background:var(--red-bg)}
+.chip button .i{width:13px;height:13px}
+.addrow{display:flex;gap:8px;margin-top:10px;max-width:420px}
+.addrow .in-t{padding:6px 10px}
+.lvlcol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.lvlcol > div{padding:0 20px;border-left:1px solid var(--border)}
+.lvlcol > div:first-child{padding-left:0;border-left:0}
+@media (max-width:860px){.lvlcol{grid-template-columns:minmax(0,1fr)}.lvlcol > div{padding:16px 0 0;border-left:0;border-top:1px solid var(--border);margin-top:16px}.lvlcol > div:first-child{border-top:0;margin-top:0;padding-top:0}}
+.prio{list-style:none;margin:0;padding:0}
+.prio li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--border)}
+.prio li:first-child{border-top:0}
+.prio .rank{width:24px;height:24px;border-radius:6px;background:var(--surface-2);display:grid;place-items:center;font:600 11.5px var(--mono);color:var(--strong)}
+.prio .nm{flex:1}
+.colchips{display:flex;flex-wrap:wrap;gap:8px}
+.colchip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);font-size:13px;color:var(--strong)}
+.colchip .n{font:600 11px var(--mono);color:var(--muted)}
+.colchip.ai{background:var(--blue-bg);border-color:transparent;color:var(--blue)}
+.cond .bar{grid-column:2/4}
+.logi{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--border);font-size:14px}
+.logi:first-child{border-top:0}
+@media (max-width:560px){.logi{grid-template-columns:minmax(0,1fr);gap:2px}}
+.sbx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:860px){.sbx{grid-template-columns:minmax(0,1fr)}}
+.qrow{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--border)}
+.qrow:first-child{border-top:0;padding-top:4px}
+.qrow.off .qbody{opacity:.5}
+.thr{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;align-items:center}
+.val{font:600 13px var(--mono);color:var(--strong);text-align:right}
+.inline-in{border:1px solid transparent;background:transparent;border-radius:6px;padding:6px 8px;width:100%;transition:border-color .2s,background .2s}
+.inline-in:hover{border-color:var(--border-2)}
+.inline-in:focus{border-color:var(--strong);background:var(--surface);outline:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4.5L16 13H5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.4 4.6-5 8-5s6.4 1.6 8 5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"/></symbol>
+    <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="9.5" r="6"/><path d="M9.2 14.8 8 22l4-2.2 4 2.2-1.2-7.2"/><path d="m9.6 9.6 1.7 1.7 3.2-3.3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.2M12 17.2v.3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3.5 16.5 16.5 3.5l4 4-13 13z"/><path d="m8 12 2 2M11 9l2 2M14 6l2 2"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L5 20v-4H4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12V4.5H11l9.5 9.5-7.5 7.5z"/><circle cx="7.8" cy="8.8" r="1.4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 11 8.5-7 8.5 7"/><path d="M6 9.5V20h12V9.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-2.6-6.6z"/><path d="m11.4 13.4 4-4"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6z"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="in">
+    <div class="brand"><span class="mark">KNL</span><span>Soạn khung năng lực</span></div>
+    <span class="tag t-yellow">Demo · nội dung mẫu</span>
+    <span class="grow"></span>
+    <div class="seg" role="group" aria-label="Vai trò" id="roleSeg"></div>
+  </div>
+</header>
+<div class="wrap" id="app"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   TIỆN ÍCH
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ic = (n, c = "") => `<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const pad = n => String(n).padStart(2, "0");
+const TODAY = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = n => { const d = new Date(TODAY); d.setDate(d.getDate() + n); return ymd(d); };
+const parseYmd = s => { if (!s) return null; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const daysFromToday = s => { const d = parseYmd(s); return d ? Math.round((d - TODAY) / 86400000) : null; };
+const fmtDate = s => { const d = parseYmd(s); return d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : "Không thời hạn"; };
+const nowStamp = () => { const d = new Date(); return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const key = s => String(s ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+const words = s => key(s).match(/[\p{L}\p{N}_]+/gu) || [];
+/* So tên: "hoá" = "hóa" (hai kiểu đặt dấu), bỏ qua dấu câu nhưng giữ + # & (C, C++, C# khác nhau) */
+const TONE = Object.fromEntries("oà:òa oá:óa oả:ỏa oã:õa oạ:ọa oè:òe oé:óe oẻ:ỏe oẽ:õe oẹ:ọe uỳ:ùy uý:úy uỷ:ủy uỹ:ũy uỵ:ụy".split(" ").map(x => x.split(":")));
+const toneKey = s => key(s).replace(/o[àáảãạèéẻẽẹ]|u[ỳýỷỹỵ]/g, m => TONE[m] || m);
+const nameKey = s => toneKey(s).replace(/[^\p{L}\p{M}\p{N}+#&]+/gu, " ").trim();
+const bareKey = s => nameKey(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
+const jaccard = (a, b) => {
+  const A = new Set(words(a)), B = new Set(words(b));
+  if (!A.size || !B.size) return 0;
+  let n = 0; A.forEach(x => { if (B.has(x)) n++; });
+  return n / (A.size + B.size - n);
+};
+const hasTerm = (text, term) => {
+  const t = key(text), k = key(term);
+  if (!k) return false;
+  if (/[\p{L}\p{N}]/u.test(k)) {
+    const q = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${q}(?![\\p{L}\\p{N}_])`, "u").test(t);
+  }
+  return t.includes(k);
+};
+const slug = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
+  .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "nang-luc";
+const uid = () => Math.random().toString(36).slice(2, 9);
+const pct = x => `${Math.round(x * 100)}%`;
+
+/* =====================================================================
+   HẰNG SỐ + DỮ LIỆU MẪU
+   ===================================================================== */
+const LEVELS = ["Level 1", "Level 2", "Level 3"];
+const GROUPS = { core: "NL Cốt lõi", role: "NL Vai trò" };
+const PREFIX = { core: "CL", role: "VT" };
+const SOURCE_TYPES = ["Chiến lược", "Giá trị văn hóa", "KPI/OKR", "JD", "Phỏng vấn, ghi chú", "Khung cũ"];
+const COMMON_TYPES = ["Chiến lược", "Giá trị văn hóa", "KPI/OKR"];
+const DEFAULT_DC = {
+  "Level 1": "Thực hiện: Thực hiện tốt trong phạm vi công việc/đội ngũ phụ trách",
+  "Level 2": "Quản trị: Chủ động phân tích, tổ chức, xử lý và cải tiến",
+  "Level 3": "Dẫn dắt: Thiết lập cách làm, giải quyết vấn đề phức tạp và tạo ảnh hưởng rộng"
+};
+const ADMIN = "Đỗ Thu Hà";
+const SIM_T = 0.3;
+
+/* Nội dung soạn sẵn cho kịch bản demo (chưa dùng AI) */
+const DEMO = {
+  sample: { name: "Quản trị thời gian", group: "core", desc: "Giúp quản lý sắp xếp công việc của mình và đội để không bị trễ hạn.", audience: "Trưởng/Phó phòng và trưởng nhóm." },
+  answers: {
+    q2: "Tập trung vào thời gian và thứ tự ưu tiên, không phải kiểm soát chất lượng công việc.",
+    q4: "Lập danh sách việc ưu tiên, xếp lịch, nhắc việc sắp trễ.",
+    q5: "Tìm ra vì sao hay bị trễ rồi sửa kế hoạch.",
+    q6: "Tạo cách làm chung để cả đội giữ đúng tiến độ."
+  },
+  result: {
+    def: "Khả năng sắp xếp, ưu tiên và kiểm soát thời gian thực hiện công việc của bản thân và đội ngũ; kịp thời xử lý chậm trễ và thiết lập cách làm giúp đảm bảo tiến độ.",
+    l1: "Sắp xếp, theo dõi và kiểm soát thời gian thực hiện công việc của bản thân và đội ngũ theo đúng thời hạn.",
+    l2: "Chủ động phân tích nguyên nhân chậm trễ, xử lý các yếu tố gây lãng phí thời gian và điều chỉnh kế hoạch kịp thời.",
+    l3: "Thiết lập cách làm và công cụ quản lý thời gian chung, định hướng đội ngũ duy trì kỷ luật tiến độ bền vững."
+  },
+  l3Reason: "“công cụ quản lý thời gian chung” không có trong câu trả lời hay nguồn nào; AI tự thêm.",
+  fixedL3: "Thiết lập nhịp rà soát tiến độ định kỳ cho cả đội, định hướng đội ngũ tự sắp xếp ưu tiên và giữ kỷ luật thời gian.",
+  fixSuggestions: ["Bỏ phần công cụ, làm Level 3 cụ thể hơn.", "Viết Level 3 ngắn gọn hơn."],
+  /* Câu thay thế khi sửa theo góp ý của sếp */
+  revised: {
+    def: "Khả năng sắp xếp thứ tự ưu tiên, theo dõi và điều chỉnh thời gian làm việc của bản thân và đội ngũ để hoàn thành đúng hạn.",
+    l1: "Xác định việc ưu tiên, sắp xếp lịch hằng ngày và theo dõi thời hạn công việc được giao.",
+    l2: "Phân tích nguyên nhân trễ hạn, chủ động điều phối lại thứ tự công việc và điều chỉnh kế hoạch của đội.",
+    l3: "Xây dựng quy ước ưu tiên chung, dẫn dắt đội ngũ rà soát tiến độ hằng tuần và phòng ngừa trễ hạn lặp lại."
+  },
+  bossNote: "Ổn, dùng thử cho đợt tới."
+};
+
+function seed() {
+  const cat = (code, name, group, status, d) => ({ id: uid(), code, name, group, status, updated: addDays(d) });
+  const catalog = [
+    cat("CL01", "Quản trị thực thi", "core", "Chính thức", -212),
+    cat("CL02", "Tuyển dụng", "core", "Chính thức", -212),
+    cat("CL03", "Đào tạo và phát triển năng lực", "core", "Chính thức", -198),
+    cat("CL04", "Quản trị nhân tài và đội ngũ kế thừa", "core", "Chính thức", -198),
+    cat("CL05", "Ứng dụng AI trong quản trị", "core", "Chính thức", -141),
+    cat("CL06", "Quyết định dựa trên dữ liệu", "core", "Chính thức", -141),
+    cat("CL07", "Phối hợp liên đơn vị", "core", "Chính thức", -97),
+    cat("CL07", "Quản trị và dẫn dắt thay đổi", "core", "Chính thức", -97),
+    cat("CL08", "Quản trị rủi ro vận hành", "core", "Thử nghiệm", -6),
+    cat("VT01", "Quản trị kinh doanh", "role", "Chính thức", -230),
+    cat("VT02", "Quản trị tài chính", "role", "Chính thức", -230),
+    cat("VT03", "Quản trị địa bàn", "role", "Chính thức", -176),
+    cat("VT04", "Quản trị trải nghiệm khách hàng", "role", "Chính thức", -176),
+    cat("VT05", "Quản trị sản phẩm", "role", "Chính thức", -150),
+    cat("VT06", "Quản trị công nghệ", "role", "Chính thức", -150),
+    cat("VT07", "Quản trị dự án", "role", "Chính thức", -122),
+    cat("VT08", "Quản trị nội dung", "role", "Chính thức", -122),
+    cat("VT09", "Quản trị kỹ thuật", "role", "Chính thức", -88)
+  ];
+  return {
+    v: 6,
+    dauChi: { ...DEFAULT_DC },
+    catalog,
+    priority: [...SOURCE_TYPES],
+    sources: [
+      { id: uid(), name: "Chiến lược phát triển 2026–2028.pdf", type: "Chiến lược", ver: "2.1", to: addDays(770), owner: "Ban Chiến lược", on: true },
+      { id: uid(), name: "Bộ giá trị văn hóa.docx", type: "Giá trị văn hóa", ver: "3.0", to: "", owner: "Khối Nhân sự", on: true },
+      { id: uid(), name: "Bộ KPI quản lý 2026.xlsx", type: "KPI/OKR", ver: "1.4", to: addDays(43), owner: "Ban Kế hoạch", on: true },
+      { id: uid(), name: "Bộ KPI quản lý 2025.xlsx", type: "KPI/OKR", ver: "2.0", to: addDays(-322), owner: "Ban Kế hoạch", on: false }
+    ],
+    rules: {
+      verbs: {
+        "Level 1": ["xác định", "theo dõi", "tổ chức", "kiểm soát", "thực hiện", "nắm bắt", "ghi nhận", "hỗ trợ", "sử dụng", "áp dụng", "lựa chọn", "sắp xếp", "tuân thủ"],
+        "Level 2": ["phân tích", "chủ động", "xử lý", "điều chỉnh", "đánh giá", "điều phối", "kết hợp", "lập kế hoạch", "cải thiện"],
+        "Level 3": ["thiết lập", "dẫn dắt", "xây dựng", "cải tiến", "định hướng", "dự báo", "chuẩn hóa", "nhận diện sớm", "phòng ngừa", "khởi xướng", "tối ưu"]
+      },
+      high: ["thiết lập", "dẫn dắt", "định hướng", "chuẩn hóa", "khởi xướng"],
+      vague: ["xuất sắc", "hiểu biết sâu sắc", "tốt nhất", "tuyệt vời", "nhiều kinh nghiệm"],
+      min: 6, max: 60, adj: 0.6, defPrefix: "Khả năng"
+    },
+    questions: [
+      { id: "q1", main: true, on: true, cover: "desc", feeds: "def", label: "năng lực là gì, lợi gì", text: "Năng lực này là gì, làm tốt thì được lợi gì?", hint: "1–2 câu: dùng để làm gì, tổ chức được lợi gì." },
+      { id: "q2", main: true, on: true, feeds: "def", label: "ranh giới", text: "Năng lực này khác {sim} ở đâu?", alt: "Năng lực này dễ nhầm với năng lực nào, khác ở đâu?", hint: "Ranh giới, để không trùng năng lực đã có." },
+      { id: "q4", main: true, required: true, on: true, feeds: "l1", label: "việc hằng ngày", text: "Người làm tốt năng lực này thường làm gì hằng ngày?", hint: "1–3 việc cụ thể." },
+      { id: "q5", main: true, required: true, on: true, feeds: "l2", label: "cách người giỏi xử lý", text: "Khi gặp trở ngại hoặc bị chậm, người giỏi xử lý thế nào?", hint: "Họ phân tích, điều chỉnh ra sao." },
+      { id: "q6", main: true, required: true, on: true, feeds: "l3", label: "việc của người dẫn dắt", text: "Người dẫn dắt làm được gì mà người khác chưa làm được?", hint: "Cách làm chung, ảnh hưởng tới cả đội." },
+      { id: "q7", main: false, on: false, feeds: "ctx", label: "ví dụ thực tế", text: "Có người hoặc đơn vị đang làm tốt không? Họ khác ở điểm nào?", hint: "Lấy tình huống thực." },
+      { id: "q8", main: false, on: false, feeds: "ctx", only: "role", label: "thước đo", text: "Mảng này đo thành công bằng gì, làm việc với những bên nào?", hint: "Chỉ hỏi với nhóm Vai trò." }
+    ],
+    maxQ: 6,
+    glossary: [
+      { id: uid(), term: "Cán bộ nguồn", meaning: "Chương trình đào tạo nhân sự tiềm năng; hoàn thành là tiêu chí bắt buộc để bổ nhiệm Trưởng/Phó phòng." },
+      { id: uid(), term: "Đội nguồn", meaning: "Nhóm nhân sự tiềm năng đang được phát triển lên quản lý; số đông chưa từng làm quản lý." },
+      { id: uid(), term: "Địa bàn", meaning: "Khu vực hoạt động của đơn vị, gắn với quan hệ với chính quyền địa phương." },
+      { id: uid(), term: "CBQL", meaning: "Cán bộ quản lý." },
+      { id: uid(), term: "Liên đơn vị", meaning: "" }
+    ],
+    metrics: { done: 12, editRate: 23.4, missRate: 6.1, avgMin: 18, history: [2, 1, 3, 0, 2, 1, 3] },
+    log: [
+      { t: addDays(-1) + " 16:42", who: ADMIN, what: "Cập nhật hạn hiệu lực “Bộ KPI quản lý 2026.xlsx”." },
+      { t: addDays(-6) + " 14:03", who: "Phạm Gia Bảo", what: "Soạn khung “Quản trị rủi ro vận hành” — sếp đã duyệt, thêm vào danh mục (Thử nghiệm, CL08)." },
+      { t: addDays(-9) + " 10:27", who: ADMIN, what: "Tắt nguồn “Bộ KPI quản lý 2025.xlsx” (hết hiệu lực)." }
+    ]
+  };
+}
+
+/* =====================================================================
+   LƯU TRỮ (chỉ trong trình duyệt này)
+   ===================================================================== */
+const STORE = "knl-demo-v3";
+let C;
+function load() {
+  try { const raw = localStorage.getItem(STORE); if (raw) { const o = JSON.parse(raw); if (o && o.v === 6) { C = o; return; } } } catch (e) { /* bỏ qua */ }
+  C = seed();
+}
+function save() { try { localStorage.setItem(STORE, JSON.stringify(C)); } catch (e) { /* bỏ qua */ } }
+function log(who, what) { C.log.unshift({ t: nowStamp(), who, what }); C.log = C.log.slice(0, 80); save(); }
+
+/* =====================================================================
+   LOGIC DÙNG CHUNG
+   ===================================================================== */
+const lvName = lv => (C.dauChi[lv] || "").split(":")[0].trim() || lv;
+function nextCode(group) {
+  const p = PREFIX[group];
+  const max = C.catalog.filter(c => c.code.startsWith(p)).reduce((m, c) => Math.max(m, parseInt(c.code.slice(2), 10) || 0), 0);
+  return p + pad(max + 1);
+}
+function catalogIssues() {
+  const out = [], by = {};
+  C.catalog.forEach(c => (by[c.code] = by[c.code] || []).push(c));
+  Object.entries(by).forEach(([code, items]) => {
+    if (items.length > 1) out.push({ kind: "dup", fix: items[items.length - 1].id, msg: `Mã <b class="mono">${esc(code)}</b> đang dùng cho ${items.length} năng lực: ${items.map(i => `“${esc(i.name)}”`).join(", ")}.` });
+  });
+  C.catalog.forEach(c => {
+    if (!c.code.startsWith(PREFIX[c.group])) out.push({ kind: "prefix", fix: c.id, msg: `“${esc(c.name)}”: mã <b class="mono">${esc(c.code)}</b> không khớp nhóm ${GROUPS[c.group]} (nên bắt đầu bằng ${PREFIX[c.group]}).` });
+  });
+  return out;
+}
+const WAIT = "Chờ soạn khung";
+const sameName = (a, b) => !!nameKey(a) && nameKey(a) === nameKey(b);
+function exactMatch(name) { return C.catalog.find(c => sameName(c.name, name)); }
+/* Tên đã được quản trị viên giữ chỗ, chưa có khung: người soạn được soạn vào đúng mục đó */
+const reservedFor = name => U.regId ? undefined : C.catalog.find(c => c.status === WAIT && sameName(c.name, name));
+/* Phía người soạn: trùng tên với năng lực KHÁC (bản sửa không tự trùng với chính nó, mục giữ chỗ không tính;
+   khi khung đã khóa thì mục giữ chỗ khác nhóm vẫn là trùng vì mã không khớp) */
+const myMatch = name => C.catalog.find(c => c.id !== U.regId && sameName(c.name, name) && !(c.status === WAIT && (!locked() || c.group === U.group)));
+function bestSimilar(name, skipId) {
+  const list = C.catalog.filter(c => !skipId || c.id !== skipId);
+  /* Chỉ khác dấu: không chặn (tiếng Việt khác dấu có thể khác nghĩa) nhưng luôn nhắc */
+  const twin = bareKey(name) && list.find(c => bareKey(c.name) === bareKey(name));
+  if (twin) return { item: twin, score: 1, bare: true };
+  let best = null;
+  list.forEach(c => { const s = jaccard(toneKey(name), toneKey(c.name)); if (!best || s > best.score) best = { item: c, score: s }; });
+  return best && best.score >= SIM_T ? best : null;
+}
+const mySimilar = () => myMatch(U.name) ? null : bestSimilar(U.name, U.regId || (reservedFor(U.name) || {}).id);
+function srcStatus(s) {
+  if (!s.on) return { k: "off", label: "Đang tắt", tone: "" };
+  const d = daysFromToday(s.to);
+  if (d !== null && d < 0) return { k: "exp", label: "Hết hiệu lực", tone: "t-red" };
+  if (d !== null && d <= 60) return { k: "soon", label: `Còn ${d} ngày`, tone: "t-yellow" };
+  return { k: "ok", label: "Còn hiệu lực", tone: "t-green" };
+}
+function usableSources() {
+  return C.sources.filter(s => ["ok", "soon"].includes(srcStatus(s).k))
+    .sort((a, b) => C.priority.indexOf(a.type) - C.priority.indexOf(b.type));
+}
+function checkRow(text, lv) {
+  const R = C.rules, out = [], t = String(text || "").trim();
+  if (!t) return ["Nội dung trống."];
+  const n = words(t).length;
+  if (n < R.min || n > R.max) out.push(`Độ dài ${n} từ, nên trong khoảng ${R.min}–${R.max} từ.`);
+  if (!t.endsWith(".")) out.push("Thiếu dấu chấm cuối câu.");
+  const vs = R.verbs[lv] || [];
+  if (vs.length && !vs.some(v => hasTerm(t, v))) out.push(`Không thấy động từ đặc trưng của ${lv} (ví dụ: ${vs.slice(0, 3).join(", ")}).`);
+  if (lv === "Level 1") { const h = R.high.filter(v => hasTerm(t, v)); if (h.length) out.push(`Level 1 dùng động từ cấp cao: ${h.join(", ")}.`); }
+  const vg = R.vague.filter(v => hasTerm(t, v));
+  if (vg.length) out.push(`Từ mơ hồ: ${vg.join(", ")} — nên thay bằng hành vi quan sát được.`);
+  return out;
+}
+function checkDef(text) {
+  const R = C.rules, out = [], t = String(text || "").trim();
+  if (!t) return ["Định nghĩa trống."];
+  if (R.defPrefix && !key(t).startsWith(key(R.defPrefix))) out.push(`Nên bắt đầu bằng “${R.defPrefix}…” (theo văn phong mẫu).`);
+  const vg = R.vague.filter(v => hasTerm(t, v));
+  if (vg.length) out.push(`Từ mơ hồ: ${vg.join(", ")}.`);
+  return out;
+}
+function adminHealth() {
+  const items = [], todos = [];
+  const dcOk = LEVELS.every(l => (C.dauChi[l] || "").trim());
+  items.push({ sec: "template", label: "Khuôn đầu ra và Dấu chỉ", state: dcOk ? "done" : "warn", note: dcOk ? "6 cột · 3 level" : "Có level chưa có Dấu chỉ" });
+  const iss = catalogIssues();
+  items.push({ sec: "catalog", label: "Danh mục năng lực", state: iss.length ? "warn" : "done", note: `${C.catalog.length} năng lực${iss.length ? ` · ${iss.length} vấn đề về mã` : ""}` });
+  if (iss.length) todos.push({ sec: "catalog", tone: "t-yellow", tl: "Mã", text: `${iss.length} vấn đề về mã trong danh mục` });
+  const pending = C.catalog.filter(c => c.status === "Thử nghiệm");
+  if (pending.length) todos.push({ sec: "catalog", tone: "t-blue", tl: "Duyệt", text: `${pending.length} năng lực đang Thử nghiệm chờ công nhận` });
+  const us = usableSources(), missing = COMMON_TYPES.filter(t => !us.some(s => s.type === t)), soon = C.sources.filter(s => srcStatus(s).k === "soon");
+  items.push({ sec: "sources", label: "Kho nguồn chung", state: missing.length ? "todo" : (soon.length ? "warn" : "done"),
+    note: missing.length ? `Thiếu: ${missing.join(", ")}` : `${us.length} nguồn đang hiệu lực${soon.length ? ` · ${soon.length} sắp hết hạn` : ""}` });
+  soon.forEach(s => todos.push({ sec: "sources", tone: "t-yellow", tl: "Nguồn", text: `“${s.name}” còn ${daysFromToday(s.to)} ngày hiệu lực` }));
+  missing.forEach(t => todos.push({ sec: "sources", tone: "t-red", tl: "Nguồn", text: `Chưa có nguồn ${t} đang hiệu lực` }));
+  items.push({ sec: "rules", label: "Quy tắc chất lượng", state: "done", note: `${LEVELS.reduce((n, l) => n + C.rules.verbs[l].length, 0)} động từ · ${C.rules.vague.length} từ mơ hồ` });
+  const qOn = C.questions.filter(q => q.on && q.main).length;
+  items.push({ sec: "questions", label: "Câu hỏi làm rõ", state: qOn >= 4 ? "done" : "warn", note: `${qOn}/${C.questions.filter(q => q.main).length} câu chính đang bật · tối đa ${C.maxQ} câu` });
+  const gEmpty = C.glossary.filter(g => !g.meaning.trim());
+  items.push({ sec: "glossary", label: "Thuật ngữ nội bộ", state: gEmpty.length ? "warn" : "done", note: `${C.glossary.length} thuật ngữ${gEmpty.length ? ` · ${gEmpty.length} chưa có nghĩa` : ""}` });
+  if (gEmpty.length) todos.push({ sec: "glossary", tone: "t-yellow", tl: "Thuật ngữ", text: `${gEmpty.map(g => `“${g.term}”`).join(", ")} chưa có nghĩa` });
+  return { items, todos, ready: items.filter(i => i.state === "done").length };
+}
+
+/* =====================================================================
+   TRẠNG THÁI GIAO DIỆN
+   ===================================================================== */
+const R = { role: "user" };
+let U, A, timers = [];
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+function initUser() {
+  U = {
+    step: 0, max: 0, err: false, name: "", group: "core", audience: "", desc: "", extra: "", useCommon: true,
+    answers: { ...DEMO.answers }, ai: {}, refuse: false,
+    prog: 0, rows: null, sig: "", open: null, cmd: "", chat: [], fixing: false, redraftArm: false,
+    /* Duyệt: draft → pending → returned | approved */
+    status: "draft", versions: [], approvedVer: null, review: null, reply: "",
+    boss: newBossForm(), whyErr: false, registered: null, regId: null, downloaded: false
+  };
+}
+function newBossForm() { return { ok: "", note: "", items: {}, err: false }; }
+function initAdmin() {
+  A = {
+    sec: "overview", catQ: "", catG: "all", catS: "all", add: false, addName: "", addGroup: "core", confirm: null,
+    srcAdd: false, srcFile: "", srcType: "Chiến lược", srcVer: "", srcTo: "", srcOwner: "",
+    verbIn: { "Level 1": "", "Level 2": "", "Level 3": "" }, highIn: "", vagueIn: "",
+    sbLevel: "Level 1", sbText: "Thiết lập và dẫn dắt cách làm xuất sắc cho cả đơn vị",
+    gQ: "", gTerm: "", gMean: "", resetArm: false
+  };
+}
+
+/* =====================================================================
+   VẼ TRANG
+   ===================================================================== */
+function render(anim) {
+  const a = document.activeElement;
+  let f = null, aa = null, ss = null, se = null;
+  if (a && a.dataset && a.dataset.f) { f = a.dataset.f; aa = a.dataset.a ?? null; try { ss = a.selectionStart; se = a.selectionEnd; } catch (e) { /* */ } }
+  $("roleSeg").innerHTML = [["user", "user", "Người soạn khung"], ["admin", "shield", "Quản trị viên"]]
+    .map(([k, i, t]) => `<button type="button" data-act="role" data-a="${k}" aria-pressed="${R.role === k}">${ic(i)}<span>${t}</span></button>`).join("");
+  const root = $("app");
+  root.classList.toggle("anim", !!anim);
+  root.innerHTML = R.role === "user" ? userShell() : adminShell();
+  if (f) {
+    const sel = `[data-f="${CSS.escape(f)}"]` + (aa !== null ? `[data-a="${CSS.escape(aa)}"]` : "");
+    const el = root.querySelector(sel);
+    if (el) { el.focus({ preventScroll: true }); if (ss !== null && el.setSelectionRange) { try { el.setSelectionRange(ss, se); } catch (e) { /* */ } } }
+  }
+}
+const scrollTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+
+/* ---------------------------------------------------------------------
+   NGƯỜI SOẠN KHUNG
+   --------------------------------------------------------------------- */
+const STEPS = ["Nhập", "Làm rõ", "Xác nhận", "Soạn", "Xem & sửa", "Duyệt & tải"];
+/* Người soạn đi 5 bước; "Soạn" (3) chỉ là màn chờ, không hiện trên thanh bước */
+const SHOWN = [0, 1, 2, 4, 5];
+const ROWS = ["def", "l1", "l2", "l3"];
+const ROW_LV = { def: "Định nghĩa", l1: "Level 1", l2: "Level 2", l3: "Level 3" };
+const nameOrSample = () => U.name.trim() || DEMO.sample.name;
+const locked = () => U.status === "pending" || U.status === "approved";
+const curVer = () => U.versions[U.versions.length - 1];
+/* Sếp góp ý mà nội dung chưa đổi */
+const bossOpen = r => !!r.boss && key(r.text) === key(r.bossBase);
+
+function askPlan() {
+  const qs = C.questions.filter(q => q.on && (!q.only || q.only === U.group));
+  const covered = qs.filter(q => q.cover === "desc" && U.desc.trim());
+  const rest = qs.filter(q => !covered.includes(q));
+  /* Câu chính đang bật luôn được hỏi (nếu không sẽ có người bị chặn mà không có ô để trả lời); giới hạn chỉ cắt câu tùy chọn */
+  let slots = Math.max(0, C.maxQ - rest.filter(q => q.main).length);
+  const ask = rest.filter(q => q.main || slots-- > 0);
+  return { covered, ask, skipped: rest.filter(q => !ask.includes(q)) };
+}
+function answered(id, plan) {
+  if (plan.covered.some(q => q.id === id)) return true;
+  if (!plan.ask.some(q => q.id === id)) return false;
+  return !U.ai[id] && !!(U.answers[id] || "").trim();
+}
+const openMain = plan => C.questions.filter(q => q.main && q.on && (!q.only || q.only === U.group) && !answered(q.id, plan));
+const missingMain = plan => openMain(plan).length;
+/* Giới hạn số câu: không thấp hơn số câu chính, không cao hơn tổng số câu */
+const qRange = () => [C.questions.filter(q => q.main).length, C.questions.length];
+const clampQ = n => { const [lo, hi] = qRange(); return Math.min(hi, Math.max(lo, parseInt(n, 10) || lo)); };
+const missingRequired = plan => C.questions.filter(q => q.required && !answered(q.id, plan));
+/* Không soạn: thiếu một câu bắt buộc, hoặc thiếu từ 2 câu chính */
+const notEnough = plan => missingRequired(plan).length > 0 || missingMain(plan) >= 2;
+function qText(q) {
+  const sim = mySimilar();
+  if (q.text.includes("{sim}")) return sim ? q.text.replace("{sim}", `<b>${esc(sim.item.name)}</b>`) : esc(q.alt || q.text.replace("{sim}", "năng lực đã có"));
+  return esc(q.text);
+}
+/* Câu trả lời nào nuôi mục nào của khung */
+const FEEDS = { def: ["q1", "q2"], l1: ["q4"], l2: ["q5"], l3: ["q6"] };
+/* Lý do một mục có phần AI tự nghĩ: không có thông tin nào, hoặc người soạn nhờ AI đề xuất một ý */
+function gapReason(k, plan) {
+  const find = id => C.questions.find(q => q.id === id), ids = FEEDS[k];
+  if (!ids.some(id => answered(id, plan)))
+    return `Không có thông tin từ người soạn cho: ${ids.map(find).map(q => `“${q.label}”${q.on ? "" : " (câu hỏi đang tắt)"}`).join(", ")}. AI viết theo khuôn chung.`;
+  const asked = ids.filter(id => U.ai[id] && plan.ask.some(q => q.id === id)).map(find);
+  return asked.length ? `Bạn nhờ AI đề xuất: ${asked.map(q => `“${q.label}”`).join(", ")}. Đọc lại phần AI thêm.` : "";
+}
+/* Chụp lại thông tin đầu vào lúc soạn, để báo khi khung không còn khớp */
+const inputSig = () => JSON.stringify([nameKey(U.name), U.group, U.audience.trim(), U.desc.trim(), U.extra.trim(), U.useCommon,
+  Object.keys(U.answers).sort().map(id => [id, U.answers[id].trim()]).filter(x => x[1]), Object.keys(U.ai).filter(id => U.ai[id]).sort()]);
+function buildRows() {
+  const plan = askPlan();
+  /* Nhãn "Từ tài liệu" lấy theo nguồn có ưu tiên cao nhất đang hiệu lực (đổi thứ tự ưu tiên ở khu quản trị là đổi nhãn) */
+  const top = U.useCommon ? usableSources()[0] : null;
+  const rows = {};
+  ROWS.forEach(k => { rows[k] = { text: DEMO.result[k], src: "user", doc: "", reason: "", fixed: false, edited: false, accepted: false, why: "", whyFlags: [], boss: "", bossBase: "" }; });
+  if (top) { rows.l2.doc = `${top.type} · đoạn 2`; }
+  rows.l3.src = "ai"; rows.l3.reason = DEMO.l3Reason;
+  ROWS.forEach(k => {
+    const gap = gapReason(k, plan);
+    if (gap) Object.assign(rows[k], { src: "ai", doc: "", reason: gap });
+  });
+  U.rows = rows; U.sig = inputSig();
+}
+/* Thuật ngữ nội bộ xuất hiện trong nội dung người soạn đã nhập */
+function glossaryHits() {
+  const text = [U.name, U.audience, U.desc, U.extra, ...Object.entries(U.answers).filter(([id]) => !U.ai[id]).map(([, v]) => v)].join(" ");
+  return C.glossary.filter(g => g.term.trim() && hasTerm(text, g.term));
+}
+function rowIssues(k) {
+  const r = U.rows[k];
+  const out = k === "def" ? checkDef(r.text) : checkRow(r.text, ROW_LV[k]);
+  const prev = { l2: "l1", l3: "l2" }[k];
+  if (prev) { const s = jaccard(U.rows[prev].text, r.text); if (s > C.rules.adj) out.push(`Giống ${ROW_LV[prev]} ${pct(s)} (ngưỡng ${pct(C.rules.adj)}) — có thể chồng lấn.`); }
+  return out;
+}
+function flagReasons(k) {
+  const r = U.rows[k];
+  if (!r || locked()) return [];
+  const out = [];
+  if (bossOpen(r)) out.push(`Sếp yêu cầu sửa: “${r.boss}”`);
+  if (r.src === "ai") out.push(r.edited ? "Mục này có phần AI tự thêm và đã được sửa tay. Đọc lại rồi xác nhận." : r.reason);
+  const all = out.concat(rowIssues(k));
+  /* Xác nhận chỉ che những cờ đã đọc lúc xác nhận; cờ phát sinh sau đó vẫn hiện */
+  return r.accepted ? all.filter(x => !r.whyFlags.includes(x)) : all;
+}
+const flaggedRows = () => U.rows ? ROWS.filter(k => flagReasons(k).length) : [];
+
+function go(step) {
+  if (step >= 4 && !U.rows) return;
+  if (step === 3 && locked()) step = 4;
+  clearTimers();
+  U.step = step; U.max = Math.max(U.max, step); U.err = false; U.open = null; U.fixing = false; U.redraftArm = false; U.whyErr = false;
+  if (step === 3) startDrafting();
+  render(true);
+  if (R.role === "user") scrollTop();
+}
+function startDrafting() {
+  /* Soạn lại thay bản nháp hiện tại; các phiên bản đã gửi vẫn giữ trong U.versions.
+     Đang bị trả lại thì góp ý của sếp vẫn còn hiệu lực trên bản mới */
+  const back = U.status === "returned" ? U.review : null;
+  buildRows();
+  if (back) { const old = U.versions[back.v - 1].rows; Object.entries(back.items).forEach(([k, c]) => Object.assign(U.rows[k], { boss: c, bossBase: old[k].text })); }
+  U.prog = 0; U.max = 3; U.status = back ? "returned" : "draft"; U.review = back; U.reply = ""; U.chat = []; U.cmd = ""; U.downloaded = false;
+  const total = draftSteps().length;
+  const tick = () => { U.prog++; render(); if (U.prog < total) later(tick, 520); else later(() => go(4), 450); };
+  later(tick, 420);
+}
+function draftSteps() {
+  const plan = askPlan(), us = U.useCommon ? usableSources() : [];
+  const nAns = plan.covered.length + plan.ask.filter(q => answered(q.id, plan)).length;
+  return [
+    `Đọc ${us.length + (U.extra.trim() ? 1 : 0)} nguồn và ${nAns} câu trả lời`,
+    `Chọn ý theo thứ tự ưu tiên: ${C.priority.slice(0, 3).join(" → ")}`,
+    `Soạn Định nghĩa và 3 level · áp dụng ${C.glossary.length} thuật ngữ nội bộ`,
+    `Kiểm tra theo quy tắc chất lượng`,
+    `Gắn nhãn nguồn và cờ`
+  ];
+}
+/* Chạy ngay lúc sếp duyệt: lần đầu cấp mã, bản sửa giữ nguyên mã */
+function registerApproved(v) {
+  const old = U.regId && C.catalog.find(c => c.id === U.regId);
+  if (old) { old.updated = ymd(TODAY); U.registered = old.code; return log("Hệ thống", `Sếp duyệt bản sửa v${v} của “${old.name}” (${old.code}).`); }
+  const held = C.catalog.find(c => c.status === WAIT && c.group === U.group && sameName(c.name, nameOrSample()));
+  if (held) {
+    Object.assign(held, { status: "Thử nghiệm", updated: ymd(TODAY) });
+    C.metrics.done += 1; U.registered = held.code; U.regId = held.id; U.name = held.name;
+    return log("Hệ thống", `Sếp duyệt khung của “${held.name}” (${held.code}) đang chờ soạn — chuyển sang Thử nghiệm.`);
+  }
+  const code = U.registered || nextCode(U.group), id = U.regId || uid();
+  C.catalog.push({ id, code, name: nameOrSample(), group: U.group, status: "Thử nghiệm", updated: ymd(TODAY) });
+  C.metrics.done += 1;
+  U.registered = code; U.regId = id;
+  log("Hệ thống", `Thêm “${nameOrSample()}” vào danh mục (Thử nghiệm, ${code}) sau khi sếp duyệt — chờ quản trị viên công nhận.`);
+}
+const canSend = () => !locked() && !!U.rows && !flaggedRows().length && !!nameKey(U.name) && !myMatch(U.name) && (U.status !== "returned" || !!U.reply.trim());
+function sendForReview() {
+  if (!canSend()) return;
+  U.versions.push({
+    v: U.versions.length + 1, at: nowStamp(), result: "pending", reply: U.status === "returned" ? U.reply.trim() : "", note: "", items: {},
+    name: (reservedFor(nameOrSample()) || {}).name || nameOrSample(), group: U.group, dauChi: { ...C.dauChi }, rows: JSON.parse(JSON.stringify(U.rows))
+  });
+  U.status = "pending"; U.review = null; U.reply = ""; U.boss = newBossForm(); U.open = null;
+  log("Người soạn", `Gửi sếp duyệt “${nameOrSample()}” (v${curVer().v}).`);
+  render(true);
+}
+function withdraw() {
+  if (U.status !== "pending") return;
+  const ver = curVer(); ver.result = "withdrawn";
+  /* Về đúng trạng thái trước khi gửi: đang xử lý bản bị trả lại thì góp ý vẫn còn */
+  const last = U.versions.filter(x => x.result === "returned" || x.result === "approved").pop();
+  if (last && last.result === "returned") { U.status = "returned"; U.review = { v: last.v, note: last.note, items: last.items }; U.reply = ver.reply; }
+  else U.status = "draft";
+  log("Người soạn", `Rút lại “${nameOrSample()}” (v${curVer().v}).`);
+  render(true);
+}
+function bossReturn() {
+  if (U.status !== "pending") return;
+  const note = U.boss.note.trim();
+  if (!note) { U.boss.err = true; return render(); }
+  const ver = curVer(), items = {};
+  ROWS.forEach(k => {
+    const r = U.rows[k], c = (U.boss.items[k] || "").trim();
+    r.boss = c; r.bossBase = c ? r.text : "";
+    if (c) { items[k] = c; r.accepted = false; r.why = ""; r.whyFlags = []; }
+  });
+  Object.assign(ver, { result: "returned", note, items });
+  U.status = "returned"; U.review = { v: ver.v, note, items }; U.reply = ""; U.chat = [];
+  log("Sếp", `Trả lại “${ver.name}” (v${ver.v}): ${note}`);
+  go(4);
+}
+const clearBoss = () => ROWS.forEach(k => { U.rows[k].boss = ""; U.rows[k].bossBase = ""; });
+function bossApprove() {
+  if (U.status !== "pending" || myMatch(nameOrSample())) return;
+  const ver = curVer();
+  Object.assign(ver, { result: "approved", note: U.boss.ok.trim() });
+  U.status = "approved"; U.approvedVer = ver; U.downloaded = false; clearBoss();
+  registerApproved(ver.v);
+  render(true);
+}
+function revise() {
+  if (U.status !== "approved") return;
+  U.status = "draft"; U.chat = []; U.downloaded = false;
+  log("Người soạn", `Tạo bản sửa từ “${nameOrSample()}” v${U.approvedVer.v}.`);
+  go(4);
+}
+function userNext() {
+  const s = U.step;
+  if (s === 0) { if (!nameKey(U.name)) { U.err = true; return render(); } if (myMatch(U.name)) return; return go(1); }
+  if (s === 1) { if (!locked() && notEnough(askPlan())) { U.refuse = true; return render(); } return go(2); }
+  if (s === 2) {
+    if (locked()) return go(4);
+    /* Thanh bước cho phép nhảy cóc, nên kiểm tra lại tên trước khi soạn */
+    if (!nameKey(U.name) || myMatch(U.name)) { go(0); U.err = !nameKey(U.name); return render(); }
+    if (notEnough(askPlan())) { U.refuse = true; return go(1); }
+    if (U.rows && !U.redraftArm) { U.redraftArm = true; return render(); }
+    return go(3);
+  }
+  if (s === 4) return go(5);
+}
+function userBack() { const s = U.step; if (s === 3) return; if (s === 4) return go(2); if (s > 0) go(s - 1); }
+
+function srcChips(r) {
+  const p = [];
+  if (r.src === "ai") p.push('<span class="tag t-red">AI bổ sung</span>');
+  else p.push('<span class="tag t-blue">Từ lời người soạn</span>');
+  /* Câu đã bị sửa thì không còn nhận là lấy từ tài liệu */
+  if (r.doc && r.src !== "ai" && !r.edited && !r.fixed) p.push(`<span class="tag t-green">${esc(r.doc)}</span>`);
+  if (r.fixed) p.push('<span class="tag t-yellow">Sửa theo lệnh</span>');
+  if (r.edited) p.push('<span class="tag t-yellow">Đã sửa tay</span>');
+  if (r.accepted) p.push('<span class="tag t-green">Người soạn xác nhận</span>');
+  return p.join("");
+}
+function rowHTML(k, i) {
+  const r = U.rows[k], reasons = flagReasons(k), fl = reasons.length > 0;
+  const st = fl ? `<button class="flag" type="button" data-act="u-reason" data-a="${k}" aria-expanded="${U.open === k}" title="Xem lý do">${ic("flag")}</button>`
+                : `<span class="okm" title="Ổn">${ic("check")}</span>`;
+  const tx = locked() ? `<div>${esc(r.text)}</div>` : `<textarea class="in-t" ${U.fixing ? "readonly" : ""} rows="${Math.max(2, Math.ceil(r.text.length / 46))}" data-f="u-row" data-a="${k}" aria-label="${ROW_LV[k]}">${esc(r.text)}</textarea>`;
+  const reason = fl && U.open === k ? `<div class="reason"><b>Vì sao cần xem</b><ul>${reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="why-f">${r.text.trim() ? `<input class="in-t ${U.whyErr ? "bad" : ""}" type="text" data-f="u-why" data-a="${k}" data-enter="u-accept" value="${esc(r.why)}" placeholder="Lý do vẫn dùng (bắt buộc), sếp sẽ đọc" aria-label="Lý do vẫn dùng ${ROW_LV[k]}">
+      <button class="btn btn-sm" type="button" data-act="u-accept" data-a="${k}">${ic("check")}${bossOpen(r) ? "Giữ nguyên, ghi phản hồi" : "Xác nhận vẫn dùng"}</button>`
+      : `<span class="small muted">Nội dung trống thì không xác nhận được. Nhập lại hoặc ra lệnh sửa.</span>`}
+      <button class="btn btn-sm btn-q" type="button" data-act="u-ask" data-a="${k}">${ic("edit")}Ra lệnh sửa</button></div>
+      ${U.whyErr ? `<div class="errt" style="margin-top:6px">${ic("warn")}Ghi lý do ngắn rồi mới xác nhận được.</div>` : ""}</div>` : "";
+  return `<div class="rr rv ${fl ? "fl" : ""}" style="--i:${i}">
+    <div class="lv">${ROW_LV[k]}</div>
+    <div class="dc">${k === "def" ? "—" : esc(lvName(ROW_LV[k]))}</div>
+    <div class="tx">${tx}</div>
+    <div class="src">${srcChips(r)}</div>
+    <div class="st2">${st}</div>${reason}</div>`;
+}
+/* Kiểm tra tên ngay dưới ô nhập (không còn là một bước riêng) */
+function nameCheck() {
+  const nm = U.name.trim();
+  if (!nm) return `<div class="help">Bắt buộc.</div>`;
+  if (U.regId) return `<div class="help">Bản sửa giữ nguyên tên, nhóm và mã <span class="mono">${esc(curCode())}</span>.</div>`;
+  const ex = myMatch(nm);
+  if (ex) return `<div class="note n-red pop" style="margin-top:6px">${ic("warn")}<div class="body"><b>“${esc(ex.name)}” đã có trong danh mục</b>
+    <p><span class="mono">${esc(ex.code)}</span> · ${esc(GROUPS[ex.group])} · ${esc(ex.status)}. Không tạo trùng — hãy đổi tên. ${toAdmin("catalog", "Mở trong danh mục")}</p></div></div>`;
+  const w = reservedFor(nm);
+  if (w) return `<div class="note n-blue pop" style="margin-top:6px">${ic("book")}<div class="body"><b>“${esc(w.name)}” đang chờ soạn khung</b>
+    <p><span class="mono">${esc(w.code)}</span> · ${esc(GROUPS[w.group])}. Soạn xong và được duyệt sẽ dùng đúng tên, nhóm và mã này.</p></div></div>`;
+  const sim = mySimilar();
+  if (sim) return `<div class="note n-yellow pop" style="margin-top:6px">${ic("search")}<div class="body">${sim.bare ? "Chỉ khác dấu với" : "Gần giống"} <b>${esc(sim.item.name)}</b> <span class="mono small">${esc(sim.item.code)}</span>${sim.bare ? " — kiểm tra xem có phải cùng một năng lực" : ` (${pct(sim.score)})`}.
+    <span class="muted">Vẫn tạo mới được.</span> ${toAdmin("catalog", "Xem năng lực này")}</div></div>`;
+  return `<div class="help" style="color:var(--green)">${ic("check")} Tên chưa trùng với ${C.catalog.length} năng lực trong danh mục.</div>`;
+}
+/* Nguồn sẽ dùng, theo thứ tự ưu tiên */
+function sourceSummary() {
+  const us = U.useCommon ? usableSources() : [];
+  if (!U.useCommon) return `<div class="note n-yellow" style="margin-top:10px">${ic("warn")}<div class="body"><b>Không dùng kho nguồn chung</b><p>Khung sẽ dựa nhiều vào câu trả lời của bạn và phần AI bổ sung.</p></div></div>`;
+  const list = us.length ? `<ul class="prio" style="margin-top:6px">${us.map(x => { const st = srcStatus(x);
+      return `<li><span class="rank">${C.priority.indexOf(x.type) + 1}</span><span class="nm">${esc(x.name)} <span class="muted small">· ${esc(x.type)}</span></span>${st.k === "soon" ? `<span class="tag t-yellow">${st.label}</span>` : `<span class="tag t-green">Đọc được</span>`}</li>`; }).join("")}</ul>`
+    : `<div class="note n-yellow" style="margin-top:10px">${ic("warn")}<div class="body">Kho nguồn chung chưa có tài liệu đang hiệu lực.</div></div>`;
+  return `<div style="margin-top:12px"><div class="small muted">Nguồn sẽ dùng, theo thứ tự ưu tiên:</div>${list}
+    ${U.extra.trim() ? `<div class="note n-green" style="margin-top:8px">${ic("file")}<div class="body">Nguồn riêng: đã nhận ${U.extra.trim().length} ký tự.</div></div>` : ""}</div>`;
+}
+const toAdmin = (sec, label) => `<button class="linkbtn" type="button" data-act="to-admin" data-a="${sec}">${label} ${ic("right")}</button>`;
+
+const SIDE = [
+  () => ({ who: [["user", "<b>Người soạn</b> nhập tên năng lực, chọn nhóm, viết mô tả ngắn."], ["cpu", "<b>Hệ thống</b> báo ngay nếu tên trùng hoặc gần giống năng lực đã có."]],
+    why: "Tên là “đề bài” cho AI. Mô tả càng rõ thì AI càng hỏi ít. Chỉ chặn khi trùng hẳn tên; gần giống thì chỉ nhắc, vẫn đi tiếp được.",
+    cfg: `Đối chiếu với ${C.catalog.length} năng lực trong danh mục, đọc ${usableSources().length} nguồn đang hiệu lực. ${toAdmin("catalog", "Xem danh mục")} · ${toAdmin("sources", "Xem kho nguồn")}` }),
+  () => { const p = askPlan(); return { who: [["cpu", "<b>AI</b> chỉ hỏi phần còn thiếu."], ["user", "<b>Người soạn</b> trả lời ngắn, hoặc để AI đề xuất."]], why: "Mỗi level có một câu bắt buộc, để AI không tự nghĩ ra hành vi. Câu khác không biết thì có thể để AI đề xuất.", real: true,
+    cfg: `Quản trị viên bật ${C.questions.filter(q => q.on).length} câu hỏi, tối đa ${C.maxQ} câu mỗi lần. Lần này hỏi ${p.ask.length} câu. ${toAdmin("questions", "Xem câu hỏi")}` }; },
+  () => ({ who: [["user", "<b>Người soạn</b> xác nhận AI đã hiểu đúng."]], why: "Chốt chặn quan trọng: hiểu sai ở đây thì cả khung sai, nên sửa trước khi soạn.", real: true }),
+  () => ({ who: [["cpu", "<b>AI</b> soạn Định nghĩa và 3 Biểu hiện hành vi. Dấu chỉ điền sẵn. Tự kiểm tra rồi tự sửa."]], why: "Bản thật chạy trên AI nội bộ, không gửi tài liệu ra ngoài.", real: true,
+    cfg: `Áp dụng ${C.glossary.length} thuật ngữ nội bộ. ${toAdmin("glossary", "Xem thuật ngữ")}` }),
+  () => ({ who: [["cpu", "<b>Hệ thống</b> gắn nhãn nguồn và cờ kèm lý do."], ["user", "<b>Người soạn</b> xem mục có cờ, sửa trực tiếp hoặc ra lệnh sửa ngắn."]], why: "Nhãn nguồn cho biết chỗ nào có căn cứ, chỗ nào AI tự thêm. Mục có cờ thì sửa, hoặc “Xác nhận vẫn dùng” và ghi lý do.", real: true,
+    cfg: `Cờ dựa trên quy tắc do quản trị viên cài. ${toAdmin("rules", "Xem quy tắc")}` }),
+  () => ({ who: [["user", "<b>Người soạn</b> gửi duyệt; có thể rút lại khi sếp chưa quyết."], ["seal", "<b>Sếp</b> Duyệt hoặc Trả lại kèm lý do. Không sửa trực tiếp."], ["cpu", "<b>Hệ thống</b> cho tải file 6 cột của bản đã duyệt."]], why: "Chỉ gửi được khi không còn mục có cờ. Đang chờ duyệt và sau khi duyệt, nội dung bị khóa để file tải về đúng là bản đã duyệt.",
+    cfg: `Khi sếp duyệt, hệ thống kiểm tra trùng tên lần cuối rồi cấp mã; quản trị viên công nhận chính thức. ${toAdmin("catalog", "Xem danh mục")}` })
+];
+
+function userShell() {
+  /* Tên đang được giữ chỗ thì nhóm đi theo mục giữ chỗ (mã gắn với nhóm) */
+  const held = !locked() && !myMatch(U.name) && reservedFor(U.name);
+  if (held) U.group = held.group;
+  const s = U.step, fl = U.rows ? flaggedRows().length : 0;
+  const shownAt = s === 3 ? 2 : s;
+  const stepper = SHOWN.map((i, n) => {
+    const t = esc(STEPS[i]), reach = i <= U.max && (i < 4 || !!U.rows);
+    const cur = i === shownAt, open = reach && !cur;
+    /* Bước Duyệt chỉ có dấu tích khi bản hiện tại đã được duyệt */
+    const done = open && (i !== 5 || U.status === "approved");
+    const can = open && s !== 3;
+    return (n ? '<span class="st-line" aria-hidden="true"></span>' : "") +
+      `<button type="button" class="st ${cur ? "cur" : done ? "done" : ""}" ${can ? `data-act="u-go" data-a="${i}"` : 'tabindex="-1"'} aria-current="${cur ? "step" : "false"}"><span class="num">${done ? ic("check") : n + 1}</span>${t}</button>`;
+  }).join("");
+  const sd = SIDE[s]();
+  const labels = { 0: "Tiếp tục", 1: "Tiếp tục", 2: "Đúng, soạn đi", 3: "Đang soạn", 4: "Tiếp: Duyệt" };
+  let nextDis = false, hint = "";
+  if (s === 0 && myMatch(U.name)) { nextDis = true; hint = "Năng lực đã có trong danh mục — hãy đổi tên"; }
+  if (s === 2) labels[2] = locked() ? "Xem khung" : U.redraftArm ? "Xác nhận soạn lại" : U.rows ? "Soạn lại" : labels[2];
+  if (s === 3 || (s === 4 && U.fixing)) nextDis = true;
+  if (s === 4 && fl) hint = `Còn ${fl} mục có cờ`;
+  const view = UV[s]();
+  const body = (s < 5 && s !== 3 ? statusNote() : "") + (s >= 4 ? staleNote() : "") + (locked() && s < 3 ? `<fieldset class="lock" disabled>${view}</fieldset>` : view);
+  return `
+  <nav class="stepper" aria-label="Các bước">${stepper}</nav>
+  <div class="ulay">
+    <main>
+      <section class="panel pad">${body}</section>
+      <div class="unav">
+        <button class="btn" type="button" data-act="u-back" ${s === 0 || s === 3 ? "disabled" : ""}>${ic("left")}Quay lại</button>
+        <span class="hint">${hint}</span>
+        ${s === 5 ? "" : `<button class="btn btn-p" type="button" data-act="u-next" ${nextDis ? "disabled" : ""}>${labels[s]}${ic("right")}</button>`}
+      </div>
+    </main>
+    <aside class="side panel pad rv" style="--i:2">
+      <div class="eyebrow">${s === 3 ? "Đang soạn" : `Bước ${SHOWN.indexOf(s) + 1} / ${SHOWN.length} · ${esc(STEPS[s])}`}</div>
+      ${sd.who.map(([i, t]) => `<div class="who"><span class="av">${ic(i)}</span><div>${t}</div></div>`).join("")}
+      <div class="why">${sd.why}</div>
+      ${sd.cfg ? `<div class="cfg">${sd.cfg}</div>` : ""}
+      ${sd.real ? `<div class="note n-yellow" style="margin-top:12px">${ic("info")}<div class="body">Bản thật: bước này cần AI nội bộ.</div></div>` : ""}
+    </aside>
+  </div>`;
+}
+
+const UV = [
+  /* 1. Nhập */ () => `
+    <div class="row between rv"><div><div class="eyebrow">Bước 1</div><h2 class="title">Nhập năng lực cần soạn</h2></div>
+      <button class="btn btn-sm" type="button" data-act="u-fill" ${U.regId ? "disabled" : ""}>${ic("edit")}Điền mẫu</button></div>
+    <p class="lede rv" style="--i:1;margin-bottom:22px">Chỉ cần tên và nhóm. Mô tả ngắn giúp AI hỏi ít hơn.</p>
+    <div class="fld rv" style="--i:2">
+      <label class="lbl" for="f-name">Tên năng lực</label>
+      <input class="in-t ${U.err ? "bad" : ""}" id="f-name" type="text" data-f="u-name" value="${esc(U.name)}" placeholder="Ví dụ: ${esc(DEMO.sample.name)}" autocomplete="off" ${U.regId ? "disabled" : ""}>
+      ${U.err ? `<div class="errt">${ic("warn")}Nhập tên năng lực để tiếp tục.</div>` : nameCheck()}
+    </div>
+    <div class="fld rv" style="--i:3"><span class="lbl">Nhóm</span>
+      <div class="row">${Object.entries(GROUPS).map(([k, t]) => `<label class="opt"><input type="radio" name="grp" value="${k}" data-f="u-group" ${U.group === k ? "checked" : ""} ${U.regId || reservedFor(U.name) ? "disabled" : ""}>${t}</label>`).join("")}</div>
+      <div class="help">Cốt lõi: mọi quản lý đều cần. Vai trò: gắn với một mảng nghiệp vụ.</div>
+    </div>
+    <div class="fld rv" style="--i:4">
+      <label class="lbl" for="f-aud">Ai cần năng lực này?</label>
+      <input class="in-t" id="f-aud" type="text" data-f="u-audience" value="${esc(U.audience)}" placeholder="Ví dụ: ${esc(DEMO.sample.audience)}" autocomplete="off">
+      <div class="help">Chức danh, cấp quản lý hoặc mảng. Giúp AI viết đúng tầm. Không bắt buộc.</div>
+    </div>
+    <div class="fld rv" style="--i:4">
+      <label class="lbl" for="f-desc">Mô tả ngắn</label>
+      <textarea class="in-t" id="f-desc" data-f="u-desc" placeholder="Năng lực này để làm gì, tạo ra giá trị gì? (2–3 câu)">${esc(U.desc)}</textarea>
+      <div class="help">Nếu có mô tả, AI sẽ không hỏi lại “năng lực là gì, làm tốt thì được lợi gì”.</div>
+    </div>
+    <div class="fld rv" style="--i:5" ><span class="lbl">Nguồn</span>
+      <label class="chk"><input class="sw" type="checkbox" data-f="u-common" ${U.useCommon ? "checked" : ""}>
+        <span>Dùng kho nguồn chung <span class="muted">— ${usableSources().map(s => s.type).filter((v, i, a) => a.indexOf(v) === i).join(", ") || "chưa có nguồn"}</span></span></label>
+      <textarea class="in-t" data-f="u-extra" placeholder="Nguồn riêng (JD, ghi chú) — dán vào đây nếu có" style="min-height:58px;margin-top:8px">${esc(U.extra)}</textarea>
+      ${sourceSummary()}
+    </div>`,
+
+  /* 2. Làm rõ */ () => {
+    const p = askPlan(), req = missingRequired(p), other = openMain(p).filter(q => !q.required);
+    const bad = q => U.refuse && (req.includes(q) || (other.length >= 2 && other.includes(q)));
+    return `
+    <div class="rv"><div class="eyebrow">Bước 2</div><h2 class="title">Làm rõ</h2></div>
+    <p class="lede rv" style="--i:1;margin-bottom:16px">${p.ask.length ? `Còn thiếu ${p.ask.length} ý, bạn trả lời ngắn giúp mình nhé.` : "Không cần hỏi thêm."}</p>
+    ${p.covered.length ? `<div class="covered rv" style="--i:2"><span class="small muted">Đã có từ mô tả:</span>${p.covered.map(q => `<span class="tag t-green">${ic("check")}${esc(q.label)}</span>`).join("")}</div>` : ""}
+    ${p.ask.map((q, i) => `
+      <div class="q rv ${U.ai[q.id] ? "is-ai" : ""}" style="--i:${i + 3}">
+        <div class="row between"><div class="qt">${i + 1}. ${qText(q)}</div>
+          ${q.required ? `<span class="tag t-yellow">Bắt buộc</span>` : `<button class="btn btn-sm ${U.ai[q.id] ? "btn-p" : ""}" type="button" data-act="u-ai" data-a="${q.id}">${U.ai[q.id] ? ic("check") : ""}Để AI đề xuất</button>`}</div>
+        <div class="qh">${esc(q.hint)}${q.main ? "" : " · câu tùy chọn"}</div>
+        ${U.ai[q.id] ? `<span class="tag t-red">${ic("flag")}AI bổ sung — mục liên quan sẽ có cờ</span>` : ""}
+        <textarea class="in-t ${bad(q) ? "bad" : ""}" data-f="u-ans" data-a="${q.id}" aria-label="Trả lời câu ${i + 1}" placeholder="Trả lời ngắn…">${esc(U.answers[q.id] || "")}</textarea>
+      </div>`).join("")}
+    ${U.refuse && notEnough(p) ? `<div class="note n-red pop" style="margin-top:8px">${ic("warn")}<div class="body"><b>Chưa đủ thông tin để soạn khung đáng tin</b>
+      ${req.length ? `<p>Cần trả lời câu bắt buộc: ${req.map(q => `“${esc(q.label)}”`).join(", ")}.</p>` : ""}
+      ${other.length >= 2 ? `<p>Trả lời ít nhất ${other.length - 1} trong các câu: ${other.map(q => `“${esc(q.label)}”`).join(", ")}.</p>` : ""}
+      <p>Gợi ý: hỏi chuyên gia mảng hoặc người đề xuất năng lực.</p></div></div>` : ""}`;
+  },
+
+  /* 4. Xác nhận */ () => {
+    const p = askPlan(), sim = mySimilar();
+    const ans = id => (answered(id, p) && (U.answers[id] || "").trim()) ? esc(U.answers[id]) : `<span class="muted">AI sẽ đề xuất</span>`;
+    const what = U.desc.trim() ? esc(U.desc) : ans("q1");
+    return `
+    <div class="rv"><div class="eyebrow">Bước 3</div><h2 class="title">Mình hiểu như sau, bạn xác nhận giúp nhé</h2></div>
+    <p class="lede rv" style="--i:1;margin-bottom:18px">Nếu chưa đúng, sửa ngay ở đây — chưa tốn công soạn.</p>
+    <ul class="sum rv" style="--i:2">
+      <li><b>Năng lực là:</b> ${what}</li>
+      <li><b>Ai cần:</b> ${U.audience.trim() ? esc(U.audience) : `<span class="muted">Chưa nói rõ</span>`}</li>
+      <li><b>Khác ${sim ? `“${esc(sim.item.name)}”` : "năng lực gần nhất"}:</b> ${ans("q2")}</li>
+      <li><b>Việc hằng ngày:</b> ${ans("q4")}</li>
+      <li><b>Người giỏi xử lý trở ngại:</b> ${ans("q5")}</li>
+      <li><b>Người dẫn dắt làm được:</b> ${ans("q6")}</li>
+    </ul>
+    ${U.redraftArm ? `<div class="note n-yellow pop" style="margin-bottom:14px">${ic("warn")}<div class="body"><b>Soạn lại sẽ thay bản nháp hiện tại</b>
+      <p>Phần đã sửa, đã xác nhận trong bản nháp sẽ mất. Các phiên bản đã gửi và góp ý của sếp vẫn được giữ.</p></div></div>` : ""}
+    <div class="row rv" style="--i:3"><button class="btn btn-p" type="button" data-act="u-next">${ic("check")}${U.redraftArm ? "Xác nhận soạn lại" : U.rows ? "Soạn lại" : "Đúng, soạn đi"}</button>
+      ${U.rows ? `<button class="btn" type="button" data-act="u-go" data-a="4">Giữ bản nháp, xem khung</button>` : ""}
+      <button class="btn" type="button" data-act="u-go" data-a="1">${ic("edit")}Sửa lại</button></div>`;
+  },
+
+  /* 5. Soạn */ () => {
+    const ds = draftSteps();
+    return `
+    <div class="rv"><div class="eyebrow">AI đang làm</div><h2 class="title">Đang soạn khung</h2></div>
+    <p class="lede rv" style="--i:1">${esc(nameOrSample())} · ${GROUPS[U.group]}</p>
+    <ul class="prog">${ds.map((t, i) => { const st = i < U.prog ? "done" : i === U.prog ? "now" : ""; return `<li class="${st}"><span class="mk">${st === "done" ? ic("check") : ""}</span>${esc(t)}</li>`; }).join("")}</ul>
+    <div class="res" aria-hidden="true">${[0, 1, 2, 3].map(i => `<div class="rr" style="grid-template-columns:96px minmax(0,1fr) 120px"><div class="sk" style="height:14px;width:70px"></div>
+      <div style="display:grid;gap:7px"><div class="sk" style="height:12px"></div><div class="sk" style="height:12px;width:${[82, 68, 74, 58][i]}%"></div></div><div class="sk" style="height:18px;border-radius:99px"></div></div>`).join("")}</div>`;
+  },
+
+  /* Xem & sửa */ () => {
+    const fl = flaggedRows(), mismatch = U.name.trim() && U.name.trim() !== DEMO.sample.name;
+    const issues = ROWS.flatMap(k => rowIssues(k).map(x => `${ROW_LV[k]}: ${x}`));
+    return `
+    <div class="row between rv"><div><div class="eyebrow">Bước 4 · Xem &amp; sửa</div><h2 class="title">${esc(nameOrSample())}</h2></div>
+      <span class="tag">${GROUPS[U.group]}</span></div>
+    <p class="lede rv" style="--i:1;margin-bottom:12px">${locked() ? "Nội dung đang khóa, chỉ xem." : "Bấm vào cờ để xem lý do. Sửa trực tiếp vào ô chữ, hoặc ra lệnh sửa ở ô ngay dưới bảng."}</p>
+    <div class="legend rv" style="--i:1"><span><span class="flag sm">${ic("flag")}</span> Cần xem trước khi gửi sếp</span><span><span class="okm sm">${ic("check")}</span> Ổn, không cần xem</span>
+      <span><span class="tag t-blue">Từ lời người soạn</span> <span class="tag t-green">Từ tài liệu</span> <span class="tag t-red">AI bổ sung</span> là nguồn của từng mục</span></div>
+    ${mismatch ? `<div class="note n-blue rv" style="--i:1;margin-bottom:14px">${ic("info")}<div class="body">Demo dùng nội dung mẫu của “${esc(DEMO.sample.name)}”. Bản thật soạn theo tên bạn nhập.</div></div>` : ""}
+    <div class="res">
+      <div class="rh"><div>Level</div><div>Dấu chỉ</div><div>Nội dung</div><div>Nguồn</div><div></div></div>
+      ${ROWS.map((k, i) => rowHTML(k, i + 2)).join("")}
+    </div>
+    ${locked() ? "" : commandBox()}
+    <div class="panel pad rv" style="--i:7;margin-top:16px;box-shadow:none;padding:18px 20px">
+      <div class="h3" style="margin:0">Báo cáo chất lượng</div>
+      <ul class="qa">
+        <li>${ic("check", "ok")}Đủ 3 level, đủ 6 cột · Dấu chỉ lấy từ khuôn của quản trị viên</li>
+        ${issues.length ? issues.map(x => `<li>${ic("warn", "wa")}${esc(x)}</li>`).join("") : `<li>${ic("check", "ok")}Qua toàn bộ quy tắc: động từ cấp độ, từ mơ hồ, độ dài, chồng lấn</li>`}
+        ${(() => { const gh = glossaryHits(); if (!gh.length) return `<li>${ic("info", "muted")}<span>Không phát hiện thuật ngữ nội bộ trong nội dung đã nhập. <span class="muted">Thử gõ “địa bàn” vào mô tả ở bước 1.</span></span></li>`;
+          return gh.map(g => g.meaning.trim() ? `<li>${ic("check", "ok")}Thuật ngữ nội bộ “${esc(g.term)}”: AI dùng đúng nghĩa trong công ty.</li>`
+            : `<li>${ic("warn", "wa")}Thuật ngữ nội bộ “${esc(g.term)}” chưa có nghĩa — AI sẽ đoán. ${toAdmin("glossary", "Nhờ quản trị viên bổ sung")}</li>`).join(""); })()}
+        <li>${fl.length ? `${ic("flag", "no")}${fl.length} mục cần xem: ${fl.map(k => ROW_LV[k]).join(", ")}` : `${ic("check", "ok")}Không còn mục có cờ`}</li>
+      </ul>
+    </div>`;
+  },
+
+  /* 5. Duyệt & tải */ () => `
+    <div class="rv"><div class="eyebrow">Bước 5</div><h2 class="title">Duyệt &amp; tải file</h2></div>
+    ${U.status === "pending" ? pendingView() : U.status === "approved" ? approvedView() : sendView()}
+    ${U.approvedVer ? exportView() : ""}
+    ${historyView()}`
+];
+
+/* ----- Lệnh sửa ngắn: nằm ngay dưới bảng khung ----- */
+function commandBox() {
+  const off = U.fixing;
+  const sugs = [...ROWS.filter(k => bossOpen(U.rows[k])).map(k => `Sửa ${ROW_LV[k]} theo góp ý của sếp.`), ...DEMO.fixSuggestions];
+  return `<div class="cmdbox rv" style="--i:6">
+    <div class="h3">Sửa bằng lệnh ngắn</div>
+    ${U.chat.length || U.fixing ? `<div class="chat">${U.chat.slice(-2).map(m => m.me ? `<div class="msg me pop">${esc(m.text)}</div>` : `<div class="msg bot pop">${esc(m.text)}${m.newText ? `<div class="new">${esc(m.newText)}</div>` : ""}</div>`).join("")}
+      ${U.fixing ? `<div class="msg bot" style="width:260px"><div class="sk" style="height:12px;margin:4px 0"></div><div class="sk" style="height:12px;width:70%"></div></div>` : ""}</div>` : ""}
+    <div class="cmd"><input class="in-t" type="text" data-f="u-cmd" data-enter="u-send" value="${esc(U.cmd)}" placeholder="Ví dụ: làm Level 3 cụ thể hơn" aria-label="Lệnh sửa" ${off ? "disabled" : ""}>
+      <button class="btn btn-p" type="button" data-act="u-send" ${off ? "disabled" : ""}>${ic("send")}Gửi</button></div>
+    <div class="sugs">${sugs.map(s => `<button class="sug" type="button" data-act="u-sug" data-a="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+  </div>`;
+}
+/* ----- File của bản đã duyệt: nằm ngay trong màn Duyệt & tải ----- */
+function exportView() {
+  const ver = U.approvedVer, rows = csvRows(ver), live = U.status === "approved";
+  return `<div class="rv" style="--i:4;margin-top:22px">
+    <div class="eyebrow">File đã duyệt · v${ver.v}</div>
+    ${live ? "" : `<div class="note n-yellow" style="margin:10px 0">${ic("info")}<div class="body">Đang có bản sửa chưa được duyệt. File dưới đây vẫn là bản v${ver.v} đang có hiệu lực.</div></div>`}
+    <div class="filebox" style="margin-top:10px"><span class="fi">${ic("file")}</span>
+      <div style="flex:1;min-width:0"><div class="strong" style="font-weight:600">${esc(fileName(ver))}</div><div class="small muted">CSV · đúng khuôn 6 cột, mỗi năng lực 3 dòng</div></div>
+      <button class="btn btn-p btn-sm" type="button" data-act="u-download">${ic("download")}${U.downloaded ? "Tải lại" : "Tải file"}</button></div>
+    <div class="tw res" style="margin-top:14px"><table class="tbl pv"><thead><tr>${rows[0].map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="note n-green" style="margin-top:12px">${ic("book")}<div class="body"><b>Đã thêm vào danh mục</b>
+      <p><span class="mono">${esc(curCode() || "")}</span> · ${esc(ver.name)} · ${GROUPS[ver.group]} · ${esc((C.catalog.find(c => c.id === U.regId) || {}).status || "Không còn trong danh mục")}.</p></div></div>
+    ${live ? `<div class="row" style="margin-top:16px"><button class="btn" type="button" data-act="u-reset">${ic("refresh")}Soạn năng lực khác</button>
+      <button class="btn btn-q" type="button" data-act="to-admin" data-a="catalog">${ic("shield")}Xem với vai trò quản trị viên</button></div>` : ""}
+  </div>`;
+}
+
+/* ----- Duyệt ----- */
+const RESULT_TAG = { pending: ["Chờ duyệt", "t-yellow"], returned: ["Trả lại", "t-red"], approved: ["Đã duyệt", "t-green"], withdrawn: ["Đã rút lại", ""] };
+const goBtn = (step, label) => `<button class="btn btn-sm" type="button" data-act="u-go" data-a="${step}">${label} ${ic("right")}</button>`;
+const itemList = items => Object.keys(items).length ? `<ul>${ROWS.filter(k => items[k]).map(k => `<li><b>${ROW_LV[k]}:</b> ${esc(items[k])}</li>`).join("")}</ul>` : "";
+/* Dải trạng thái ở các bước 1–4 */
+function statusNote() {
+  if (U.status === "pending") return `<div class="note n-yellow" style="margin-bottom:18px">${ic("info")}<div class="body"><b>Đang chờ sếp duyệt (v${curVer().v}) — nội dung bị khóa</b>
+    <p>Muốn sửa thì rút lại ở bước Duyệt &amp; tải.</p><div style="margin-top:8px">${goBtn(5, "Mở bước Duyệt & tải")}</div></div></div>`;
+  if (U.status === "approved") return `<div class="note n-green" style="margin-bottom:18px">${ic("seal")}<div class="body"><b>Đã duyệt (v${U.approvedVer.v}) — nội dung bị khóa</b>
+    <p>Muốn sửa thì tạo bản sửa ở bước Duyệt &amp; tải.</p><div style="margin-top:8px">${goBtn(5, "Mở bước Duyệt & tải")}</div></div></div>`;
+  if (U.status === "returned") return `<div class="note n-red" style="margin-bottom:18px">${ic("warn")}<div class="body"><b>Sếp trả lại bản v${U.review.v}: “${esc(U.review.note)}”</b>
+    ${itemList(U.review.items)}<p>Sửa hoặc phản hồi các mục có cờ, rồi trả lời góp ý chung ở bước Duyệt &amp; tải để gửi lại.</p><div style="margin-top:8px">${goBtn(5, "Mở bước Duyệt & tải")}</div></div></div>`;
+  if (U.approvedVer) return `<div class="note n-blue" style="margin-bottom:18px">${ic("info")}<div class="body"><b>Đang soạn bản sửa</b><p>Bản đã duyệt v${U.approvedVer.v} vẫn có hiệu lực đến khi bản mới được duyệt.</p></div></div>`;
+  return "";
+}
+/* Đầu vào đã đổi sau khi soạn: nhắc, không chặn */
+const staleNote = () => !locked() && U.rows && U.sig !== inputSig() ? `<div class="note n-yellow" style="margin-bottom:18px">${ic("warn")}<div class="body"><b>Bạn đã đổi thông tin ở bước 1–2 sau khi soạn</b>
+  <p>Khung hiện tại chưa theo thông tin mới. Muốn cập nhật thì soạn lại.</p><div style="margin-top:8px">${goBtn(2, "Mở bước Xác nhận")}</div></div></div>` : "";
+/* Nháp hoặc Trả lại */
+function sendView() {
+  const fl = flaggedRows(), dup = myMatch(nameOrSample()), back = U.status === "returned";
+  const handled = k => { const r = U.rows[k];
+    return r.accepted ? `<span class="tag t-green">Giữ nguyên, có phản hồi</span>` : bossOpen(r) ? `<span class="tag t-red">Chưa xử lý</span>` : `<span class="tag t-yellow">Đã sửa</span>`; };
+  return `
+    <p class="lede rv" style="--i:1;margin-bottom:18px">${back ? "Xử lý góp ý rồi gửi lại. Khung chỉ gửi được khi không còn mục có cờ." : "Khung chỉ gửi được khi không còn mục có cờ."}</p>
+    ${back ? `<div class="note n-red rv" style="--i:2;margin-bottom:16px">${ic("warn")}<div class="body"><b>Sếp trả lại bản v${U.review.v}: “${esc(U.review.note)}”</b>
+      ${ROWS.filter(k => U.review.items[k]).map(k => `<p><b>${ROW_LV[k]}:</b> ${esc(U.review.items[k])} ${handled(k)}</p>`).join("")}</div></div>
+    <div class="fld rv" style="--i:2"><label class="lbl" for="f-reply">Phản hồi góp ý chung (bắt buộc)</label>
+      <textarea class="in-t" id="f-reply" data-f="u-reply" placeholder="Ví dụ: đã sửa Level 2 theo góp ý.">${esc(U.reply)}</textarea></div>` : ""}
+    ${!back && U.approvedVer ? `<div class="note n-blue rv" style="--i:2;margin-bottom:16px">${ic("info")}<div class="body">Đây là bản sửa. Bản đã duyệt v${U.approvedVer.v} vẫn có hiệu lực, file ở ngay bên dưới.</div></div>` : ""}
+    ${fl.length ? `<div class="note n-red rv" style="--i:2;margin-bottom:16px">${ic("flag")}<div class="body"><b>Còn ${fl.length} mục có cờ chưa xử lý</b><p>${fl.map(k => ROW_LV[k]).join(", ")}.</p>
+      <div style="margin-top:10px">${goBtn(4, "Về bước Xem & sửa")}</div></div></div>` : ""}
+    ${nameKey(U.name) ? "" : `<div class="note n-red rv" style="--i:2;margin-bottom:16px">${ic("warn")}<div class="body"><b>Chưa có tên năng lực</b><p>Nhập tên rồi mới gửi được.</p>
+      <div style="margin-top:10px">${goBtn(0, "Nhập tên ở bước 1")}</div></div></div>`}
+    ${dup ? `<div class="note n-red rv" style="--i:2;margin-bottom:16px">${ic("warn")}<div class="body"><b>Tên “${esc(dup.name)}” đã có trong danh mục (${esc(dup.code)})</b><p>Đổi tên rồi mới gửi được.</p>
+      <div style="margin-top:10px">${goBtn(0, "Đổi tên ở bước 1")}</div></div></div>` : ""}
+    <div class="row rv" style="--i:3"><button class="btn btn-p" type="button" data-act="u-submit" ${canSend() ? "" : "disabled"}>${ic("send")}${U.versions.length ? `Gửi lại (v${U.versions.length + 1})` : "Gửi sếp duyệt"}</button></div>`;
+}
+/* Chờ duyệt: người soạn rút lại được; phần dưới là màn của sếp */
+function pendingView() {
+  const ver = curVer(), B = U.boss, dup = myMatch(ver.name);
+  const confirmed = ROWS.filter(k => ver.rows[k].accepted);
+  const prev = U.versions.slice(0, -1).filter(x => x.result === "returned" || x.result === "approved").pop();
+  const changed = prev ? ROWS.filter(k => key(prev.rows[k].text) !== key(ver.rows[k].text)) : [];
+  return `
+    <div class="row rv" style="--i:1;margin-top:14px"><span class="tag t-yellow">Chờ duyệt · v${ver.v}</span><span class="muted small">Gửi lúc ${esc(ver.at)} · nội dung đang khóa</span>
+      <span class="grow"></span><button class="btn btn-sm" type="button" data-act="u-withdraw">${ic("left")}Rút lại</button></div>
+    <div class="boss rv" style="--i:2">
+      <div class="row between"><div class="h3">Màn hình của sếp</div><span class="tag t-blue">Demo: bạn đóng vai sếp</span></div>
+      <div class="small muted" style="margin-bottom:14px">${esc(ver.name)} · ${GROUPS[ver.group]}</div>
+      ${confirmed.length ? `<div class="note n-yellow">${ic("flag")}<div class="body"><b>Cần chú ý: ${confirmed.length} mục người soạn tự xác nhận</b>
+        ${confirmed.map(k => `<p><b>${ROW_LV[k]}</b> · Cờ: ${ver.rows[k].whyFlags.map(esc).join(" ")}<br>Lý do người soạn: “${esc(ver.rows[k].why)}”</p>`).join("")}</div></div>`
+        : `<div class="note n-green">${ic("check")}<div class="body">Không có mục nào người soạn tự xác nhận.</div></div>`}
+      <div style="margin-top:14px">${ROWS.map(k => `<div class="bi">
+        <div class="row"><b class="strong">${ROW_LV[k]}</b><span class="muted small">${k === "def" ? "" : esc((ver.dauChi[ROW_LV[k]] || "").split(":")[0])}</span><span class="grow"></span>${srcChips(ver.rows[k])}</div>
+        <div style="margin:6px 0 8px">${esc(ver.rows[k].text)}</div>
+        <input class="in-t" type="text" data-f="u-bitem" data-a="${k}" value="${esc(B.items[k] || "")}" placeholder="Góp ý riêng cho mục này (nếu trả lại)" aria-label="Góp ý ${ROW_LV[k]}"></div>`).join("")}</div>
+      ${prev ? `<div class="bi"><div class="h3">So với bản v${prev.v}</div>
+        ${ver.reply ? `<p style="margin:4px 0"><b>Người soạn phản hồi:</b> “${esc(ver.reply)}”</p>` : ""}
+        ${prev.note ? `<p class="muted small" style="margin:4px 0">Góp ý lần đó: “${esc(prev.note)}”</p>` : ""}
+        ${prev.name !== ver.name ? `<p style="margin:4px 0"><b>Tên:</b> <del class="muted">${esc(prev.name)}</del> → ${esc(ver.name)}</p>` : ""}
+        ${changed.length ? changed.map(k => `<div class="diff"><b>${ROW_LV[k]}</b>${prev.items[k] ? ` <span class="muted small">(góp ý: ${esc(prev.items[k])})</span>` : ""}<del>${esc(prev.rows[k].text)}</del><ins>${esc(ver.rows[k].text)}</ins></div>`).join("")
+          : `<p class="muted small" style="margin:4px 0">Nội dung 4 mục không đổi.</p>`}</div>` : ""}
+      <div class="bi">
+        ${dup ? `<div class="note n-red" style="margin-bottom:12px">${ic("warn")}<div class="body"><b>Không duyệt được: tên đã được đăng ký (${esc(dup.code)})</b><p>Trả lại để người soạn đổi tên.</p></div></div>` : ""}
+        <div class="fld"><label class="lbl" for="f-bok">Ghi chú khi duyệt (không bắt buộc)</label>
+          <div class="cmd"><input class="in-t" id="f-bok" type="text" data-f="u-bok" value="${esc(B.ok)}" placeholder="Ví dụ: ${esc(DEMO.bossNote)}">
+          <button class="btn btn-p" type="button" data-act="u-bapprove" ${dup ? "disabled" : ""}>${ic("seal")}Duyệt</button></div></div>
+        <div class="fld" style="margin-bottom:0"><label class="lbl" for="f-bnote">Lý do trả lại (bắt buộc khi trả lại)</label>
+          <div class="cmd"><input class="in-t ${B.err && !B.note.trim() ? "bad" : ""}" id="f-bnote" type="text" data-f="u-bnote" data-enter="u-breturn" value="${esc(B.note)}" placeholder="Ví dụ: Level 2 còn chung chung.">
+          <button class="btn btn-danger" type="button" data-act="u-breturn">${ic("left")}Trả lại</button></div>
+          ${B.err && !B.note.trim() ? `<div class="errt">${ic("warn")}Ghi lý do rồi mới trả lại được.</div>` : ""}</div>
+      </div>
+    </div>`;
+}
+function approvedView() {
+  const ver = U.approvedVer;
+  return `
+    <div class="row rv" style="--i:1;margin-top:14px"><span class="stamp pop">${ic("seal")}Sếp đã duyệt v${ver.v}</span>${ver.note ? `<span class="muted">Ghi chú: “${esc(ver.note)}”</span>` : ""}</div>
+    <p class="lede rv" style="--i:2;margin:12px 0 16px">Mã <span class="mono">${esc(curCode())}</span> đã được cấp. Nội dung bị khóa; muốn đổi thì tạo bản sửa và duyệt lại.</p>
+    <div class="row rv" style="--i:3"><button class="btn" type="button" data-act="u-revise">${ic("edit")}Tạo bản sửa</button></div>`;
+}
+function historyView() {
+  if (!U.versions.length) return "";
+  return `<div class="rv" style="--i:4;margin-top:22px"><div class="eyebrow">Lịch sử gửi duyệt</div>
+    ${U.versions.slice().reverse().map(x => `<div class="row small" style="padding:7px 0;border-top:1px solid var(--border)"><span class="mono">v${x.v}</span><span class="tag ${RESULT_TAG[x.result][1]}">${RESULT_TAG[x.result][0]}</span><span class="muted">${esc(x.at)}</span>${x.note ? `<span>“${esc(x.note)}”</span>` : ""}</div>`).join("")}</div>`;
+}
+
+/* ----- Xuất file: chỉ từ bản đã duyệt ----- */
+/* Quản trị viên có thể cấp lại mã sau khi duyệt, nên luôn lấy mã đang nằm trong danh mục */
+const curCode = () => (C.catalog.find(c => c.id === U.regId) || {}).code || U.registered;
+function csvRows(ver) {
+  const r = ver.rows;
+  return [
+    ["Nhóm", "Tên Năng lực", "Định nghĩa/Mô tả", "Level", "Dấu chỉ", "Biểu hiện hành vi (mới)"],
+    [`${GROUPS[ver.group]}${curCode() ? ` (${curCode()})` : ""}`, ver.name, r.def.text, "Level 1", ver.dauChi["Level 1"], r.l1.text],
+    ["", "", "", "Level 2", ver.dauChi["Level 2"], r.l2.text],
+    ["", "", "", "Level 3", ver.dauChi["Level 3"], r.l3.text]
+  ];
+}
+const fileName = ver => `khung-${slug(ver.name)}.csv`;
+function downloadCSV() {
+  const ver = U.approvedVer;
+  if (!ver) return;
+  const csv = csvRows(ver).map(row => row.map(c => /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(",")).join("\r\n") + "\r\n";
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = fileName(ver);
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  U.downloaded = true; render();
+}
+function sendCmd() {
+  const text = U.cmd.trim();
+  if (!text || U.fixing || locked()) return;
+  U.chat.push({ me: true, text }); U.cmd = ""; U.fixing = true; render();
+  later(() => {
+    const t = key(text);
+    let k = /level\s*1/.test(t) ? "l1" : /level\s*2/.test(t) ? "l2" : /level\s*3/.test(t) ? "l3" : /định nghĩa/.test(t) ? "def" : null;
+    if (!k) k = flaggedRows()[0] || "l3";
+    const r = U.rows[k];
+    const first = k === "l3" ? DEMO.fixedL3 : DEMO.result[k];
+    /* Mục sếp góp ý: phải ra câu khác bản bị trả lại */
+    r.text = r.boss ? [first, DEMO.revised[k]].find(t => key(t) !== key(r.bossBase)) : first;
+    r.reason = gapReason(k, askPlan()); r.src = r.reason ? "ai" : "user"; r.fixed = true; r.accepted = false; r.why = ""; r.whyFlags = []; r.edited = false;
+    U.fixing = false;
+    const left = flagReasons(k);
+    U.chat.push({ me: false, text: left.length ? `Đã sửa ${ROW_LV[k]}, nhưng vẫn còn cảnh báo: ${left.join(" ")}` : `Đã sửa ${ROW_LV[k]} và qua kiểm tra.`, newText: r.text });
+    render();
+  }, 1100);
+}
+
+/* ---------------------------------------------------------------------
+   QUẢN TRỊ VIÊN
+   --------------------------------------------------------------------- */
+const SECS = [
+  ["Bắt đầu", [["overview", "Tổng quan", "home"]]],
+  ["Thiết lập", [["catalog", "Danh mục năng lực", "book"], ["template", "Khuôn đầu ra", "layers"], ["sources", "Kho nguồn chung", "db"]]],
+  ["Cách AI soạn", [["rules", "Quy tắc chất lượng", "ruler"], ["questions", "Câu hỏi làm rõ", "chat"], ["glossary", "Thuật ngữ nội bộ", "tag"]]],
+  ["Vận hành", [["log", "Nhật ký", "clock"]]]
+];
+function secBadge(id) {
+  if (id === "catalog") { const n = catalogIssues().length + C.catalog.filter(c => c.status === "Thử nghiệm").length; return n ? `<span class="cnt">${n}</span>` : ""; }
+  if (id === "sources") { const n = C.sources.filter(s => srcStatus(s).k === "soon").length; return n ? `<span class="cnt">${n}</span>` : ""; }
+  if (id === "glossary") { const n = C.glossary.filter(g => !g.meaning.trim()).length; return n ? `<span class="cnt">${n}</span>` : ""; }
+  return "";
+}
+function adminShell() {
+  return `<div class="alay">
+    <nav class="snav" aria-label="Khu quản trị">
+      ${SECS.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, t, i]) =>
+        `<button type="button" data-act="a-sec" data-a="${id}" aria-current="${A.sec === id ? "page" : "false"}">${ic(i)}<span>${t}</span>${secBadge(id)}</button>`).join("")).join("")}
+      <div class="grp">Dữ liệu demo</div>
+      <button type="button" data-act="a-reset" class="${A.resetArm ? "btn-danger" : ""}">${ic("refresh")}<span>${A.resetArm ? "Bấm lần nữa để khôi phục" : "Khôi phục dữ liệu mẫu"}</span></button>
+    </nav>
+    <main>${AV[A.sec]()}</main></div>`;
+}
+/* Mỗi mục quản trị: tác động vào bước nào của người soạn (bước, nội dung) */
+const IMPACT = {
+  catalog:   [0, "Bước 1 báo ngay khi tên trùng hoặc gần giống năng lực đã có. Bước 5: khi sếp duyệt thì cấp mã và thêm năng lực mới (Thử nghiệm)."],
+  template:  [4, "Cột Dấu chỉ ở bước 4 (xem & sửa) và trong file tải ở bước 5."],
+  sources:   [0, "Bước 1 liệt kê nguồn theo thứ tự ưu tiên. Bước 4: nhãn “Từ tài liệu” lấy nguồn ưu tiên cao nhất đang hiệu lực."],
+  rules:     [4, "Bước 4: mục nào bị gắn cờ và lý do."],
+  questions: [1, "Bước 2: người soạn được hỏi những câu nào, tối đa bao nhiêu câu."],
+  glossary:  [4, "Bước 4: phát hiện thuật ngữ trong nội dung người soạn nhập; thuật ngữ chưa có nghĩa bị cảnh báo."]
+};
+const head = (eyebrow, title, lede, actions = "") => {
+  const im = IMPACT[A.sec];
+  const imp = im ? `<div class="impact">${ic("user")}<span><b>Ảnh hưởng tới người soạn:</b> ${im[1]}</span><button class="linkbtn" type="button" data-act="a-try" data-a="${im[0]}">Xem thử ${ic("right")}</button></div>` : "";
+  return `<div class="ph rv"><div><div class="eyebrow">${eyebrow}</div><h2 class="title">${title}</h2>${lede ? `<p class="lede">${lede}</p>` : ""}${imp}</div>${actions ? `<div class="row">${actions}</div>` : ""}</div>`;
+};
+const statusTag = s => s === "Chính thức" ? `<span class="tag t-green">Chính thức</span>` : s === "Thử nghiệm" ? `<span class="tag t-blue">Thử nghiệm</span>` : `<span class="tag">${esc(s)}</span>`;
+
+const AV = {
+  overview() {
+    const h = adminHealth(), m = C.metrics, hist = [...m.history];
+    const maxH = Math.max(...hist, 1);
+    const dot = s => s === "done" ? `<span class="dot d-done">${ic("check")}</span>` : s === "warn" ? `<span class="dot d-warn">${ic("warn")}</span>` : `<span class="dot d-todo"></span>`;
+    return `
+    ${head("Quản trị viên · " + ADMIN, "Tổng quan thiết lập", "Những gì cần cài đặt một lần để người soạn dùng được tool, và tình trạng hiện tại. Mọi thay đổi ở đây áp dụng ngay cho flow của người soạn.")}
+    <div class="two">
+      <section class="panel pad rv" style="--i:1">
+        <div class="row between" style="margin-bottom:14px"><div class="h3" style="margin:0">Thiết lập ban đầu</div><span class="mono small strong">${h.ready}/${h.items.length} sẵn sàng</span></div>
+        <div class="bar" style="margin-bottom:16px"><i style="width:${pct(h.ready / h.items.length)}"></i></div>
+        ${h.items.map(it => `<div class="ck">${dot(it.state)}<div style="flex:1;min-width:0"><div class="t">${esc(it.label)}</div><div class="s">${esc(it.note)}</div></div>
+          <button class="btn btn-sm btn-q" type="button" data-act="a-sec" data-a="${it.sec}">Mở ${ic("right")}</button></div>`).join("")}
+      </section>
+      <section class="panel pad rv" style="--i:2">
+        <div class="h3">Việc cần làm</div>
+        <p class="small muted" style="margin:0 0 12px">Tự động phát hiện từ dữ liệu hiện tại.</p>
+        ${h.todos.length ? h.todos.map(t => `<div class="todo"><span class="tag ${t.tone}">${t.tl}</span><div class="t">${esc(t.text)}</div>
+          <button class="icon-btn" type="button" data-act="a-sec" data-a="${t.sec}" aria-label="Mở">${ic("right")}</button></div>`).join("")
+          : `<div class="empty"><div class="bub">${ic("check")}</div><b class="strong">Không có việc tồn đọng</b><span class="small">Mọi thứ đã sẵn sàng.</span></div>`}
+      </section>
+    </div>
+    <div class="bento">
+      <section class="panel pad rv" style="--i:3"><div class="eyebrow">Khung đã soạn</div><div class="big">${m.done}</div>
+        <div class="small muted">7 tuần gần nhất</div>
+        <div class="spark">${hist.map((v, i) => `<i class="${i === hist.length - 1 ? "on" : ""}" style="height:${Math.max(8, v / maxH * 100)}%"></i>`).join("")}</div></section>
+      <section class="panel pad rv" style="--i:4"><div class="eyebrow">Tỷ lệ phải sửa</div><div class="big">${m.editRate}<small>%</small></div><div class="small muted">số mục bị người duyệt sửa</div></section>
+      <section class="panel pad rv" style="--i:5"><div class="eyebrow">Tỷ lệ bỏ sót</div><div class="big">${m.missRate}<small>%</small></div><div class="small muted">mục không có cờ nhưng vẫn bị sửa</div></section>
+      <section class="panel pad rv wide" style="--i:6"><div class="row between"><div><div class="eyebrow">Thời gian trung bình mỗi khung</div><div class="big">${m.avgMin}<small>phút</small></div></div>
+        <div style="text-align:right"><div class="eyebrow">Làm tay trước đây</div><div class="big" style="color:var(--muted)">~2,5<small>giờ</small></div></div></div></section>
+    </div>
+    <p class="small muted rv" style="--i:8;margin-top:14px">${ic("info")} Số liệu ở trang này là số minh họa cho demo.</p>`;
+  },
+
+  catalog() {
+    const iss = catalogIssues();
+    const q = key(A.catQ);
+    const list = C.catalog.filter(c => (A.catG === "all" || c.group === A.catG) && (A.catS === "all" || c.status === A.catS) && (!q || key(c.name).includes(q) || key(c.code).includes(q)));
+    const nm = A.addName.trim(), ex = nm && exactMatch(nm), sim = nm && !ex ? bestSimilar(nm) : null;
+    const addForm = A.add ? `<section class="panel pad pop" style="margin-bottom:16px">
+      <div class="h3">Thêm năng lực vào danh mục</div><p class="small muted" style="margin:0 0 16px">Năng lực thêm tay có trạng thái “Chờ soạn khung”. Người soạn sẽ soạn khung sau.</p>
+      <div class="sbx"><div class="fld"><label class="lbl" for="a-addname">Tên năng lực</label>
+        <input class="in-t ${ex ? "bad" : ""}" id="a-addname" type="text" data-f="a-addname" data-enter="a-addsave" value="${esc(A.addName)}" placeholder="Ví dụ: Quản trị rủi ro" autocomplete="off">
+        ${ex ? `<div class="errt">${ic("warn")}Đã có: ${esc(ex.code)} · ${esc(ex.name)}</div>` : sim ? `<div class="help" style="color:var(--yellow)">${sim.bare ? `Chỉ khác dấu với “${esc(sim.item.name)}”` : `Gần giống “${esc(sim.item.name)}” (${pct(sim.score)})`} — kiểm tra có trùng ý không.</div>` : `<div class="help">Không trùng tên với năng lực nào.</div>`}</div>
+      <div class="fld"><span class="lbl">Nhóm · mã sẽ cấp</span>
+        <div class="row">${Object.entries(GROUPS).map(([k, t]) => `<label class="opt"><input type="radio" name="ag" value="${k}" data-f="a-addgroup" ${A.addGroup === k ? "checked" : ""}>${t}</label>`).join("")}
+        <span class="mono strong" style="margin-left:4px">${nextCode(A.addGroup)}</span></div></div></div>
+      <div class="row"><button class="btn btn-p" type="button" data-act="a-addsave" ${!nm || ex ? "disabled" : ""}>${ic("plus")}Thêm</button><button class="btn btn-q" type="button" data-act="a-addtoggle">Hủy</button></div>
+    </section>` : "";
+    return `
+    ${head("Thiết lập", "Danh mục năng lực", "Danh sách chính thức các năng lực. Người soạn được đối chiếu với danh mục này để tránh tạo trùng, và năng lực mới được cấp mã theo đây.",
+      `<button class="btn btn-p" type="button" data-act="a-addtoggle">${ic("plus")}Thêm năng lực</button>`)}
+    ${iss.length ? `<div class="note n-yellow rv" style="--i:1;margin-bottom:16px">${ic("warn")}<div class="body"><b>${iss.length} vấn đề về mã</b>
+      ${iss.map(x => `<div class="row between" style="margin-top:8px"><span>${x.msg}</span><button class="btn btn-sm" type="button" data-act="a-recode" data-a="${x.fix}">Cấp mã mới</button></div>`).join("")}</div></div>` : ""}
+    ${addForm}
+    <section class="panel rv" style="--i:2">
+      <div class="row" style="padding:14px 16px;border-bottom:1px solid var(--border);gap:8px">
+        <div class="search" style="flex:1;min-width:200px">${ic("search")}<input class="in-t" type="search" data-f="a-catq" value="${esc(A.catQ)}" placeholder="Tìm theo tên hoặc mã" aria-label="Tìm năng lực"></div>
+        <select class="in-t" style="width:auto" data-f="a-catg" aria-label="Lọc nhóm"><option value="all">Mọi nhóm</option>${Object.entries(GROUPS).map(([k, t]) => `<option value="${k}" ${A.catG === k ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <select class="in-t" style="width:auto" data-f="a-cats" aria-label="Lọc trạng thái"><option value="all">Mọi trạng thái</option>${["Chính thức", "Thử nghiệm", "Chờ soạn khung"].map(s => `<option ${A.catS === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+      </div>
+      ${list.length ? `<div class="tw"><table class="tbl" style="min-width:640px"><thead><tr><th>Mã</th><th>Tên năng lực</th><th>Nhóm</th><th>Trạng thái</th><th>Cập nhật</th><th></th></tr></thead><tbody>
+        ${list.map(c => `<tr><td class="num">${esc(c.code)}</td><td class="strong">${esc(c.name)}</td><td><span class="small muted">${GROUPS[c.group]}</span></td><td>${statusTag(c.status)}</td>
+          <td class="mono small muted">${fmtDate(c.updated)}</td>
+          <td style="text-align:right;white-space:nowrap">${c.status === "Thử nghiệm" ? `<button class="btn btn-sm" type="button" data-act="a-approve" data-a="${c.id}">${ic("seal")}Công nhận</button>` : ""}
+            ${A.confirm === c.id ? `<button class="btn btn-sm btn-danger" type="button" data-act="a-del" data-a="${c.id}">Xóa?</button>` : `<button class="icon-btn" type="button" data-act="a-delarm" data-a="${c.id}" aria-label="Xóa ${esc(c.name)}">${ic("trash")}</button>`}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="small muted" style="padding:12px 16px;border-top:1px solid var(--border)">${list.length} / ${C.catalog.length} năng lực</div>`
+      : `<div class="empty"><div class="bub">${ic("search")}</div><b class="strong">Không có năng lực khớp bộ lọc</b><span class="small">Thử bỏ bớt điều kiện lọc.</span>
+         <button class="btn btn-sm" type="button" data-act="a-catclear" style="margin-top:8px">Xóa bộ lọc</button></div>`}
+    </section>`;
+  },
+
+  template() {
+    const cols = [["Nhóm", "Người soạn chọn"], ["Tên Năng lực", "Người soạn nhập"], ["Định nghĩa/Mô tả", "AI soạn"], ["Level", "Cố định 3 dòng"], ["Dấu chỉ", "Quản trị viên cài"], ["Biểu hiện hành vi (mới)", "AI soạn"]];
+    return `
+    ${head("Thiết lập", "Khuôn đầu ra", "Sáu cột cố định theo mẫu sếp chốt. Quản trị viên chỉ cài nội dung Dấu chỉ cho 3 level — người soạn không phải nhập cột này.",
+      `<button class="btn" type="button" data-act="a-dcreset">${ic("refresh")}Khôi phục mặc định</button>`)}
+    <section class="panel pad rv" style="--i:1">
+      <div class="h3">6 cột của file xuất</div><p class="small muted" style="margin:0 0 14px">Cột màu xanh là phần AI soạn.</p>
+      <div class="colchips">${cols.map(([c, n], i) => `<span class="colchip ${n === "AI soạn" ? "ai" : ""}"><span class="n">${i + 1}</span>${esc(c)}<span class="small" style="opacity:.7">· ${n}</span></span>`).join("")}</div>
+    </section>
+    <section class="panel pad rv" style="--i:2;margin-top:16px">
+      <div class="h3">Dấu chỉ theo level</div><p class="small muted" style="margin:0 0 16px">Định dạng: <span class="mono">Tên cấp: mô tả</span>. Phần trước dấu hai chấm hiện ở cột “Dấu chỉ” trên màn kết quả.</p>
+      <div class="lvlcol">${LEVELS.map(l => `<div><div class="row between" style="margin-bottom:8px"><span class="strong" style="font-weight:650">${l}</span><span class="tag">${esc(lvName(l))}</span></div>
+        <textarea class="in-t" data-f="a-dc" data-a="${l}" data-log="a-dc" style="min-height:96px" aria-label="Dấu chỉ ${l}">${esc(C.dauChi[l])}</textarea>
+        ${!(C.dauChi[l] || "").trim() ? `<div class="errt" style="margin-top:6px">${ic("warn")}Chưa có Dấu chỉ</div>` : ""}</div>`).join("")}</div>
+    </section>
+    <section class="panel rv" style="--i:3;margin-top:16px">
+      <div class="pad" style="padding-bottom:6px"><div class="h3">Xem trước file xuất</div></div>
+      <div class="tw"><table class="tbl pv"><thead><tr>${cols.map(([c]) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>
+        ${LEVELS.map((l, i) => `<tr><td>${i ? "" : `NL Cốt lõi (${nextCode("core")})`}</td><td>${i ? "" : "Quản trị thời gian"}</td><td>${i ? "" : `<span class="muted">AI soạn…</span>`}</td><td class="mono">${l}</td><td>${esc(C.dauChi[l])}</td><td><span class="muted">AI soạn…</span></td></tr>`).join("")}
+      </tbody></table></div>
+    </section>`;
+  },
+
+  sources() {
+    const iss = C.sources.filter(s => ["soon", "exp"].includes(srcStatus(s).k) && s.on);
+    return `
+    ${head("Thiết lập", "Kho nguồn chung", "Tài liệu dùng cho mọi năng lực. Chỉ quản trị viên được tải lên. Nguồn hết hạn hoặc đang tắt sẽ không được đọc khi soạn khung.",
+      `<button class="btn btn-p" type="button" data-act="a-srctoggle">${ic("upload")}Tải nguồn lên</button>`)}
+    ${A.srcAdd ? `<section class="panel pad pop" style="margin-bottom:16px">
+      <div class="h3">Tải nguồn lên</div>
+      <p class="small muted" style="margin:0 0 16px">Demo chỉ ghi nhận tên file, không đọc nội dung. Bản thật đọc file trên máy chủ nội bộ.</p>
+      <div class="sbx">
+        <div class="fld"><label class="lbl" for="a-srcfile">File</label><input class="in-t" id="a-srcfile" type="file" data-f="a-srcfile" accept=".pdf,.docx,.xlsx,.txt,.pptx"><div class="help">${A.srcFile ? `Đã chọn: ${esc(A.srcFile)}` : "PDF, Word, Excel, PowerPoint, TXT."}</div></div>
+        <div class="fld"><label class="lbl" for="a-srctype">Loại nguồn</label><select class="in-t" id="a-srctype" data-f="a-srctype">${SOURCE_TYPES.map(t => `<option ${A.srcType === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <div class="help">Quyết định thứ tự ưu tiên khi các nguồn mâu thuẫn.</div></div>
+        <div class="fld"><label class="lbl" for="a-srcver">Phiên bản</label><input class="in-t" id="a-srcver" type="text" data-f="a-srcver" value="${esc(A.srcVer)}" placeholder="Ví dụ: 1.0"></div>
+        <div class="fld"><label class="lbl" for="a-srcto">Hiệu lực đến</label><input class="in-t" id="a-srcto" type="date" data-f="a-srcto" value="${esc(A.srcTo)}"><div class="help">Để trống nếu không thời hạn.</div></div>
+        <div class="fld"><label class="lbl" for="a-srcown">Đơn vị sở hữu</label><input class="in-t" id="a-srcown" type="text" data-f="a-srcowner" value="${esc(A.srcOwner)}" placeholder="Ví dụ: Ban Chiến lược"></div>
+      </div>
+      <div class="row"><button class="btn btn-p" type="button" data-act="a-srcsave" ${A.srcFile ? "" : "disabled"}>${ic("plus")}Thêm vào kho</button><button class="btn btn-q" type="button" data-act="a-srctoggle">Hủy</button></div>
+    </section>` : ""}
+    <div class="two aside">
+      <section class="panel rv" style="--i:1">
+        ${C.sources.length ? `<div class="tw"><table class="tbl" style="min-width:680px"><thead><tr><th>Tài liệu</th><th>Loại</th><th>Phiên bản</th><th>Hiệu lực đến</th><th>Trạng thái</th><th>Dùng</th><th></th></tr></thead><tbody>
+          ${C.sources.map(s => { const st = srcStatus(s); return `<tr><td><div class="strong" style="font-weight:560">${esc(s.name)}</div><div class="small muted">${esc(s.owner || "—")}</div></td>
+            <td><span class="small">${esc(s.type)}</span></td><td class="num">${esc(s.ver || "—")}</td><td class="mono small">${fmtDate(s.to)}</td>
+            <td><span class="tag ${st.tone}">${st.label}</span></td>
+            <td><input class="sw" type="checkbox" data-f="a-srcon" data-a="${s.id}" ${s.on ? "checked" : ""} aria-label="Dùng ${esc(s.name)}"></td>
+            <td><button class="icon-btn" type="button" data-act="a-srcdel" data-a="${s.id}" aria-label="Xóa ${esc(s.name)}">${ic("trash")}</button></td></tr>`; }).join("")}
+        </tbody></table></div>`
+        : `<div class="empty"><div class="bub">${ic("db")}</div><b class="strong">Kho nguồn đang trống</b><span class="small">Tải lên Chiến lược, Giá trị văn hóa và KPI để AI có căn cứ khi soạn.</span>
+           <button class="btn btn-sm btn-p" type="button" data-act="a-srctoggle" style="margin-top:8px">${ic("upload")}Tải nguồn lên</button></div>`}
+      </section>
+      <section class="panel pad rv" style="--i:2">
+        <div class="h3">Thứ tự ưu tiên</div>
+        <p class="small muted" style="margin:0 0 10px">Khi nguồn mâu thuẫn, nguồn xếp trên thắng.</p>
+        <ol class="prio">${C.priority.map((t, i) => `<li><span class="rank">${i + 1}</span><span class="nm">${esc(t)}</span>
+          <button class="icon-btn" type="button" data-act="a-prio" data-a="${i}:-1" ${i === 0 ? "disabled" : ""} aria-label="Lên">${ic("up")}</button>
+          <button class="icon-btn" type="button" data-act="a-prio" data-a="${i}:1" ${i === C.priority.length - 1 ? "disabled" : ""} aria-label="Xuống">${ic("down")}</button></li>`).join("")}</ol>
+      </section>
+    </div>
+    ${iss.length ? `<div class="note n-yellow rv" style="--i:3;margin-top:16px">${ic("warn")}<div class="body">${iss.map(s => `“${esc(s.name)}”: ${srcStatus(s).label.toLowerCase()}.`).join(" ")} Cập nhật bản mới để khung không dựa trên số liệu cũ.</div></div>` : ""}`;
+  },
+
+  rules() {
+    const R = C.rules, sb = checkRow(A.sbText, A.sbLevel);
+    const chipList = (arr, kind, lv = "") => `<div class="chips">${arr.map((w, i) => `<span class="chip">${esc(w)}<button type="button" data-act="a-chipdel" data-a="${kind}|${lv}|${i}" aria-label="Bỏ ${esc(w)}">${ic("x")}</button></span>`).join("") || `<span class="small muted">Chưa có.</span>`}</div>`;
+    return `
+    ${head("Cách AI soạn", "Quy tắc chất lượng", "Quyết định mục nào bị gắn cờ trên màn Xem & sửa của người soạn. Đổi ở đây là áp dụng ngay.")}
+    <section class="panel pad rv" style="--i:1">
+      <div class="h3">Động từ đặc trưng theo level</div>
+      <p class="small muted" style="margin:0 0 16px">Mỗi Biểu hiện hành vi cần có ít nhất một động từ của level đó.</p>
+      <div class="lvlcol">${LEVELS.map(l => `<div><div class="row between" style="margin-bottom:10px"><span class="strong" style="font-weight:650">${l}</span><span class="tag">${esc(lvName(l))}</span></div>
+        ${chipList(R.verbs[l], "verb", l)}
+        <div class="addrow"><input class="in-t" type="text" data-f="a-verbin" data-a="${l}" data-enter="a-verbadd" value="${esc(A.verbIn[l])}" placeholder="Thêm động từ" aria-label="Thêm động từ ${l}">
+        <button class="btn btn-sm" type="button" data-act="a-verbadd" data-a="${l}">${ic("plus")}</button></div></div>`).join("")}</div>
+    </section>
+    <div class="two eq" style="margin-top:16px">
+      <section class="panel pad rv" style="--i:2">
+        <div class="h3">Từ mơ hồ cần tránh</div><p class="small muted" style="margin:0 0 12px">Xuất hiện ở bất kỳ mục nào là gắn cờ.</p>
+        ${chipList(R.vague, "vague")}
+        <div class="addrow"><input class="in-t" type="text" data-f="a-vaguein" data-enter="a-vagueadd" value="${esc(A.vagueIn)}" placeholder="Thêm từ" aria-label="Thêm từ mơ hồ"><button class="btn btn-sm" type="button" data-act="a-vagueadd">${ic("plus")}</button></div>
+        <hr class="hr">
+        <div class="h3">Động từ cấp cao không dùng ở Level 1</div>
+        ${chipList(R.high, "high")}
+        <div class="addrow"><input class="in-t" type="text" data-f="a-highin" data-enter="a-highadd" value="${esc(A.highIn)}" placeholder="Thêm động từ" aria-label="Thêm động từ cấp cao"><button class="btn btn-sm" type="button" data-act="a-highadd">${ic("plus")}</button></div>
+      </section>
+      <section class="panel pad rv" style="--i:3">
+        <div class="h3">Ngưỡng</div><p class="small muted" style="margin:0 0 16px">Lúc đầu đặt theo kinh nghiệm, chỉnh sau bằng số liệu thực tế.</p>
+        <div class="fld"><span class="lbl">Độ dài mỗi Biểu hiện hành vi (số từ)</span>
+          <div class="row"><input class="in-t mono" style="width:90px" type="number" min="1" max="200" data-f="a-min" data-log="a-thr" value="${R.min}" aria-label="Tối thiểu"><span class="muted">đến</span>
+          <input class="in-t mono" style="width:90px" type="number" min="1" max="200" data-f="a-max" data-log="a-thr" value="${R.max}" aria-label="Tối đa"></div>
+          ${R.min > R.max ? `<div class="errt">${ic("warn")}Số tối thiểu đang lớn hơn tối đa.</div>` : ""}</div>
+        <div class="fld"><span class="lbl">Ngưỡng chồng lấn giữa hai level liền kề</span>
+          <div class="thr"><input type="range" min="0.3" max="0.95" step="0.05" data-f="a-adj" data-log="a-thr" value="${R.adj}" aria-label="Ngưỡng chồng lấn"><span class="val">${pct(R.adj)}</span></div>
+          <div class="help">Hai level giống nhau quá ngưỡng này sẽ bị gắn cờ.</div></div>
+        <div class="fld" style="margin-bottom:0"><label class="lbl" for="a-defp">Định nghĩa nên bắt đầu bằng</label>
+          <input class="in-t" id="a-defp" type="text" data-f="a-defp" data-log="a-thr" value="${esc(R.defPrefix)}"></div>
+      </section>
+    </div>
+    <section class="panel pad rv" style="--i:4;margin-top:16px">
+      <div class="h3">Thử quy tắc</div><p class="small muted" style="margin:0 0 14px">Gõ một câu để xem quy tắc hiện tại đánh giá thế nào.</p>
+      <div class="sbx">
+        <div><div class="seg" style="margin-bottom:10px">${LEVELS.map(l => `<button type="button" data-act="a-sblv" data-a="${l}" aria-pressed="${A.sbLevel === l}">${l}</button>`).join("")}</div>
+          <textarea class="in-t" data-f="a-sbtext" aria-label="Câu thử">${esc(A.sbText)}</textarea></div>
+        <div>${sb.length ? `<ul class="qa" style="margin:0">${sb.map(x => `<li>${ic("flag", "no")}${esc(x)}</li>`).join("")}</ul>`
+          : `<div class="note n-green">${ic("check")}<div class="body"><b>Qua mọi quy tắc</b><p>Câu này sẽ không bị gắn cờ ở ${A.sbLevel}.</p></div></div>`}</div>
+      </div>
+    </section>`;
+  },
+
+  questions() {
+    const feedName = { def: "Định nghĩa", l1: "Level 1", l2: "Level 2", l3: "Level 3", ctx: "Ngữ cảnh" };
+    const mainOn = C.questions.filter(q => q.main && q.on).length;
+    return `
+    ${head("Cách AI soạn", "Câu hỏi làm rõ", "Những câu AI dùng để hỏi người soạn khi thiếu thông tin. AI chỉ hỏi câu nào nguồn và mô tả chưa trả lời. Câu chính đang bật luôn được hỏi, giới hạn số câu chỉ cắt bớt câu tùy chọn. Câu bắt buộc không tắt được.",
+      `<label class="row small" style="gap:8px"><span class="muted">Tối đa mỗi lần</span><select class="in-t mono" style="width:72px" data-f="a-maxq" data-log="a-maxq">${Array.from({ length: qRange()[1] - qRange()[0] + 1 }, (_, i) => qRange()[0] + i).map(n => `<option ${n === C.maxQ ? "selected" : ""}>${n}</option>`).join("")}</select></label>`)}
+    ${mainOn < 4 ? `<div class="note n-yellow rv" style="--i:1;margin-bottom:16px">${ic("warn")}<div class="body">Đang bật ${mainOn}/${C.questions.filter(q => q.main).length} câu chính. Câu nào tắt thì phần khung tương ứng sẽ luôn là “AI bổ sung” và bị gắn cờ.</div></div>` : ""}
+    <section class="panel pad rv" style="--i:2">
+      ${C.questions.map(q => `<div class="qrow ${q.on ? "" : "off"}">
+        <div style="padding-top:6px"><input class="sw" type="checkbox" data-f="a-qon" data-a="${q.id}" ${q.on ? "checked" : ""} ${q.required ? "disabled" : ""} aria-label="Bật câu hỏi"></div>
+        <div class="qbody"><div class="row" style="gap:6px;margin-bottom:6px">${q.main ? `<span class="tag t-blue">Chính</span>` : `<span class="tag">Tùy chọn</span>`}
+          ${q.required ? `<span class="tag t-yellow">Bắt buộc</span>` : ""}<span class="tag">Dùng cho: ${feedName[q.feeds]}</span>${q.cover ? `<span class="tag t-green">Bỏ qua nếu có mô tả</span>` : ""}${q.only ? `<span class="tag t-yellow">Chỉ nhóm Vai trò</span>` : ""}</div>
+          <input class="inline-in strong" type="text" data-f="a-qtext" data-a="${q.id}" data-log="a-qtext" value="${esc(q.text)}" aria-label="Nội dung câu hỏi" style="font-weight:600">
+          <div class="small muted" style="padding:2px 8px">${esc(q.hint)}${q.text.includes("{sim}") ? " · <span class=\"mono\">{sim}</span> được thay bằng tên năng lực gần giống." : ""}</div></div></div>`).join("")}
+    </section>`;
+  },
+
+  glossary() {
+    const q = key(A.gQ), list = C.glossary.filter(g => !q || key(g.term).includes(q) || key(g.meaning).includes(q));
+    return `
+    ${head("Cách AI soạn", "Thuật ngữ nội bộ", "Từ riêng của công ty. AI đọc bảng này trước khi soạn để dùng đúng nghĩa, không đoán theo nghĩa thông thường.")}
+    <section class="panel rv" style="--i:1">
+      <div class="row" style="padding:14px 16px;border-bottom:1px solid var(--border)">
+        <div class="search" style="flex:1;min-width:200px">${ic("search")}<input class="in-t" type="search" data-f="a-gq" value="${esc(A.gQ)}" placeholder="Tìm thuật ngữ" aria-label="Tìm thuật ngữ"></div></div>
+      ${list.length ? `<div class="tw"><table class="tbl" style="min-width:600px"><thead><tr><th style="width:26%">Thuật ngữ</th><th>Nghĩa trong công ty</th><th></th></tr></thead><tbody>
+        ${list.map(g => `<tr><td><input class="inline-in strong" type="text" data-f="a-gterm" data-a="${g.id}" data-log="a-gedit" value="${esc(g.term)}" aria-label="Thuật ngữ" style="font-weight:600"></td>
+          <td><input class="inline-in ${g.meaning.trim() ? "" : "bad"}" type="text" data-f="a-gmean" data-a="${g.id}" data-log="a-gedit" value="${esc(g.meaning)}" placeholder="Chưa có nghĩa — cần HR điền" aria-label="Nghĩa">
+            ${g.meaning.trim() ? "" : `<div class="errt" style="padding:0 8px">${ic("warn")}AI sẽ đoán nghĩa nếu để trống</div>`}</td>
+          <td style="text-align:right"><button class="icon-btn" type="button" data-act="a-gdel" data-a="${g.id}" aria-label="Xóa">${ic("trash")}</button></td></tr>`).join("")}
+      </tbody></table></div>`
+      : `<div class="empty"><div class="bub">${ic("tag")}</div><b class="strong">${C.glossary.length ? "Không tìm thấy thuật ngữ" : "Chưa có thuật ngữ"}</b><span class="small">Thêm những từ riêng mà người ngoài hoặc AI dễ hiểu sai.</span></div>`}
+      <div class="row" style="padding:14px 16px;border-top:1px solid var(--border)">
+        <input class="in-t" style="max-width:220px" type="text" data-f="a-gnewterm" data-enter="a-gadd" value="${esc(A.gTerm)}" placeholder="Thuật ngữ mới" aria-label="Thuật ngữ mới">
+        <input class="in-t" style="flex:1;min-width:200px" type="text" data-f="a-gnewmean" data-enter="a-gadd" value="${esc(A.gMean)}" placeholder="Nghĩa ngắn gọn" aria-label="Nghĩa">
+        <button class="btn" type="button" data-act="a-gadd" ${A.gTerm.trim() ? "" : "disabled"}>${ic("plus")}Thêm</button></div>
+    </section>`;
+  },
+
+  log() {
+    return `
+    ${head("Vận hành", "Nhật ký thay đổi", "Ai đổi gì, khi nào. Dùng để truy vết khi có người hỏi “khung này dựa trên thiết lập nào”.")}
+    <section class="panel pad rv" style="--i:1">
+      ${C.log.length ? C.log.map(l => `<div class="logi"><span class="mono small muted">${esc(l.t)}</span><div><b class="strong" style="font-weight:600">${esc(l.who)}</b> <span>${esc(l.what)}</span></div></div>`).join("")
+        : `<div class="empty"><div class="bub">${ic("clock")}</div><b class="strong">Chưa có thay đổi</b></div>`}
+    </section>`;
+  }
+};
+
+/* =====================================================================
+   HÀNH ĐỘNG
+   ===================================================================== */
+const findBy = (arr, id) => arr.find(x => x.id === id);
+const ACT = {
+  role(k) { R.role = k; A.resetArm = false; render(true); scrollTop(); },
+  "to-admin"(sec) { R.role = "admin"; A.sec = sec; A.confirm = null; A.resetArm = false; render(true); scrollTop(); },
+  /* người soạn */
+  "u-next": () => userNext(), "u-back": () => userBack(), "u-go": a => go(+a),
+  "u-fill"() { if (U.regId) return; Object.assign(U, { name: DEMO.sample.name, group: DEMO.sample.group, audience: DEMO.sample.audience, desc: DEMO.sample.desc, err: false }); render(); },
+  "u-ai"(id) { U.ai[id] = !U.ai[id]; if (!notEnough(askPlan())) U.refuse = false; render(); },
+  "u-reason"(k) { U.open = U.open === k ? null : k; U.whyErr = false; render(); },
+  "u-accept"(k) {
+    const r = U.rows[k];
+    if (locked() || !r.text.trim()) return;
+    if (!r.why.trim()) { U.whyErr = true; return render(); }
+    r.whyFlags = [...new Set([...(r.accepted ? r.whyFlags : []), ...flagReasons(k)])]; r.why = r.why.trim(); r.accepted = true; U.open = null; U.whyErr = false; render();
+  },
+  "u-sug"(s) { U.cmd = s; render(); const el = document.querySelector('[data-f="u-cmd"]'); if (el) el.focus(); },
+  "u-send": () => sendCmd(),
+  "u-ask"(k) {
+    U.cmd = `Sửa ${ROW_LV[k]}: `; U.open = null; render();
+    const el = document.querySelector('[data-f="u-cmd"]');
+    if (el) { el.focus(); el.setSelectionRange(U.cmd.length, U.cmd.length); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  },
+  "u-submit": () => sendForReview(), "u-withdraw": () => withdraw(), "u-revise": () => revise(),
+  "u-bapprove": () => bossApprove(), "u-breturn": () => bossReturn(),
+  "u-download": () => downloadCSV(),
+  "u-reset"() { clearTimers(); initUser(); render(true); scrollTop(); },
+  /* quản trị */
+  "a-try"(n) {
+    n = +n; R.role = "user"; A.resetArm = false;
+    if (!U.name.trim()) Object.assign(U, { name: DEMO.sample.name, audience: U.audience || DEMO.sample.audience, desc: U.desc || DEMO.sample.desc });
+    if (n >= 4) {
+      /* Chỉ dựng lại bản nháp chưa ai động tới; không dựng lại khung đã gửi, bị trả lại hoặc đã duyệt */
+      const touched = U.rows && ROWS.some(k => U.rows[k].edited || U.rows[k].fixed || U.rows[k].accepted);
+      if (!U.versions.length && !touched) { if (notEnough(askPlan())) { U.refuse = true; return go(1); } buildRows(); }
+      U.max = Math.max(U.max, 4); go(4);
+    } else go(n === 3 && U.rows ? 2 : n);
+  },
+  "a-sec"(id) { A.sec = id; A.confirm = null; A.resetArm = false; render(true); scrollTop(); },
+  "a-reset"() { if (!A.resetArm) { A.resetArm = true; return render(); } clearTimers(); C = seed(); save(); initAdmin(); initUser(); render(true); },
+  "a-addtoggle"() { A.add = !A.add; A.addName = ""; render(); if (A.add) setTimeout(() => { const el = $("a-addname"); if (el) el.focus(); }, 0); },
+  "a-addsave"() {
+    const nm = A.addName.trim(); if (!nameKey(nm) || exactMatch(nm)) return;
+    const code = nextCode(A.addGroup);
+    C.catalog.push({ id: uid(), code, name: nm, group: A.addGroup, status: "Chờ soạn khung", updated: ymd(TODAY) });
+    log(ADMIN, `Thêm “${nm}” vào danh mục (${code}, chờ soạn khung).`); A.add = false; A.addName = ""; render();
+  },
+  "a-recode"(id) { const c = findBy(C.catalog, id); if (!c) return; const old = c.code; c.code = nextCode(c.group); c.updated = ymd(TODAY); log(ADMIN, `Cấp lại mã cho “${c.name}”: ${old} → ${c.code}.`); render(); },
+  "a-approve"(id) {
+    const c = findBy(C.catalog, id); if (!c) return; c.status = "Chính thức"; c.updated = ymd(TODAY);
+    log(ADMIN, `Công nhận chính thức “${c.name}” (${c.code}).`); render();
+  },
+  "a-delarm"(id) { A.confirm = id; render(); },
+  "a-del"(id) { const c = findBy(C.catalog, id); if (!c) return; C.catalog = C.catalog.filter(x => x.id !== id); A.confirm = null; log(ADMIN, `Xóa “${c.name}” (${c.code}) khỏi danh mục.`); render(); },
+  "a-catclear"() { A.catQ = ""; A.catG = "all"; A.catS = "all"; render(); },
+  "a-dcreset"() { C.dauChi = { ...DEFAULT_DC }; log(ADMIN, "Khôi phục Dấu chỉ mặc định."); render(); },
+  "a-srctoggle"() { A.srcAdd = !A.srcAdd; A.srcFile = ""; A.srcVer = ""; A.srcTo = ""; A.srcOwner = ""; render(); },
+  "a-srcsave"() {
+    if (!A.srcFile) return;
+    C.sources.unshift({ id: uid(), name: A.srcFile, type: A.srcType, ver: A.srcVer.trim(), to: A.srcTo, owner: A.srcOwner.trim(), on: true });
+    log(ADMIN, `Tải nguồn “${A.srcFile}” (${A.srcType}${A.srcVer.trim() ? `, v${A.srcVer.trim()}` : ""}).`); A.srcAdd = false; render();
+  },
+  "a-srcdel"(id) { const s = findBy(C.sources, id); if (!s) return; C.sources = C.sources.filter(x => x.id !== id); log(ADMIN, `Xóa nguồn “${s.name}”.`); render(); },
+  "a-prio"(arg) {
+    const [i, d] = arg.split(":").map(Number), j = i + d, p = C.priority;
+    if (j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]];
+    log(ADMIN, `Đổi thứ tự ưu tiên nguồn: ${p.join(" > ")}.`); render();
+  },
+  "a-chipdel"(arg) {
+    const [kind, lv, i] = arg.split("|"), R2 = C.rules;
+    const arr = kind === "verb" ? R2.verbs[lv] : kind === "vague" ? R2.vague : R2.high;
+    const w = arr.splice(+i, 1)[0];
+    log(ADMIN, `Bỏ “${w}” khỏi ${kind === "verb" ? `động từ ${lv}` : kind === "vague" ? "từ mơ hồ" : "động từ cấp cao"}.`); render();
+  },
+  "a-verbadd"(lv) { addChip(C.rules.verbs[lv], A.verbIn[lv], `động từ ${lv}`); A.verbIn[lv] = ""; render(); },
+  "a-vagueadd"() { addChip(C.rules.vague, A.vagueIn, "từ mơ hồ"); A.vagueIn = ""; render(); },
+  "a-highadd"() { addChip(C.rules.high, A.highIn, "động từ cấp cao"); A.highIn = ""; render(); },
+  "a-sblv"(lv) { A.sbLevel = lv; render(); },
+  "a-gadd"() {
+    if (!A.gTerm.trim()) return;
+    C.glossary.push({ id: uid(), term: A.gTerm.trim(), meaning: A.gMean.trim() });
+    log(ADMIN, `Thêm thuật ngữ “${A.gTerm.trim()}”.`); A.gTerm = ""; A.gMean = ""; render();
+  },
+  "a-gdel"(id) { const g = findBy(C.glossary, id); if (!g) return; C.glossary = C.glossary.filter(x => x.id !== id); log(ADMIN, `Xóa thuật ngữ “${g.term}”.`); render(); },
+};
+function addChip(arr, val, label) {
+  const v = val.trim().toLowerCase();
+  if (!v || arr.some(x => key(x) === key(v))) return;
+  arr.push(v); log(ADMIN, `Thêm “${v}” vào ${label}.`);
+}
+
+/* Ô nhập: cập nhật trạng thái rồi vẽ lại (giữ con trỏ) */
+const F = {
+  "u-name": v => { U.name = v; if (v.trim()) U.err = false; },
+  "u-group": v => { U.group = v; }, "u-desc": v => { U.desc = v; }, "u-audience": v => { U.audience = v; }, "u-extra": v => { U.extra = v; },
+  "u-common": v => { U.useCommon = v; },
+  "u-ans": (v, id) => { U.answers[id] = v; if (!notEnough(askPlan())) U.refuse = false; },
+  "u-cmd": v => { U.cmd = v; },
+  "u-row": (v, k) => { if (locked()) return; const r = U.rows[k]; r.text = v; r.edited = true; r.accepted = false; r.why = ""; r.whyFlags = []; },
+  "u-why": (v, k) => { U.rows[k].why = v; if (v.trim()) U.whyErr = false; },
+  "u-reply": v => { U.reply = v; },
+  "u-bok": v => { U.boss.ok = v; }, "u-bnote": v => { U.boss.note = v; }, "u-bitem": (v, k) => { U.boss.items[k] = v; },
+  "a-addname": v => { A.addName = v; }, "a-addgroup": v => { A.addGroup = v; },
+  "a-catq": v => { A.catQ = v; }, "a-catg": v => { A.catG = v; }, "a-cats": v => { A.catS = v; },
+  "a-dc": (v, l) => { C.dauChi[l] = v; save(); },
+  "a-srcfile": (v, a, el) => { A.srcFile = el.files && el.files[0] ? el.files[0].name : ""; },
+  "a-srctype": v => { A.srcType = v; }, "a-srcver": v => { A.srcVer = v; }, "a-srcto": v => { A.srcTo = v; }, "a-srcowner": v => { A.srcOwner = v; },
+  "a-srcon": (v, id) => { const s = findBy(C.sources, id); if (s) { s.on = v; log(ADMIN, `${v ? "Bật" : "Tắt"} nguồn “${s.name}”.`); } },
+  "a-verbin": (v, l) => { A.verbIn[l] = v; }, "a-vaguein": v => { A.vagueIn = v; }, "a-highin": v => { A.highIn = v; },
+  "a-min": v => { C.rules.min = Math.max(1, parseInt(v, 10) || 1); save(); },
+  "a-max": v => { C.rules.max = Math.max(1, parseInt(v, 10) || 1); save(); },
+  "a-adj": v => { C.rules.adj = parseFloat(v); save(); },
+  "a-defp": v => { C.rules.defPrefix = v; save(); },
+  "a-sbtext": v => { A.sbText = v; },
+  "a-maxq": v => { C.maxQ = clampQ(v); save(); },
+  "a-qon": (v, id) => { const q = findBy(C.questions, id); if (q && !q.required) { q.on = v; log(ADMIN, `${v ? "Bật" : "Tắt"} câu hỏi “${q.text.replace("{sim}", "…")}”.`); } },
+  "a-qtext": (v, id) => { const q = findBy(C.questions, id); if (q) { q.text = v; save(); } },
+  "a-gq": v => { A.gQ = v; },
+  "a-gterm": (v, id) => { const g = findBy(C.glossary, id); if (g) { g.term = v; save(); } },
+  "a-gmean": (v, id) => { const g = findBy(C.glossary, id); if (g) { g.meaning = v; save(); } },
+  "a-gnewterm": v => { A.gTerm = v; }, "a-gnewmean": v => { A.gMean = v; }
+};
+/* Ghi nhật ký khi rời ô (tránh ghi mỗi phím) */
+const LOGC = {
+  "a-dc": (v, l) => log(ADMIN, `Sửa Dấu chỉ ${l}.`),
+  "a-thr": () => log(ADMIN, `Đổi ngưỡng: độ dài ${C.rules.min}–${C.rules.max} từ, chồng lấn ${pct(C.rules.adj)}, định nghĩa bắt đầu “${C.rules.defPrefix}”.`),
+  "a-maxq": () => log(ADMIN, `Đặt tối đa ${C.maxQ} câu hỏi mỗi lần.`),
+  "a-qtext": (v, id) => log(ADMIN, `Sửa nội dung câu hỏi ${id.toUpperCase()}.`),
+  "a-gedit": () => log(ADMIN, "Sửa bảng thuật ngữ.")
+};
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el || el.disabled) return;
+  const fn = ACT[el.dataset.act];
+  if (fn) fn(el.dataset.a, el);
+});
+const logTimers = {};
+function handleField(el, opts = {}) {
+  const f = el.dataset && el.dataset.f;
+  if (!f || !F[f]) return;
+  F[f](el.type === "checkbox" ? el.checked : el.value, el.dataset.a, el);
+  if (f.startsWith("a-")) save();
+  /* Ghi nhật ký sau khi ngừng gõ 1,2 giây (không ghi mỗi phím) */
+  const l = el.dataset.log;
+  if (l && LOGC[l]) {
+    const k = l + (el.dataset.a || ""), v = el.value, a = el.dataset.a;
+    clearTimeout(logTimers[k]);
+    logTimers[k] = setTimeout(() => { LOGC[l](v, a); if (R.role === "admin" && A.sec === "log") render(); }, 1200);
+  }
+  if (opts.noRender) return;
+  render();
+}
+document.addEventListener("input", e => {
+  const el = e.target;
+  /* Đang gõ dấu tiếng Việt bằng bộ gõ: chỉ lưu, chưa vẽ lại để không làm đứt chữ */
+  if (e.isComposing) { handleField(el, { noRender: true }); return; }
+  /* Thanh kéo: cập nhật số bên cạnh, vẽ lại khi thả tay */
+  if (el.type === "range") { handleField(el, { noRender: true }); const v = el.parentElement.querySelector(".val"); if (v) v.textContent = pct(parseFloat(el.value)); return; }
+  handleField(el);
+});
+document.addEventListener("compositionend", e => handleField(e.target));
+document.addEventListener("change", e => { if (e.target.type === "range") render(); });
+document.addEventListener("keydown", e => {
+  const el = e.target;
+  if (e.key === "Enter" && el.dataset && el.dataset.enter && el.tagName === "INPUT") {
+    e.preventDefault(); const fn = ACT[el.dataset.enter]; if (fn) fn(el.dataset.a, el);
+  }
+});
+document.addEventListener("click", e => { if (A.resetArm && !e.target.closest('[data-act="a-reset"]')) { A.resetArm = false; } }, true);
+
+load(); C.maxQ = clampQ(C.maxQ); initUser(); initAdmin(); render(true);
+</script>
+</body>
+</html>
