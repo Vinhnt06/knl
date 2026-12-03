@@ -2405,14 +2405,11 @@ const flashView = () => R.flash ? `<div class="flash pop" role="status">${note("
    ===================================================================== */
 const STEPS = ["Chọn nguồn", "Phân tích level", "Soạn &amp; chỉnh", "Lưu"];
 const typeHead = (type, right = "") => `<header class="typehead ${type} rv"><div><span class="who-tag">${ic("user")}Người dùng</span><h1>Khung ${TYPES[type].label}</h1><p>${TYPES[type].about}</p></div>${right ? `<div class="row">${right}</div>` : ""}</header>`;
-/* Cốt lõi chỉ quản trị viên sửa; khung Chuyên môn chỉ người tạo (quản trị viên sửa được tất cả) */
-const canEdit = f => !!AUTH.user && (AUTH.user.role === "admin" || (f.type !== "core" && f.owner === AUTH.user.username));
+/* Cốt lõi dùng chung: ai cũng sửa được, chỉ người tạo (hoặc quản trị viên) xóa. Khung Chuyên môn: chỉ người tạo và quản trị viên */
+const canEdit = f => !!AUTH.user && (AUTH.user.role === "admin" || f.type === "core" || f.owner === AUTH.user.username);
+const canDelete = f => !!AUTH.user && (AUTH.user.role === "admin" || f.owner === AUTH.user.username);
 function pageFrames(type) {
   if (R.busy && R.busy.type === type) return `${typeHead(type)}<section class="panel pad"><h2 class="h3">AI đang soạn khung</h2><ul class="prog" aria-live="polite">${R.busy.steps.map((t, i) => { const st = i < R.busy.n ? "done" : i === R.busy.n ? "now" : ""; return `<li class="${st}"><span class="mk">${st === "done" ? ic("check") : ""}</span>${esc(t)}</li>`; }).join("")}</ul></section>`;
-  if (type === "core" && AUTH.user.role !== "admin") {
-    const g = S.frames.find(x => x.type === "core" && x.versions.length);
-    return g ? pageDetail(g) : `${typeHead("core")}<section class="panel">${empty("seal", "Chưa có khung Cốt lõi", "Khung Cốt lõi do quản trị viên tạo cho cả công ty. Khi có, bạn sẽ xem và tải ở đây.")}</section>`;
-  }
   const f = frameById(S.cur[type]);
   if (f) return S.step[type] === 3 ? stepSave(f) : stepEdit(f);
   if (type === "core") { const g = S.frames.find(x => x.type === "core"); return g ? pageDetail(g) : pageDraft("core"); }
@@ -2692,7 +2689,7 @@ function pageMine() {
 function pageDetail(f) {
   const v = f.versions.find(x => x.v === R.ver) || latest(f), prev = v && f.versions.find(x => x.v === v.v - 1), d = v && versionDiff(prev, v), rn = reviewNotes(f), [t, c] = frameStatus(f);
   const mine = canEdit(f);
-  const del = mine ? btn("fw-del", `${ic("trash")}${R.arm === `del:${f.id}` ? "Bấm lần nữa để xóa cả lịch sử" : "Xóa khung"}`, f.id, "btn btn-q btn-danger") : "";
+  const del = canDelete(f) ? btn("fw-del", `${ic("trash")}${R.arm === `del:${f.id}` ? "Bấm lần nữa để xóa cả lịch sử" : "Xóa khung"}`, f.id, "btn btn-q btn-danger") : "";
   const actions = `<span class="tag ${c}">${t}</span>${mine ? btn("edit", `${ic("edit")}${v ? "Sửa khung" : "Soạn tiếp"}`, f.id, "btn btn-p") : ""}`;
   return `${f.type === "core" && S.ui.sec === "core" ? typeHead("core", actions) : head(btn("home", `${ic("left")}Khung của tôi`, "", "linkbtn"), esc(f.name || "(chưa đặt tên)"), scopeLine(f), `${kindBadge(f.type)}${actions}`)}
   <p class="born small muted">${ic("clock")}Tạo ngày <b>${fmtStamp(f.created)}</b> · ${f.versions.length} phiên bản đã lưu${AUTH.user.role === "admin" && f.owner ? ` · Người tạo: <b>${esc(f.owner)}</b>` : ""}</p>
@@ -3035,7 +3032,7 @@ const ACT = {
   view(id) { const f = frameById(id); if (!f) return; leave(); if (S.cur[f.type] === id) S.cur[f.type] = null; S.ui.sec = "mine"; S.view = id; R.ver = null; render(true); scrollTop(); },
   ver(v) { R.ver = +v; R.arm = null; render(); },
   restore(a) { const [id, v] = split(a), f = frameById(id); if (!f || !armed(`restore:${v}`)) return; restoreVersion(f, +v); ACT.edit(f.id); },
-  "fw-del"(id) { const f = frameById(id); if (!f || !canEdit(f) || !armed(`del:${id}`)) return; S.frames = S.frames.filter(x => x.id !== id); delete S.forms.cm.pick[`fw:${id}`]; if (S.cur[f.type] === id) S.cur[f.type] = null; S.view = null; render(true); scrollTop(); },
+  "fw-del"(id) { const f = frameById(id); if (!f || !canDelete(f) || !armed(`del:${id}`)) return; S.frames = S.frames.filter(x => x.id !== id); delete S.forms.cm.pick[`fw:${id}`]; if (S.cur[f.type] === id) S.cur[f.type] = null; S.view = null; render(true); scrollTop(); },
   "a-dcreset"() { S.cfg.dauChi = { ...DAU_CHI }; render(); },
   "a-chipdel"(a) { const [kind, lv, i] = split(a), B = S.cfg.rules; (kind === "verb" ? B.verbs[lv] : kind === "vague" ? B.vague : kind === "wide" ? S.cfg.ask.wide : B.high).splice(+i, 1); render(); },
   "a-verbadd"(lv) { addChip(S.cfg.rules.verbs[lv], R.a.verbIn[lv] || ""); R.a.verbIn[lv] = ""; render(); },
@@ -3160,7 +3157,7 @@ function updateUserBox() {
   document.body.classList.toggle("nonadmin", !!AUTH.user && AUTH.user.role !== "admin");
   const el = $("user-box"); if (!el) return;
   if (!AUTH.user) { el.innerHTML = ""; return; }
-  const st = { saving: "Đang lưu…", saved: "Đã lưu", offline: "Chưa lưu được, đang thử lại" }[AUTH.status] || "";
+  const st = AUTH.status === "error" ? (AUTH.msg || "Không lưu được") : ({ saving: "Đang lưu…", saved: "Đã lưu", offline: "Chưa lưu được, đang thử lại" }[AUTH.status] || "");
   el.innerHTML = `<span class="sv" role="status">${esc(st)}</span><span class="who">${esc(AUTH.user.name)}</span><span class="tag ${AUTH.user.role === "admin" ? "t-blue" : "t-green"}">${AUTH.user.role === "admin" ? "Quản trị viên" : "Người dùng"}</span>${AUTH.user.hasPassword ? btn("pw", "Đổi mật khẩu", "", "linkbtn") : ""}${btn("logout", "Đăng xuất", "", "linkbtn")}`;
 }
 function setStatus(st) { AUTH.status = st; updateUserBox(); }
@@ -3279,6 +3276,18 @@ async function pushState() {
       if (js === SYNC.lastJson) { setStatus("saved"); return; }
       const r = await api("PUT", "/api/state", { baseVersion: SYNC.version, data });
       if (r.status === 409) { mergeShared(r.body); merged = true; continue; }
+      if (r.status === 403 || r.status === 422) {      /* máy chủ từ chối hẳn: báo rõ, lấy lại bản chung, không thử lại mãi */
+        AUTH.msg = r.body.error || "Không lưu được thay đổi này.";
+        const g = await api("GET", "/api/state");
+        if (g.ok) {
+          const sd = g.body.data || {};
+          SHARED_KEYS.forEach(k => { if (sd[k] !== undefined) S[k] = sd[k]; });
+          Object.keys(S.cur || {}).forEach(t => { if (S.cur[t] && !frameById(S.cur[t])) S.cur[t] = null; });
+          if (S.view && !frameById(S.view)) S.view = null;
+          Object.assign(SYNC, { version: g.body.version, base: clone(sd), lastJson: JSON.stringify(sd) });
+        }
+        merged = true; setStatus("error"); return;
+      }
       if (!r.ok) { setStatus("offline"); SYNC.timer = setTimeout(pushState, 5000); return; }
       Object.assign(SYNC, { version: r.body.version, lastJson: js, base: clone(data) });
       setStatus("saved"); return;

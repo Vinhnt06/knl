@@ -465,14 +465,22 @@ def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> li
         # Khung mới chưa có người tạo thì ghi tên người gửi
         return [f if (f.get("owner") or f.get("id") in cur_by_id) else dict(f, owner=username) for f in sent]
     out: list[dict[str, Any]] = []
+    sent_ids = set()
     for f in sent:
+        fid = f.get("id")
+        sent_ids.add(fid)
+        old = cur_by_id.get(fid)
         if f.get("type") == "core":
-            continue  # Cốt lõi chỉ quản trị viên sửa: bản của người dùng thường bị bỏ qua
-        old = cur_by_id.get(f.get("id"))
+            # Cốt lõi dùng chung: ai cũng sửa được, nhưng cả công ty chỉ một khung
+            if old is None and any(c.get("type") == "core" for c in cur_frames):
+                raise AuthError(422, "Cả công ty chỉ có một khung Cốt lõi, đã có người tạo rồi. Bản của bạn được thay bằng bản đã có.")
+            out.append(dict(f, owner=(old or {}).get("owner") or username))
+            continue
         if old is not None and old.get("owner") != username:
             raise AuthError(403, "Bạn không sửa được khung của người khác.")
         out.append(dict(f, owner=username))
-    cores = [f for f in cur_frames if f.get("type") == "core"]
+    # Cốt lõi không có trong danh sách gửi lên: chỉ người tạo mới xóa được
+    cores = [f for f in cur_frames if f.get("type") == "core" and f.get("id") not in sent_ids and f.get("owner") != username]
     others = [f for f in cur_frames if f.get("type") != "core" and f.get("owner") != username]
     return out + cores + others
 
