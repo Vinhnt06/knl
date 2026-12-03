@@ -12,6 +12,7 @@
 | Chống đoán mật khẩu | Sai 5 lần trong 10 phút thì khóa 10 phút (theo tên + địa chỉ máy). |
 | Phân quyền | Quản trị viên: Nguồn, Tài khoản, Quy tắc AI. Người dùng: tạo khung Cốt lõi, Chuyên môn, xem lịch sử. Máy chủ từ chối người dùng thường đổi Quy tắc AI. Tài liệu nguồn: ai cũng thấy, dùng và tải thêm được; chỉ người tải lên (và quản trị viên) sửa, xóa được tài liệu đó. |
 | Khung của ai | Khung Chuyên môn chỉ người tạo thấy, sửa, xóa; quản trị viên thấy tất cả. Khung Cốt lõi dùng chung: ai cũng tạo (nếu chưa có), xem, sửa và tải; chỉ người tạo hoặc quản trị viên xóa. Cả công ty chỉ một khung Cốt lõi. Máy chủ lọc dữ liệu theo người, không chỉ ẩn ở giao diện. |
+| Bản chốt | Mỗi phiên bản đã lưu không sửa đè, không xóa riêng lẻ được (kể cả quản trị viên); sửa tiếp rồi Lưu chỉ tạo phiên bản mới. Máy chủ từ chối mọi yêu cầu đổi phiên bản cũ. Xóa cả khung vẫn được (người tạo hoặc quản trị viên). |
 | Dữ liệu chung | Nguồn, khung, quy tắc lưu ở máy chủ (`data/state.json`), mọi người thấy cùng dữ liệu. Phần đang soạn dở của từng người lưu riêng ở trình duyệt. |
 | Hai người cùng sửa | Web tự ghép theo từng tài liệu/khung. Cùng sửa **một** khung cùng lúc thì bản lưu sau thắng. |
 | Khóa API AI | Chỉ nằm ở biến môi trường của máy chủ. Gọi AI bắt buộc đăng nhập. |

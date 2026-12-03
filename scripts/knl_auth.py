@@ -457,11 +457,28 @@ def filter_state(state: dict[str, Any], username: str, is_admin: bool) -> dict[s
     return {**state, "data": data}
 
 
+def _vkey(v: dict[str, Any]) -> str:
+    return json.dumps({k: v.get(k) for k in ("v", "at", "snap")}, sort_keys=True, ensure_ascii=False)
+
+
+def _check_versions(old: dict[str, Any] | None, new: dict[str, Any]) -> None:
+    """Phiên bản đã lưu là bản chốt: chỉ được thêm bản mới, không sửa hay xóa bản cũ."""
+    if not old:
+        return
+    new_by_v = {v.get("v"): v for v in (new.get("versions") or []) if isinstance(v, dict)}
+    for ov in old.get("versions") or []:
+        nv = new_by_v.get(ov.get("v"))
+        if nv is None or _vkey(nv) != _vkey(ov):
+            raise AuthError(403, "Phiên bản đã lưu là bản chốt, không sửa hoặc xóa được. Hãy lưu thành phiên bản mới.")
+
+
 def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> list[dict[str, Any]]:
     cur_frames = [f for f in ((cur_data or {}).get("frames") or []) if isinstance(f, dict)]
     cur_by_id = {f.get("id"): f for f in cur_frames}
     sent = [f for f in (sent or []) if isinstance(f, dict)]
     if is_admin:
+        for f in sent:
+            _check_versions(cur_by_id.get(f.get("id")), f)
         # Khung mới chưa có người tạo thì ghi tên người gửi
         return [f if (f.get("owner") or f.get("id") in cur_by_id) else dict(f, owner=username) for f in sent]
     out: list[dict[str, Any]] = []
@@ -470,6 +487,7 @@ def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> li
         fid = f.get("id")
         sent_ids.add(fid)
         old = cur_by_id.get(fid)
+        _check_versions(old, f)
         if f.get("type") == "core":
             # Cốt lõi dùng chung: ai cũng sửa được, nhưng cả công ty chỉ một khung
             if old is None and any(c.get("type") == "core" for c in cur_frames):
