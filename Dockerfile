@@ -3,7 +3,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY scripts/ scripts/
 COPY demo/index.html demo/privacy.html demo/
-ENV HOST=0.0.0.0 PORT=8000 KNL_DATA_DIR=/data TRUST_PROXY=1 COOKIE_SECURE=1
+ENV PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8000 KNL_DATA_DIR=/data TRUST_PROXY=1 COOKIE_SECURE=1
 RUN useradd -r -u 10001 knl && mkdir /data && chown knl /data
 USER knl
 VOLUME /data
