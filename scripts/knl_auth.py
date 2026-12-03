@@ -431,11 +431,11 @@ def write_state(base_version: int, data: Any, is_admin: bool, username: str = ""
             # Quy tắc AI do quản trị viên đặt; người dùng thường không được đổi
             if json.dumps(data.get("cfg"), sort_keys=True) != json.dumps(cur["data"].get("cfg"), sort_keys=True):
                 raise AuthError(403, "Chỉ quản trị viên được đổi quy tắc AI.")
-        if not is_admin and cur.get("data") is not None:
-            # Nguồn (tài liệu) chỉ quản trị viên được tải, sửa, xóa
-            if _docs_key(data.get("docs")) != _docs_key(cur["data"].get("docs")):
-                raise AuthError(403, "Chỉ quản trị viên được tải, sửa hoặc xóa tài liệu nguồn.")
-        data = dict(data, frames=_merge_frames(cur.get("data"), data.get("frames"), is_admin, username))
+        data = dict(
+            data,
+            frames=_merge_frames(cur.get("data"), data.get("frames"), is_admin, username),
+            docs=_merge_docs(cur.get("data"), data.get("docs"), is_admin, username),
+        )
         new = {"version": cur["version"] + 1, "data": data}
         raw = json.dumps(new, ensure_ascii=False)
         if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
@@ -477,10 +477,28 @@ def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> li
     return out + cores + others
 
 
-def _docs_key(docs: Any) -> str:
+def _doc_key(d: dict[str, Any]) -> str:
     keep = ("id", "name", "type", "pos", "dept", "ver", "at", "lines", "history")
-    rows = [{k: d.get(k) for k in keep} for d in (docs or []) if isinstance(d, dict)]
-    return json.dumps(sorted(rows, key=lambda r: str(r["id"])), sort_keys=True, ensure_ascii=False)
+    return json.dumps({k: d.get(k) for k in keep}, sort_keys=True, ensure_ascii=False)
+
+
+def _merge_docs(cur_data: Any, sent: Any, is_admin: bool, username: str) -> list[dict[str, Any]]:
+    """Ai cũng thấy và tải thêm được tài liệu; chỉ người tải lên (và quản trị viên) sửa hoặc xóa được tài liệu đó."""
+    cur_docs = [d for d in ((cur_data or {}).get("docs") or []) if isinstance(d, dict)]
+    cur_by_id = {d.get("id"): d for d in cur_docs}
+    sent = [d for d in (sent or []) if isinstance(d, dict)]
+    if is_admin or cur_data is None:
+        return [d if (d.get("owner") or d.get("id") in cur_by_id) else dict(d, owner=username) for d in sent]
+    out: list[dict[str, Any]] = []
+    for d in sent:
+        old = cur_by_id.get(d.get("id"))
+        if old is not None and old.get("owner") != username:
+            if _doc_key(old) != _doc_key(d):
+                raise AuthError(403, "Bạn không sửa hoặc xóa được tài liệu của người khác.")
+            continue  # không đổi: giữ bản của máy chủ
+        out.append(dict(d, owner=username))
+    others = [d for d in cur_docs if d.get("owner") != username]
+    return out + others
 
 
 class StateConflict(Exception):
