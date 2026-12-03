@@ -8,4 +8,4 @@ RUN useradd -r -u 10001 knl && mkdir /data && chown knl /data
 USER knl
 VOLUME /data
 EXPOSE 8000
-CMD ["python3", "-I", "scripts/server.py"]
+CMD ["python3", "-I", "-u", "scripts/server.py"]
