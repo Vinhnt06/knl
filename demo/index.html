@@ -72,6 +72,7 @@ h1,h2,h3{text-wrap:balance}
 .t-red{background:var(--red-bg);color:var(--red)} .t-blue{background:var(--blue-bg);color:var(--blue)}
 .ubox{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
 .ubox .who{font-weight:600} .ubox .sv{color:var(--muted,#6b7280);font-size:12px}
+.docguide{display:block;padding:14px 16px;margin:0 0 12px;background:var(--surface-2)} .gd-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px} .gd{display:flex;gap:10px;align-items:flex-start} .gd-b{min-width:0} .gd-eg{margin:2px 0 6px;padding-left:18px;color:var(--muted)}
 .login{max-width:380px;margin:72px auto;padding:0 16px} .login h1{font-size:22px;margin:0 0 4px} .login .fld{margin-top:12px}
 .t-green{background:var(--green-bg);color:var(--green)} .t-yellow{background:var(--yellow-bg);color:var(--yellow)}
 .kind{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;padding:2px 10px 2px 9px;border-radius:9999px;white-space:nowrap;line-height:1.7}
@@ -2375,7 +2376,7 @@ function addForm() {
   const reads = kept.filter((t, i) => !why[i]).map(t => readLine(t, A.type, asType)), good = reads.filter(r => r.clear).length;
   const fileRow = (f, i) => {
     const raw = splitLines(f.text), why = skipMap(raw, f.type), all = raw.filter((t, i) => !why[i]), ok = all.filter(t => readLine(t, f.type, ctx || "cm").clear).length, cut = raw.length - all.length;
-    return `<div class="frow">${ic("file")}<span class="two-l"><b>${esc(f.name)}</b><small class="${all.length ? "" : "no"}">${all.length ? `Đọc được ${ok}/${all.length} ý${cut ? `, tự lọc ${cut} dòng không phải nội dung khung` : ""}${ctx === "core" && !TYPES.core.sources.includes(f.type) ? ". Loại này thuộc khung Chuyên môn, sẽ không lưu ở đây" : ""}` : `Không lấy được nội dung: ${esc(f.why || "file trống")}`}</small></span>
+    return `<div class="frow">${ic("file")}<span class="two-l"><b>${esc(f.name)}</b>${unfitNote(f.name)}<small class="${all.length ? "" : "no"}">${all.length ? `Đọc được ${ok}/${all.length} ý${cut ? `, tự lọc ${cut} dòng không phải nội dung khung` : ""}${ctx === "core" && !TYPES.core.sources.includes(f.type) ? ". Loại này thuộc khung Chuyên môn, sẽ không lưu ở đây" : ""}` : `Không lấy được nội dung: ${esc(f.why || "file trống")}`}</small></span>
       <select class="in-t" data-f="add-ftype" data-a="${i}" aria-label="Loại của ${esc(f.name)}">${Object.entries(DOC_TYPES).map(([k, n]) => `<option value="${k}" ${f.type === k ? "selected" : ""}>${n}</option>`).join("")}</select>${btn("add-fdel", ic("x"), i, "icon-btn", `aria-label="Bỏ ${esc(f.name)}"`)}</div>`;
   };
   const total = A.files.filter(f => f.text.trim()).length + (A.text.trim() ? 1 : 0);
@@ -2459,7 +2460,7 @@ function sourceRow(id, name, meta, tag, usable) {
 /* Tài liệu: ai cũng thấy và dùng; chỉ người tải lên (và quản trị viên) sửa, xóa */
 const canEditDoc = d => !!AUTH.user && (AUTH.user.role === "admin" || d.owner === AUTH.user.username);
 const docDelBtn = d => R.arm === `doc:${d.id}` ? btn("doc-del", usedBy(d).length ? `Xóa thật? Đang dùng ở ${usedBy(d).length} khung` : "Xóa thật?", d.id, "btn btn-sm btn-danger") : btn("doc-del", ic("trash"), d.id, "icon-btn", `aria-label="Xóa ${esc(d.name)}"`);
-const docRow = (d, mark = "") => { const st = docState(d); return sourceRow(d.id, d.name, `${DOC_TYPES[d.type]} · ${esc(scopeLabel(d))} · ${d.lines.length} ý · v${d.ver}`, `${mark ? `<span class="tag t-green">${mark}</span>` : ""}<span class="tag ${st.cls}">${st.label}</span>${AUTH.user.role === "admin" ? `<span class="tag">Người tải: ${esc(d.owner || "quản trị")}</span>` : canEditDoc(d) ? docDelBtn(d) : `<span class="tag">Của người khác</span>`}`, st.usable); };
+const docRow = (d, mark = "") => { const st = docState(d); return sourceRow(d.id, d.name, `${DOC_TYPES[d.type]} · ${esc(scopeLabel(d))} · ${d.lines.length} ý · v${d.ver}`, `${unfitNote(d.name)}${mark ? `<span class="tag t-green">${mark}</span>` : ""}<span class="tag ${st.cls}">${st.label}</span>${AUTH.user.role === "admin" ? `<span class="tag">Người tải: ${esc(d.owner || "quản trị")}</span>` : canEditDoc(d) ? docDelBtn(d) : `<span class="tag">Của người khác</span>`}`, st.usable); };
 const lineTags = l => [l.level && `<span class="tag t-blue">${l.level}</span>`, l.measure && `<span class="tag t-green">Đo được</span>`, l.vague.length && `<span class="tag t-yellow">Chung chung: ${esc(l.vague.join(", "))}</span>`, l.short && `<span class="tag t-yellow">Quá ngắn</span>`, l.soft && `<span class="tag t-yellow">Thuộc Cốt lõi</span>`, l.long && `<span class="tag t-yellow">Quá dài</span>`].filter(Boolean).join("");
 const toggle = (k, label) => btn("toggle", `${ic("chev", R.open[k] ? "turn" : "")}${label}`, k, "linkbtn", `aria-expanded="${!!R.open[k]}"`);
 /* Một mạng: ô từ khoá ở giữa, nối ra từng nhánh vị trí */
@@ -2489,6 +2490,44 @@ function netPick(F0) {
   const box = mine ? netBox(mine.label, "", branches(mine)) : netBox(label, `<span class="tag t-yellow">Mạng mới</span>`, [{ label: pos, cur: true, html: `<p class="small muted nolf">Chưa có tài liệu nào liên quan. ${btn("add-open", "Tải tài liệu lên", "", "linkbtn")}</p>` }]);
   return `${box}${shared}${more}`;
 }
+/* Hướng dẫn nên tải tài liệu gì, kèm ví dụ và file mẫu */
+const DOC_GUIDE = {
+  core: [
+    { t: "vanhoa", tag: "Nên có", why: "Nói công ty muốn mọi người cư xử, làm việc thế nào.", how: "Mỗi dòng một giá trị, kèm một câu giải thích.",
+      eg: ["Khách hàng là trung tâm: mọi việc bắt đầu từ nhu cầu của khách hàng.", "Đồng đội: cùng chia sẻ, cùng chịu trách nhiệm.", "Trách nhiệm: nói là làm, cam kết đến cùng."] },
+    { t: "chienluoc", tag: "Nên có", why: "Nói công ty đang đi về đâu để khung năng lực theo kịp.", how: "Mỗi dòng một định hướng.",
+      eg: ["Định hướng 1. Chuyển đổi số và ứng dụng AI trong vận hành.", "Định hướng 2. Nâng cao trải nghiệm khách hàng trên mọi kênh.", "Định hướng 3. Phát triển đội ngũ kế thừa."] }],
+  cm: [
+    { t: "jd", tag: "Quan trọng nhất", why: "Việc người ở vị trí này làm hằng ngày.", how: "Mỗi dòng một việc, bắt đầu bằng động từ. Yêu cầu bằng cấp, quyền lợi không cần (hệ thống tự lọc).",
+      eg: ["Tiếp nhận và xử lý sự cố mạng cho khách hàng doanh nghiệp.", "Lập báo cáo tình trạng hệ thống hằng tuần.", "Đề xuất cải tiến quy trình xử lý sự cố cho cả phòng."] },
+    { t: "kpi", tag: "Nên có", why: "Chỉ tiêu dùng để đánh giá vị trí này.", how: "Mỗi dòng một chỉ tiêu.",
+      eg: ["Thời gian xử lý sự cố trung bình.", "Tỷ lệ sự cố lặp lại.", "Điểm hài lòng của khách hàng sau xử lý."] },
+    { t: "chienluoc", tag: "Thêm nếu có", why: "Giúp năng lực theo định hướng công ty.", how: "Mỗi dòng một định hướng.",
+      eg: ["Định hướng 1. Chuyển đổi số và ứng dụng AI trong vận hành.", "Định hướng 2. Tối ưu hiệu quả vận hành hạ tầng."] }]
+};
+const UNFIT = /biên\s*bản|bien\s*ban|cuộc\s*họp|meeting|minutes|hợp\s*đồng|hop\s*dong|slide|email/i;
+const unfitNote = name => UNFIT.test(name || "") ? `<span class="tag t-yellow">Loại này thường không hợp làm nguồn</span>` : "";
+function sampleDocx(lines) {
+  const R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const body = lines.map(t => `<w:p><w:r><w:t xml:space="preserve">${xe(t)}</w:t></w:r></w:p>`).join("");
+  return new Blob(makeZip([
+    { name: "[Content_Types].xml", text: `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>` },
+    { name: "_rels/.rels", text: `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R_NS}/officeDocument" Target="word/document.xml"/></Relationships>` },
+    { name: "word/document.xml", text: `${XML}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr/></w:body></w:document>` }
+  ]), { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+function docGuide(type, sel) {
+  const have = new Set(sel.map(docById).filter(Boolean).map(d => d.type)), open = !!R.open[`guide-${type}`] || !sel.length;
+  const rows = DOC_GUIDE[type].map(g => {
+    const ok = have.has(g.t);
+    return `<li class="gd"><span class="dot ${ok ? "d-done" : "d-warn"}">${ic(ok ? "check" : "file")}</span><div class="gd-b"><div class="row" style="gap:8px;flex-wrap:wrap"><b>${DOC_TYPES[g.t]}</b><span class="tag ${g.tag === "Thêm nếu có" ? "" : "t-blue"}">${g.tag}</span><span class="tag ${ok ? "t-green" : "t-yellow"}">${ok ? "Đã chọn" : "Chưa có"}</span></div>
+      <p class="small muted" style="margin:2px 0">${g.why}</p>
+      ${open ? `<p class="small" style="margin:4px 0">${g.how} Ví dụ:</p><ul class="gd-eg small">${g.eg.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${btn("sample-dl", `${ic("download")}Tải file mẫu Word`, `${type}|${g.t}`, "linkbtn")}` : ""}</div></li>`;
+  }).join("");
+  return `<div class="box docguide" aria-label="Nên tải tài liệu gì"><div class="row between"><b class="strong">Nên tải tài liệu gì?</b>${sel.length ? toggle(`guide-${type}`, open ? "Thu gọn" : "Xem ví dụ") : ""}</div>
+    <ul class="gd-list">${rows}</ul>
+    <p class="small muted" style="margin:6px 0 0">Nhận file <b>Word (.docx), Excel (.xlsx), .txt, .csv</b> (chưa đọc PDF), hoặc dán chữ. Mỗi dòng nên là một ý. <b>Không nên tải</b> biên bản họp, slide, hợp đồng, email: chúng không mô tả năng lực nên AI soạn lạc đề.</p></div>`;
+}
 function stepChoose(type) {
   const F0 = S.forms[type], core = type === "core", dup = sameFrame(F0), probs = formProblems(), sel = selection(), lack = missingNote(type, sel);
   const docs = S.docs.filter(d => allowed(d, type)).sort((a, b) => (docState(b).usable - docState(a).usable) || (TYPES[type].sources.indexOf(a.type) - TYPES[type].sources.indexOf(b.type)));
@@ -2502,6 +2541,7 @@ function stepChoose(type) {
       ${input("f-senior", "Thâm niên (không bắt buộc)", "Ví dụ: dưới 1 năm", "Thâm niên khác thì năng lực khác.")}</div><hr class="hr">`}
     <div class="row between"><h2 class="h2">${core ? "Nguồn của công ty" : "2. Tài liệu"} <span class="tag">${sel.length} đang chọn</span></h2>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-sm")}</div>
     <p class="small muted" style="margin:0 0 10px">${core ? "Chỉ nhận tài liệu toàn công ty: Giá trị văn hóa, Chiến lược. JD và KPI thuộc khung Chuyên môn." : "Tài liệu đúng vị trí và tài liệu dùng chung đã được chọn sẵn."}</p>
+    ${docGuide(type, sel)}
     ${flashView()}${R.add.open ? addForm() : ""}
     ${!docs.length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", "Tải tài liệu lên (.docx, .xlsx, .txt, .csv).", `${btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`) : ""}
     ${core ? (docs.length ? `<div class="slist">${docs.map(d => docRow(d)).join("")}</div>` : "") : (docs.length || F0.pos.trim() ? netPick(F0) : "")}
@@ -2762,6 +2802,7 @@ function pageSources() {
   const none = `<section class="panel">${empty("file", tab === "core" ? "Chưa có nguồn cho khung Cốt lõi" : "Chưa có tài liệu cho khung Chuyên môn", tab === "core" ? "Tải Giá trị văn hóa và Chiến lược công ty lên." : "Tải JD, KPI lên, ghi rõ dùng cho vị trí nào. Hệ thống tự tách theo từ khoá.", `${btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}${sample}`)}</section>`;
   return `${head("Quản trị viên", "Nguồn", tab === "core" ? "Tài liệu cấp công ty. Mỗi tài liệu ghi ngày tải lên và lịch sử các bản." : "Tài liệu của từng vị trí, tự tách theo từ khoá trong chức danh. Mỗi tài liệu ghi ngày tải lên và lịch sử các bản.", `${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}${sample}`)}
   ${flashView()}${R.add.open ? addForm() : ""}
+  ${docGuide(tab, S.docs.filter(d => allowed(d, tab)).map(d => d.id))}
   <div class="seg tabs">${[["core", "Khung Cốt lõi"], ["cm", "Khung Chuyên môn"]].map(([k, n]) => btn("filter", `${n} <span class="mono">${S.docs.filter(d => allowed(d, k)).length}</span>`, k, "", `aria-pressed="${tab === k}"`)).join("")}</div>
   ${!list.length ? none : tab === "core" ? sourceTable(list) : `<section class="panel pad">${netManage()}</section>`}`;
 }
@@ -3012,6 +3053,7 @@ const ACT = {
   "must-on"(k) { const f = cur(); if (!f) return; f.must = f.must || {}; f.must[k] = true; delete f.skip[k]; render(); },
   "must-off"(k) { const f = cur(); if (f && f.must) delete f.must[k]; render(); },
   "gap-make"(k) { const it = gapComp(cur(), k); if (it) R.open[it.id] = true; render(); },
+  "sample-dl"(a) { const [type, t] = split(a), g = (DOC_GUIDE[type] || []).find(x => x.t === t); if (g) saveBlob(`Mẫu ${DOC_TYPES[t]}.docx`, sampleDocx(g.eg)); },
   "see-check"() { const el = $("check-area"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); },
   "gap-skip-all"() {
     const f = cur(); if (!f || !armed("skipall")) return;
