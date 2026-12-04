@@ -1593,7 +1593,7 @@ function opening(f, g) {
   const lack = missingNote(f.type, f.sel);
   if (lack) out.push(lack);
   const p = openPairs(f).length, q = openGaps(f).length, n = flaggedItems(f).length;
-  if (p || q || n) out.push(`Cần bạn xem: ${[p && `${p} cặp trùng ý`, q && `${q} ý trong nguồn chưa có năng lực`, n && `${n} năng lực bị gắn cờ`].filter(Boolean).join(", ")}.`);
+  if (p || q || n) out.push(`Cần bạn xem: ${[p && `${p} cặp trùng ý`, q && `${q} câu trong tài liệu chưa nằm trong năng lực nào`, n && `${n} năng lực bị gắn cờ`].filter(Boolean).join(", ")}.`);
   return out.join(" ");
 }
 
@@ -1742,14 +1742,14 @@ function blockers(f) {
     const vg = vagueOf(it); if (vg.length) out.push({ id: it.id, msg: `“${label}” có từ mơ hồ (${vg.join("; ")}). Từ mơ hồ không được có trong khung, phải sửa.` });
   });
   const p = openPairs(f).length; if (p) out.push({ msg: `Còn ${p} cặp trùng ý chưa quyết.` });
-  const q = openGaps(f).length; if (q && S.cfg.rules.cover) out.push({ msg: `Còn ${q} ý trong nguồn chưa có năng lực.` });
+  const q = openGaps(f).length; if (q && S.cfg.rules.cover) out.push({ msg: `Còn ${q} câu trong tài liệu chưa nằm trong năng lực nào.` });
   flaggedItems(f).forEach(it => out.push({ id: it.id, msg: `“${it.name.trim() || "(chưa có tên)"}” còn ${flagsOf(it).length} cờ cần sửa hoặc ghi lý do.` }));
   return out;
 }
 function warnings(f) {
   const out = [], [lo, hi] = TYPES[f.type].range, n = f.items.length, R0 = S.cfg.rules;
   if (n && (n < lo || n > hi)) out.push(`Khung có ${n} năng lực; nên trong khoảng ${lo}–${hi}.`);
-  const q = openGaps(f).length; if (q && !R0.cover) out.push(`Còn ${q} ý trong nguồn chưa có năng lực.`);
+  const q = openGaps(f).length; if (q && !R0.cover) out.push(`Còn ${q} câu trong tài liệu chưa nằm trong năng lực nào.`);
   if (f.sel.some(x => !x.startsWith("fw:") && !docById(x))) out.push("Có nguồn đã bị xóa.");
   f.items.forEach(it => {
     const miss = LEVELS.filter((l, i) => verbHint(it.l[i], l, R0));
@@ -2245,7 +2245,7 @@ async function createFrameAI(type) {
     R.add = newAdd(); R.open = {}; R.board = "table";
     const fbNote = meta.fallbackUsed ? " (đã tự chuyển sang model dự phòng)" : "";
     const p = openPairs(f).length, q = openGaps(f).length, n = flaggedItems(f).length;
-    const todo = (p || q || n) ? ` Cần bạn xem: ${[p && `${p} cặp trùng ý`, q && `${q} ý trong nguồn chưa có năng lực`, n && `${n} năng lực bị gắn cờ`].filter(Boolean).join(", ")}.` : "";
+    const todo = (p || q || n) ? ` Cần bạn xem: ${[p && `${p} cặp trùng ý`, q && `${q} câu trong tài liệu chưa nằm trong năng lực nào`, n && `${n} năng lực bị gắn cờ`].filter(Boolean).join(", ")}.` : "";
     const ansNote = usedAns.length ? ` Câu trả lời của bạn đã đưa vào ${usedAns.join(", ")}.` : "";
     f.chat.push({ me: false, text: `AI (${meta.providerLabel || "AI"} · ${meta.model || ""}${fbNote}) đã soạn ${f.items.length} năng lực từ ${f.sel.length} nguồn.${ansNote}${todo}` });
     save(); render(true); scrollTop();
@@ -2535,15 +2535,16 @@ function stepEdit(f) {
     ${f.type === "cm" ? coreRef() : ""}
       <div class="bd">
         ${f.chat.length ? `<div class="aimsg">${note("n-blue", "cpu", "", `<p>${esc(f.chat[f.chat.length - 1].text)}</p>`)}</div>` : ""}
-        ${meceView(f, p, g)}
-        <div class="tbar"><b class="strong">${f.items.length} năng lực</b><div class="seg">${btn("board", "Bảng 6 cột", "table", "", `aria-pressed="${R.board === "table"}"`)}${btn("board", "Chỉnh sửa", "edit", "", `aria-pressed="${R.board === "edit"}"`)}</div><span class="grow"></span>${R.board === "edit" ? btn("open-all", f.items.every(i => R.open[i.id]) ? "Thu gọn" : "Mở tất cả", "", "btn btn-sm btn-q") : ""}${btn("more", `${ic("cpu")}Gen thêm`, "", "btn btn-sm", `aria-expanded="${R.more}"`)}${btn("item-new", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}</div>
+        <div class="tbar"><b class="strong">Khung năng lực của bạn: ${f.items.length} năng lực</b><div class="seg">${btn("board", "Bảng 6 cột", "table", "", `aria-pressed="${R.board === "table"}"`)}${btn("board", "Chỉnh sửa", "edit", "", `aria-pressed="${R.board === "edit"}"`)}</div><span class="grow"></span>${R.board === "edit" ? btn("open-all", f.items.every(i => R.open[i.id]) ? "Thu gọn" : "Mở tất cả", "", "btn btn-sm btn-q") : ""}${btn("more", `${ic("cpu")}Gen thêm`, "", "btn btn-sm", `aria-expanded="${R.more}"`)}${btn("item-new", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}</div>
         ${f.items.length < TYPES[f.type].range[0] && !R.more ? `<div style="margin-bottom:12px">${note("n-yellow", "warn", "", `<p>Khung mới có ${f.items.length} năng lực, nên từ ${TYPES[f.type].range[0]}. ${btn("more", "Gen thêm năng lực", "", "linkbtn")}</p>`)}</div>` : ""}
         ${R.more ? moreView(f) : ""}
         ${R.regen && curItem(R.regen.id) ? regenBox(f, curItem(R.regen.id)) : ""}
         ${f.items.length ? (R.board === "table" ? boardTable(f) : `<div class="clist">${f.items.map((it, i) => itemView(f, it, i)).join("")}</div>`) : empty("file", "Khung đang trống", "Bấm Gen thêm hoặc Thêm năng lực.")}
         ${f.removed.length ? `<details class="removed"><summary>Đã bỏ (${f.removed.length})</summary>${f.removed.map(i => `<div class="todo"><span class="t">${esc(i.name || "(chưa có tên)")}</span>${btn("item-restore", "Khôi phục", i.id, "btn btn-sm")}</div>`).join("")}</details>` : ""}
+        <h2 class="h3" id="check-area" style="margin:28px 0 4px">Kiểm tra trước khi lưu</h2><p class="small muted" style="margin:0 0 10px">Phần này không nằm trong file xuất. Hệ thống soát xem khung có trùng ý và có bỏ sót câu nào trong tài liệu không.</p>
+        ${meceView(f, p, g)}
       </div>
-    <div class="unav stick"><span class="hint">${bl.length ? `Còn ${bl.length} việc trước khi lưu được.` : "Sẵn sàng lưu."}</span>${btn("step", `Tiếp: Lưu ${ic("right")}`, "3", "btn btn-p")}</div>
+    <div class="unav stick"><span class="hint">${bl.length ? `Còn ${bl.length} việc trước khi lưu được. ${btn("see-check", "Xem", "", "linkbtn")}` : "Sẵn sàng lưu."}</span>${btn("step", `Tiếp: Lưu ${ic("right")}`, "3", "btn btn-p")}</div>
   </div></div>`;
 }
 function srcPanel(f) {
@@ -2571,10 +2572,11 @@ function meceView(f, p, gaps) {
     <div class="mh"><span class="dot ${p.length ? "d-todo" : "d-done"}">${ic(p.length ? "warn" : "check")}</span><b>Không trùng</b><span class="small muted">${p.length ? `${p.length} cặp cần quyết` : "Không thấy cặp trùng ý (so tên, định nghĩa, hành vi)"}</span></div>
     ${p.map(pairCard).join("")}
     ${kept.length ? `<details><summary>Đã giữ cả hai (${kept.length})</summary>${kept.map(x => `<div class="todo"><span class="t small">${esc(x.a.name)} và ${esc(x.b.name)}: ${esc(f.keep[x.key])}</span>${btn("pair-undo", "Xét lại", x.key, "btn btn-sm")}</div>`).join("")}</details>` : ""}
-    <div class="mh"><span class="dot ${gaps.length ? (S.cfg.rules.cover ? "d-todo" : "d-warn") : lines.length ? "d-done" : "d-warn"}">${ic(gaps.length || !lines.length ? "warn" : "check")}</span><b>Không sót</b><span class="small muted">${lines.length ? `Đã phủ ${done}/${lines.length} ý cần phủ${skipped.length ? `, bỏ qua ${skipped.length}` : ""}${out.length ? `, ${out.length} ý ngoài phạm vi` : ""}` : "Chưa có nội dung nguồn để đối chiếu"}</span></div>
-    ${gaps.length > 1 ? `<div class="row" style="margin:8px 0">${btn("gap-make-all", `${ic("plus")}${aiActive() ? "AI soạn" : "Soạn"} tất cả ${gaps.length} ý còn thiếu`, "", "btn btn-p btn-sm")}</div>` : ""}
-    ${gaps.map(gapRow).join("")}
-    ${skipped.length ? `<details><summary>Ý đã bỏ qua (${skipped.length})</summary>${skipped.map(l => `<div class="todo"><span class="t small"><b>${esc(l.text)}</b><br>${esc(f.skip[l.key])}</span>${btn("gap-reopen", "Xét lại", l.key, "btn btn-sm")}</div>`).join("")}</details>` : ""}
+    <div class="mh"><span class="dot ${gaps.length ? (S.cfg.rules.cover ? "d-todo" : "d-warn") : lines.length ? "d-done" : "d-warn"}">${ic(gaps.length || !lines.length ? "warn" : "check")}</span><b>Không sót</b><span class="small muted">${lines.length ? `Đã dùng ${done}/${lines.length} câu cần dùng${skipped.length ? `, bỏ qua ${skipped.length}` : ""}${out.length ? `, ${out.length} ý ngoài phạm vi` : ""}` : "Chưa có nội dung nguồn để đối chiếu"}</span></div>
+    ${gaps.length ? `<div class="box" style="padding:12px 14px;margin:8px 0"><p class="small" style="margin:0 0 8px"><b>${gaps.length} câu trong tài liệu chưa nằm trong năng lực nào.</b> Câu không phải giá trị hay việc làm (thời gian họp, hình thức, tiêu đề...) thì bỏ qua. Câu quan trọng thì bấm “Soạn năng lực” hoặc gán vào năng lực đã có.</p>
+      <div class="row">${btn("gap-skip-all", R.arm === "skipall" ? `Bấm lần nữa: bỏ qua cả ${gaps.length} câu` : `Bỏ qua tất cả ${gaps.length} câu`, "", `btn btn-sm ${R.arm === "skipall" ? "btn-danger" : "btn-p"}`)}${gaps.length > 5 ? toggle("gaps", `Xem từng câu (${gaps.length})`) : ""}</div></div>` : ""}
+    ${gaps.length <= 5 || R.open.gaps ? gaps.map(gapRow).join("") : ""}
+    ${skipped.length ? `<details><summary>Câu đã bỏ qua (${skipped.length})</summary><div class="row" style="margin:6px 0">${btn("gap-reopen-all", "Đưa lại tất cả", "", "btn btn-sm")}</div>${skipped.map(l => `<div class="todo"><span class="t small"><b>${esc(l.text)}</b><br>${esc(f.skip[l.key])}</span>${btn("gap-reopen", "Xét lại", l.key, "btn btn-sm")}</div>`).join("")}</details>` : ""}
     ${out.length ? `<div class="mx">${toggle("outl", `Ý ngoài phạm vi, không tính là sót (${out.length})`)}${R.open.outl ? out.map(x => `<div class="todo"><span class="t small"><b>${esc(x.text)}</b><br><span class="muted">${esc(x.why)} · ${esc(x.doc.name)}</span></span>${btn("must-on", "Đưa vào kiểm tra", x.key, "btn btn-sm")}</div>`).join("") : ""}</div>` : ""}
     ${lines.length ? `<div class="mx">${toggle("cmap", "Bản đồ phủ: ý nào vào năng lực nào")}${R.open.cmap ? `<div class="tw"><table class="tbl cmap"><thead><tr><th>Ý trong nguồn</th><th>Năng lực phủ</th></tr></thead><tbody>${lines.map(mapRow).join("")}</tbody></table></div>` : ""}</div>` : ""}
   </section>`;
@@ -2662,7 +2664,7 @@ function stepSave(f) {
   <div class="fw" style="margin-top:10px">${frameHead(f)}<div class="fw-b">
     <div class="grid2"><div class="fld"><label class="lbl" for="fw-name">Tên khung</label><input class="in-t" id="fw-name" type="text" data-f="fw-name" value="${esc(f.name)}"></div>
       <div class="fld"><label class="lbl" for="fw-note">Ghi chú cho phiên bản v${next} (không bắt buộc)</label><input class="in-t" id="fw-note" type="text" data-f="fw-note" value="${esc(R.note)}" placeholder="Ví dụ: thêm năng lực theo KPI mới"></div></div>
-    ${bl.length ? `<div class="reason"><b>Còn ${bl.length} việc trước khi lưu được</b><ul>${bl.map(b => `<li>${esc(b.msg)} ${btn("goto", "Xem", b.id || "", "linkbtn")}</li>`).join("")}</ul>${openGaps(f).length ? `<div class="row" style="margin-top:8px">${btn("gap-make-all", `${ic("plus")}${aiActive() ? "AI soạn" : "Soạn"} tất cả ${openGaps(f).length} ý còn thiếu`, "", "btn btn-sm")}</div>` : ""}</div>` : note("n-green", "check", "Không còn trùng, sót hay cờ. Lưu được.")}
+    ${bl.length ? `<div class="reason"><b>Còn ${bl.length} việc trước khi lưu được</b><ul>${bl.map(b => `<li>${esc(b.msg)} ${btn("goto", "Xem", b.id || "", "linkbtn")}</li>`).join("")}</ul>${openGaps(f).length ? `<div class="row" style="margin-top:8px">${btn("gap-skip-all", R.arm === "skipall" ? `Bấm lần nữa: bỏ qua cả ${openGaps(f).length} câu` : `Bỏ qua tất cả ${openGaps(f).length} câu chưa dùng`, "", `btn btn-sm ${R.arm === "skipall" ? "btn-danger" : ""}`)}</div>` : ""}</div>` : note("n-green", "check", "Không còn trùng, sót hay cờ. Lưu được.")}
     ${wn.length ? `<details class="warns"><summary>Nhắc thêm, không chặn lưu (${wn.length})</summary><ul class="qa">${wn.map(x => `<li>${ic("info", "wa")}<span>${esc(x)}</span></li>`).join("")}</ul></details>` : ""}
     <h3 class="h3" style="margin-top:16px">File sẽ trông thế này</h3>${f.items.length ? tableView(snap) : `<p class="small muted">Chưa có năng lực.</p>`}
     <div class="unav stick">${btn("step", `${ic("left")}Quay lại chỉnh`, "2")}<span class="hint">Mã năng lực được cấp khi lưu.</span>${btn("save", `${ic("check")}Lưu phiên bản v${next}`, "", "btn btn-p", bl.length ? "disabled" : "")}</div></div></div>`;
@@ -3010,20 +3012,13 @@ const ACT = {
   "must-on"(k) { const f = cur(); if (!f) return; f.must = f.must || {}; f.must[k] = true; delete f.skip[k]; render(); },
   "must-off"(k) { const f = cur(); if (f && f.must) delete f.must[k]; render(); },
   "gap-make"(k) { const it = gapComp(cur(), k); if (it) R.open[it.id] = true; render(); },
-  "gap-make-all"() {
-    const f = cur(); if (!f) return;
-    const made = openGaps(f).map(g => gapComp(f, g.key)).filter(Boolean);
-    made.forEach(it => { R.open[it.id] = true; });
-    if (aiActive()) made.forEach(it => {
-      callAI("regen", regenInput(f, it, "all", `Viết đầy đủ định nghĩa và 3 level cho năng lực "${it.name}" từ ý nguồn: ${it.from.map(x => x.text).join("; ")}`), d => validateRegen(d, "all")).then(({ data }) => {
-        if (cur() !== f || !f.items.includes(it)) return;
-        if (data.definition) it.def = cleanDef(data.definition);
-        if (Array.isArray(data.levels) && data.levels.length === 3) it.l = data.levels.map(cleanLevel);
-        save(); render();
-      }).catch(() => { /* giữ bản mẫu nếu AI lỗi */ });
-    });
-    save(); render();
+  "see-check"() { const el = $("check-area"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); },
+  "gap-skip-all"() {
+    const f = cur(); if (!f || !armed("skipall")) return;
+    openGaps(f).forEach(g => { f.skip[g.key] = "Bỏ qua hàng loạt: người soạn xác nhận không đưa vào khung"; });
+    render();
   },
+  "gap-reopen-all"() { const f = cur(); if (f) { Object.keys(f.skip).forEach(k => { if (String(f.skip[k]).startsWith("Bỏ qua hàng loạt")) delete f.skip[k]; }); render(); } },
   "gap-skip"(k) { const why = (R.skipWhy[k] || "").trim(); if (why) { cur().skip[k] = why; delete R.skipWhy[k]; } render(); },
   "gap-reopen"(k) { delete cur().skip[k]; render(); },
   goto(id) { const f = cur(); if (!f) return; S.step[f.type] = 2; if (id) { R.board = "edit"; R.open[id] = true; } render(true); const el = id && document.querySelector(`[data-act="open"][data-a="${id}"]`); if (el) el.scrollIntoView({ block: "center" }); else scrollTop(); },
@@ -3102,7 +3097,7 @@ async function readFiles(list) {
 }
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
-  const keepArm = el && ["reset", "doc-del", "fw-del", "restore", "push-other", "q-reset", "acct-del"].includes(el.dataset.act);
+  const keepArm = el && ["reset", "doc-del", "fw-del", "restore", "push-other", "q-reset", "acct-del", "gap-skip-all"].includes(el.dataset.act);
   if (R.arm && !keepArm) { R.arm = null; if (!el) { if (!e.target.closest("label")) render(); return; } }
   if (!el || el.disabled) return;
   const fn = ACT[el.dataset.act];
