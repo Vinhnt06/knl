@@ -760,6 +760,10 @@ const TONE = Object.fromEntries("oà:òa oá:óa oả:ỏa oã:õa oạ:ọa oè
 const toneKey = s => key(s).replace(/o[àáảãạèéẻẽẹ]|u[ỳýỷỹỵ]/g, m => TONE[m] || m);
 const nameKey = s => toneKey(s).replace(/[^\p{L}\p{M}\p{N}+#&]+/gu, " ").trim();
 const sameName = (a, b) => !!nameKey(a) && nameKey(a) === nameKey(b);
+/* Gom vị trí/phòng: "Ho tro khach hang" và "Hỗ trợ khách hàng" là một. Khi cùng một khóa, giữ cách viết có nhiều dấu hơn */
+const akey = s => plain(nameKey(s)).trim();
+const marksOf = s => (String(s || "").normalize("NFD").match(/[\u0300-\u031b\u0323-\u036f]/g) || []).length + (String(s || "").match(/[đĐ]/g) || []).length;
+const betterLabel = (a, b) => (marksOf(b) > marksOf(a) ? b : a);
 const jaccard = (a, b) => {
   const A = new Set(words(toneKey(a))), B = new Set(words(toneKey(b)));
   if (!A.size || !B.size) return 0;
@@ -1040,7 +1044,7 @@ const marked = d => { const why = skipMap(d.lines.map(l => l.t), d.type); return
 const contentLines = d => marked(d).filter(x => !x.skip).map(x => x.l);
 /* Ý nào đã có ở nguồn khác (hoặc lặp trong chính nội dung này) thì mặc định không lưu */
 /* Tài liệu luôn được chọn cùng nhau: toàn công ty, dùng chung cùng từ khoá, hoặc đúng vị trí. Vị trí khác thì giữ riêng */
-const together = (d, sc) => (!d.dept && !d.pos) || (!!sc.dept && !d.pos && deptCore(d.dept) === deptCore(sc.dept)) || (!!sc.pos && nameKey(d.pos) === nameKey(sc.pos));
+const together = (d, sc) => (!d.dept && !d.pos) || (!!sc.dept && !d.pos && deptCore(d.dept) === deptCore(sc.dept)) || (!!sc.pos && akey(d.pos) === akey(sc.pos));
 function dedupeLines(lines, exceptId, scope = { dept: "", pos: "" }, type = "jd") {
   const seen = [], skip = skipMap(lines, type);
   S.docs.forEach(d => { if (d.id !== exceptId && together(d, scope)) contentLines(d).forEach(l => seen.push({ t: l.t, where: d.name })); });
@@ -1056,6 +1060,16 @@ const addScope = () => S.ui.sec === "core" || R.add.type === "vanhoa" ? { dept: 
 function addPreview() { return dedupeLines(splitLines(R.add.text), R.add.replace, addScope(), R.add.type).map((x, i) => ({ ...x, keep: !x.dup || !!R.add.keepDup[i] })); }
 const nameTaken = (name, exceptId) => S.docs.some(d => d.id !== exceptId && sameName(d.name, name));
 /* Ghi một tài liệu (mới hoặc bản mới) kèm lịch sử */
+/* Cùng một vị trí/phòng mà chỗ viết không dấu, chỗ có dấu: thống nhất về bản có dấu (chỉ sửa cái mình được sửa) */
+function unifyLabels() {
+  const best = new Map(), put = (kind, v) => { const k = `${kind}|${kind === "d" ? deptCore(v) : akey(v)}`; if (k.endsWith("|")) return; best.set(k, best.has(k) ? betterLabel(best.get(k), v) : v); };
+  S.docs.forEach(d => { put("d", d.dept); put("p", d.pos); }); S.frames.forEach(f => { if (f.type === "cm") { put("d", f.dept); put("p", f.pos); } });
+  const fix = (o, f, kind) => { const v = o[f]; if (!v) return false; const b = best.get(`${kind}|${kind === "d" ? deptCore(v) : akey(v)}`); if (b && b !== (kind === "d" ? netLabel(v) : v) && marksOf(b) > marksOf(v)) { o[f] = kind === "d" ? netLabel(b) : b; return true; } return false; };
+  let n = 0;
+  S.docs.forEach(d => { if (AUTH.user && canEditDoc(d)) { if (fix(d, "dept", "d")) n++; if (fix(d, "pos", "p")) n++; } });
+  S.frames.forEach(f => { if (f.type === "cm" && AUTH.user && canEdit(f)) { if (fix(f, "dept", "d")) n++; if (fix(f, "pos", "p")) n++; } });
+  return n;
+}
 function putDoc(x) {
   const old = x.replace ? docById(x.replace) : null;
   /* Dòng không đổi so với bản cũ giữ nguyên phạm vi áp dụng */
@@ -1065,6 +1079,7 @@ function putDoc(x) {
   if (d) Object.assign(d, base, { ver: d.ver + 1, mark: nextSeq() });
   else { d = { id: uid(), owner: AUTH.user.username, sample: null, ...base, ver: 1, mark: 0, history: [] }; S.docs.push(d); }
   d.history.push({ v: d.ver, at: nowStamp(), lines: x.lines });
+  unifyLabels();
   return d;
 }
 /* Lưu ô thêm nguồn: một đoạn dán vào, và/hoặc cả bộ file đã chọn. Trả về danh sách đã lưu */
@@ -1097,7 +1112,7 @@ function saveSource() {
   R.add = newAdd();
   return done;
 }
-const deptCore = s => nameKey(s).replace(/^phòng\s+/, "");
+const deptCore = s => akey(nameKey(s).replace(/^phòng\s+/, ""));
 const deptMatch = (a, b) => { const x = deptCore(a), y = deptCore(b); return !!x && !!y && (x === y || ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `)); };
 /* Một bên gõ không dấu (tên file thường vậy) thì so không dấu */
 const unmarked = s => plain(s).trim() === nameKey(s);
@@ -1111,16 +1126,16 @@ const netLabel = s => { const t = String(s || "").replace(/\s+/g, " ").trim().re
 const ROLE_WORDS = ["phó tổng giám đốc", "tổng giám đốc", "phó giám đốc", "phó trưởng phòng", "kỹ thuật viên", "thực tập sinh", "cộng tác viên", "trưởng bộ phận", "giám đốc", "trưởng phòng", "phó phòng", "trưởng nhóm", "trưởng ca", "tổ trưởng", "nhân viên", "chuyên viên", "chuyên gia", "cán bộ", "kỹ sư", "trợ lý", "quản lý", "giám sát", "thực tập", "cấp cao", "bộ phận", "trung tâm", "trưởng", "phó", "thủ", "senior", "junior", "lead", "manager", "phòng", "khối", "ban"];
 function networks() {
   const seen = new Map();
-  [...S.docs.map(d => d.dept), ...S.frames.filter(f => f.type === "cm").map(f => f.dept)].forEach(x => { const k = deptCore(x); if (k && !seen.has(k)) seen.set(k, netLabel(x)); });
+  [...S.docs.map(d => d.dept), ...S.frames.filter(f => f.type === "cm").map(f => f.dept)].forEach(x => { const k = deptCore(x); if (k) seen.set(k, seen.has(k) ? betterLabel(seen.get(k), netLabel(x)) : netLabel(x)); });
   return [...seen.values()];
 }
 function deptFromPos(pos) {
   const clean = String(pos || "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
   /* 1. Đúng chức danh của một tài liệu đã có; 2. chức danh chứa tên một mạng đã có */
-  const same = S.docs.find(d => d.dept && d.pos && nameKey(d.pos) === nameKey(clean));
+  const same = S.docs.find(d => d.dept && d.pos && akey(d.pos) === akey(clean));
   if (same) return netLabel(same.dept);
-  const k = ` ${nameKey(clean)} `, known = networks().filter(n => k.includes(` ${deptCore(n)} `)).sort((a, b) => deptCore(b).length - deptCore(a).length)[0];
+  const k = ` ${akey(clean)} `, known = networks().filter(n => k.includes(` ${deptCore(n)} `)).sort((a, b) => deptCore(b).length - deptCore(a).length)[0];
   if (known) return known;
   /* 3. Bỏ chữ chỉ cấp bậc và địa bàn, phần còn lại là tên mạng mới */
   let w = clean.split(" "), again = true;
@@ -1138,8 +1153,8 @@ function deptFromPos(pos) {
 /* Gợi ý khi gõ: phòng ban và vị trí đã có. Vẫn gõ tự do được, giá trị mới tạo mạng hoặc nhánh mới */
 function posOptions(dept) {
   const out = new Map(), fits = d => !deptCore(dept) || deptMatch(d, dept);
-  S.docs.forEach(d => { if (d.pos && fits(d.dept)) out.set(nameKey(d.pos), d.pos); });
-  S.frames.forEach(f => { if (f.type === "cm" && f.pos && fits(f.dept)) out.set(nameKey(f.pos), f.pos); });
+  S.docs.forEach(d => { if (d.pos && fits(d.dept)) out.set(akey(d.pos), out.has(akey(d.pos)) ? betterLabel(out.get(akey(d.pos)), d.pos) : d.pos); });
+  S.frames.forEach(f => { if (f.type === "cm" && f.pos && fits(f.dept)) out.set(akey(f.pos), out.has(akey(f.pos)) ? betterLabel(out.get(akey(f.pos)), f.pos) : f.pos); });
   return [...out.values()];
 }
 /* Nút gợi ý ngay dưới ô: khớp cả khi gõ không dấu; bấm là điền */
@@ -1153,8 +1168,10 @@ function sugList(field, value, options) {
 function splitScope(text) {
   const t = String(text || "").replace(/\s+/g, " ").trim();
   if (!t) return { dept: "", pos: "" };
-  const d = deptFromPos(t);
-  return d && deptCore(d) === deptCore(t) ? { dept: d, pos: "" } : { dept: d, pos: t };
+  let d = deptFromPos(t);
+  if (d && deptCore(d) === deptCore(t)) return { dept: betterLabel(d, netLabel(t)), pos: "" };   // gõ có dấu mà nhóm cũ không dấu: lấy bản có dấu
+  if (d) { const exact = [...S.docs.map(x => x.pos), ...S.frames.filter(f => f.type === "cm").map(f => f.pos)].find(x => x && akey(x) === akey(t)); if (exact) t = betterLabel(exact, t); }
+  return { dept: d, pos: t };
 }
 const scopeLabel = d => d.pos || (d.dept ? `Dùng chung: ${lowerFirst(d.dept)}` : "Toàn công ty");
 /* Chữ đứng đầu chức danh. Bản không dấu chỉ xét cụm từ hai tiếng, để “Ban hành…” hay “Bản scan” không bị coi là chức danh */
@@ -1180,8 +1197,8 @@ function guessScope(name, text, type) {
 /* Cây mạng: từ khoá → vị trí → tài liệu và khung đã lưu. Tài liệu không có từ khoá là dùng chung toàn công ty */
 function netTree(docs, frames) {
   const nets = new Map(), shared = [];
-  const net = name => { const k = deptCore(name); if (!nets.has(k)) nets.set(k, { key: k, label: netLabel(name), common: { docs: [], frames: [] }, positions: new Map() }); return nets.get(k); };
-  const node = (n, pos) => { const k = nameKey(pos); if (!k) return n.common; if (!n.positions.has(k)) n.positions.set(k, { key: k, label: pos, docs: [], frames: [] }); return n.positions.get(k); };
+  const net = name => { const k = deptCore(name); if (!nets.has(k)) nets.set(k, { key: k, label: netLabel(name), common: { docs: [], frames: [] }, positions: new Map() }); else nets.get(k).label = betterLabel(nets.get(k).label, netLabel(name)); return nets.get(k); };
+  const node = (n, pos) => { const k = akey(pos); if (!k) return n.common; if (!n.positions.has(k)) n.positions.set(k, { key: k, label: pos, docs: [], frames: [] }); else n.positions.get(k).label = betterLabel(n.positions.get(k).label, pos); return n.positions.get(k); };
   docs.forEach(d => { if (!deptCore(d.dept)) return shared.push(d); node(net(d.dept), d.pos).docs.push(d); });
   frames.forEach(f => node(net(f.dept || deptFromPos(f.pos) || f.pos), f.pos).frames.push(f));
   return { shared, nets: [...nets.values()].sort((a, b) => a.label.localeCompare(b.label, "vi")) };
@@ -1286,8 +1303,8 @@ const reusable = type => type === "cm" ? savedFrames().filter(f => f.type === "c
 const selection = () => [...S.docs.map(d => d.id).filter(picked), ...reusable(form().type).map(f => `fw:${f.id}`).filter(picked)];
 function sameFrame(F0) {
   if (F0.type === "core") return S.frames.find(f => f.type === "core") || null;
-  if (!nameKey(F0.pos)) return null;
-  return S.frames.find(f => f.type === F0.type && nameKey(f.pos) === nameKey(F0.pos) && nameKey(f.senior) === nameKey(F0.senior)) || null;
+  if (!akey(F0.pos)) return null;
+  return S.frames.find(f => f.type === F0.type && akey(f.pos) === akey(F0.pos) && akey(f.senior) === akey(F0.senior)) || null;
 }
 /* Thiếu loại tài liệu nên có thì chỉ nhắc một câu, không chặn */
 const WANT = { core: ["vanhoa", "chienluoc"], cm: ["jd", "kpi"] };
@@ -2517,16 +2534,17 @@ function sampleDocx(lines) {
   ]), { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
 function docGuide(type, sel) {
-  const have = new Set(sel.map(docById).filter(Boolean).map(d => d.type)), open = !!R.open[`guide-${type}`] || !sel.length;
+  const have = new Set(sel.map(docById).filter(Boolean).map(d => d.type)), open = !!R.open[`guide-${type}`];
+  const chips = DOC_GUIDE[type].map(g => { const ok = have.has(g.t); return `<span class="tag ${ok ? "t-green" : "t-yellow"}">${DOC_TYPES[g.t]}: ${ok ? "đã chọn" : "chưa có"}</span>`; }).join(" ");
   const rows = DOC_GUIDE[type].map(g => {
     const ok = have.has(g.t);
     return `<li class="gd"><span class="dot ${ok ? "d-done" : "d-warn"}">${ic(ok ? "check" : "file")}</span><div class="gd-b"><div class="row" style="gap:8px;flex-wrap:wrap"><b>${DOC_TYPES[g.t]}</b><span class="tag ${g.tag === "Thêm nếu có" ? "" : "t-blue"}">${g.tag}</span><span class="tag ${ok ? "t-green" : "t-yellow"}">${ok ? "Đã chọn" : "Chưa có"}</span></div>
       <p class="small muted" style="margin:2px 0">${g.why}</p>
-      ${open ? `<p class="small" style="margin:4px 0">${g.how} Ví dụ:</p><ul class="gd-eg small">${g.eg.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${btn("sample-dl", `${ic("download")}Tải file mẫu Word`, `${type}|${g.t}`, "linkbtn")}` : ""}</div></li>`;
+      <p class="small" style="margin:4px 0">${g.how} Ví dụ:</p><ul class="gd-eg small">${g.eg.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${btn("sample-dl", `${ic("download")}Tải file mẫu Word`, `${type}|${g.t}`, "linkbtn")}</div></li>`;
   }).join("");
-  return `<div class="box docguide" aria-label="Nên tải tài liệu gì"><div class="row between"><b class="strong">Nên tải tài liệu gì?</b>${sel.length ? toggle(`guide-${type}`, open ? "Thu gọn" : "Xem ví dụ") : ""}</div>
-    <ul class="gd-list">${rows}</ul>
-    <p class="small muted" style="margin:6px 0 0">Nhận file <b>Word (.docx), Excel (.xlsx), .txt, .csv</b> (chưa đọc PDF), hoặc dán chữ. Mỗi dòng nên là một ý. <b>Không nên tải</b> biên bản họp, slide, hợp đồng, email: chúng không mô tả năng lực nên AI soạn lạc đề.</p></div>`;
+  return `<div class="box docguide" aria-label="Nên tải tài liệu gì"><div class="row between" style="gap:10px;flex-wrap:wrap">${toggle(`guide-${type}`, "Nên tải tài liệu gì?")}<span class="row" style="gap:6px;flex-wrap:wrap">${chips}</span></div>
+    ${open ? `<ul class="gd-list">${rows}</ul>
+    <p class="small muted" style="margin:6px 0 0">Nhận file <b>Word (.docx), Excel (.xlsx), .txt, .csv</b> (chưa đọc PDF), hoặc dán chữ. Mỗi dòng nên là một ý. <b>Không nên tải</b> biên bản họp, slide, hợp đồng, email: chúng không mô tả năng lực nên AI soạn lạc đề.</p>` : ""}</div>`;
 }
 function stepChoose(type) {
   const F0 = S.forms[type], core = type === "core", dup = sameFrame(F0), probs = formProblems(), sel = selection(), lack = missingNote(type, sel);
@@ -3258,7 +3276,7 @@ async function enter() {
   loadLocal();
   const sd = r.body.data;
   if (sd) SHARED_KEYS.forEach(k => { if (sd[k] !== undefined) S[k] = sd[k]; });
-  S.v = 3; parkRemoved(); migrate();
+  S.v = 3; parkRemoved(); migrate(); unifyLabels();
   if (AUTH.user.role !== "admin" && (S.ui.sec === "sources" || S.ui.sec === "accounts" || AI_SECS.includes(S.ui.sec))) S.ui.sec = "core";
   Object.assign(SYNC, { version: r.body.version, base: sd ? clone(sd) : null, lastJson: sd ? JSON.stringify(sd) : "" });
   R = newR(); ACCT.loaded = false;
