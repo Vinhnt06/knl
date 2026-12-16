@@ -926,7 +926,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 const newForm = type => ({ type, dept: "", pos: "", senior: "", pick: {}, dupOk: false, stage: 1, levels: {}, answers: {} });
 const newAdd = () => ({ open: false, replace: null, type: "jd", name: "", pos: "", text: "", keepDup: {}, files: [], reading: 0, note: "", err: "" });
 const AI_STATE = { checked: false, ready: false, enabled: true, configured: [], provider: "auto", lastMeta: null, lastErr: "", loading: {} };
-const newR = () => ({ add: newAdd(), busy: null, open: {}, arm: null, menu: false, filter: "core", mineFilter: "all", more: false, moreAI: null, ask: null, askText: {}, board: "table", flash: "", docOpen: {}, ver: null, note: "", pairWhy: {}, skipWhy: {}, whyErr: null, srcOpen: false, ai: AI_STATE, a: { verbIn: {}, vagueIn: "", highIn: "", sbLevel: "Level 1", sbText: "Thiết lập và dẫn dắt cách làm xuất sắc cho cả đơn vị", gTerm: "", gMean: "" } });
+const newR = () => ({ add: newAdd(), busy: null, open: {}, arm: null, menu: false, filter: "core", mineFilter: "all", more: false, moreAI: null, ask: null, askText: {}, board: "table", flash: "", docOpen: {}, ver: null, note: "", pairWhy: {}, skipWhy: {}, whyErr: null, srcOpen: false, ai: AI_STATE, a: { sugMean: {}, verbIn: {}, vagueIn: "", highIn: "", sbLevel: "Level 1", sbText: "Thiết lập và dẫn dắt cách làm xuất sắc cho cả đơn vị", gTerm: "", gMean: "" } });
 let S, R = newR();
 /* Hai loại khung tách riêng: mỗi loại có form tạo, khung đang sửa và bước riêng */
 const seed = () => ({ v: 3, ui: { sec: "core", ai: false }, cfg: { ask: clone(DEFAULT_ASK), rules: clone(DEFAULT_RULES), dauChi: { ...DAU_CHI }, glossary: [] }, docs: [], frames: [], codes: {}, seq: 0, dismiss: {}, forms: { core: newForm("core"), cm: newForm("cm") }, cur: { core: null, cm: null }, step: { core: 2, cm: 2 }, view: null });
@@ -2766,21 +2766,31 @@ function pageDetail(f) {
    QUẢN TRỊ VIÊN
    ===================================================================== */
 function ruleSuggestions() {
-  const B = S.cfg.rules, out = [], all = S.docs.flatMap(d => d.lines.map(l => l.t));
+  const B = S.cfg.rules, out = [], caps = new Map(), all = S.docs.flatMap(d => d.lines.map(l => l.t));
   const push = (kind, word, extra, where) => { const k = `${kind}|${nameKey(word)}`; if (!S.dismiss[k] && !out.some(x => x.k === k)) out.push({ k, kind, word, extra, where }); };
   all.forEach(t => {
     VAGUE_CAND.forEach(w => { if (hasTerm(t, w) && !B.vague.some(x => key(x) === w)) push("vague", w, "", t); });
     Object.entries(VERB_CAND).forEach(([w, l]) => { if (hasTerm(t, w) && !LEVELS.some(x => B.verbs[x].includes(w))) push("verb", w, l, t); });
-    (t.match(/(?<![\p{L}\p{N}])\p{Lu}{2,6}(?![\p{L}\p{N}])/gu) || []).forEach(w => { if (!["AI", "KPI", "JD"].includes(w) && !S.cfg.glossary.some(g => sameName(g.term, w))) push("term", w, "", t); });
+    /* Thuật ngữ = từ viết tắt in hoa 2–6 chữ cái KHÔNG dấu. Bỏ qua dòng viết hoa toàn bộ (tiêu đề, nhấn mạnh): ở đó chữ thường như GIỮ KẾT NỐI chỉ là viết hoa */
+    const letters = t.match(/\p{L}/gu) || [], upper = t.match(/\p{Lu}/gu) || [];
+    if (letters.length >= 10 && upper.length / letters.length > 0.6) return;
+    (t.match(/(?<![\p{L}\p{N}])[A-Z]{2,6}(?![\p{L}\p{N}])/gu) || []).forEach(w => { const c = caps.get(w) || { n: 0, where: t }; c.n++; caps.set(w, c); });
   });
+  [...caps].sort((a, b) => b[1].n - a[1].n).forEach(([w, c]) => { if (!["AI", "KPI", "JD"].includes(w) && !S.cfg.glossary.some(g => sameName(g.term, w))) push("term", w, c.n, c.where); });
   return out;
 }
 function takeSuggestion(k) {
   const x = ruleSuggestions().find(y => y.k === k); if (!x) return;
   if (x.kind === "vague") S.cfg.rules.vague.push(x.word);
   else if (x.kind === "verb") S.cfg.rules.verbs[x.extra].push(x.word);
-  else S.cfg.glossary.push({ id: uid(), term: x.word, meaning: "" });
+  else {
+    const m = String((R.a.sugMean || {})[k] || "").replace(/\s+/g, " ").trim();
+    if (words(m).length < 2) return;                       // chưa điền nghĩa thì chưa đưa vào
+    S.cfg.glossary.push({ id: uid(), term: x.word, meaning: m }); delete R.a.sugMean[k];
+  }
 }
+const emptyTerms = () => S.cfg.glossary.filter(g => !g.meaning.trim());
+const emptyTermNote = () => emptyTerms().length ? note("n-yellow", "warn", `${emptyTerms().length} thuật ngữ chưa có nghĩa`, `<p>AI chỉ dùng thuật ngữ đã có nghĩa, nên các dòng này chưa có tác dụng. ${btn("sec", "Điền nghĩa ở mục Thuật ngữ", "glossary", "linkbtn")}</p>`) : "";
 /* Lịch sử tải lên của một tài liệu, mới nhất trên cùng */
 const historyView = d => `<ol class="hlist">${d.history.slice().reverse().map(h => `<li><div><b>v${h.v}</b> <span class="small muted">${fmtStamp(h.at)} · ${h.lines.length} ý${h.v === d.ver ? " · đang dùng" : ""}</span></div>${h.lines.length ? `<ul class="srcl">${h.lines.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<span class="small muted">Chưa có nội dung.</span>`}</li>`).join("")}</ol>`;
 const docTools = d => `<span class="row nowrap">${btn("doc-new", "Bản mới", d.id, "btn btn-sm")}${R.arm === `doc:${d.id}` ? btn("doc-del", usedBy(d).length ? `Xóa thật? Đang dùng ở ${usedBy(d).length} khung` : "Xóa thật?", d.id, "btn btn-sm btn-danger") : btn("doc-del", ic("trash"), d.id, "icon-btn", `aria-label="Xóa ${esc(d.name)}"`)}</span>`;
@@ -2826,8 +2836,8 @@ function pageSources() {
 }
 function pageSuggest() {
   const sug = ruleSuggestions(), label = x => x.kind === "vague" ? "Từ mơ hồ cần tránh" : x.kind === "verb" ? `Động từ ${x.extra}` : "Thuật ngữ nội bộ";
-  return `${head("Quy tắc AI", "Đề xuất từ nguồn", "AI đọc tài liệu đã tải và đề xuất quy tắc. Bạn đồng ý thì mới đưa vào.")}
-  <section class="panel pad">${sug.length ? sug.map(x => `<div class="todo"><span class="t"><b class="strong">${esc(x.word)}</b> <span class="tag t-blue">${label(x)}</span><br><span class="small muted">Thấy trong: ${esc(x.where)}</span></span>${btn("sug-add", `${ic("plus")}Đưa vào quy tắc`, x.k, "btn btn-sm")}${btn("sug-skip", "Bỏ qua", x.k, "btn btn-sm btn-q")}</div>`).join("") : empty("search", "Chưa có đề xuất mới", "Tải thêm tài liệu ở mục Nguồn, đề xuất sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources"))}</section>`;
+  return `${head("Quy tắc AI", "Đề xuất từ nguồn", "Hệ thống quét tài liệu đã tải theo danh sách từ cho sẵn (không dùng AI) và gợi ý quy tắc. Bạn đồng ý thì mới đưa vào. Thuật ngữ phải điền nghĩa mới đưa vào được.")}${emptyTermNote() ? `<div style="margin-bottom:12px">${emptyTermNote()}</div>` : ""}
+  <section class="panel pad">${sug.length ? sug.map(x => `<div class="todo"><span class="t"><b class="strong">${esc(x.word)}</b> <span class="tag t-blue">${label(x)}</span>${x.kind === "term" ? ` <span class="tag">Thấy ${x.extra} lần</span>` : ""}<br><span class="small muted">Thấy trong: ${esc(x.where)}</span>${x.kind === "term" ? `<br><input class="in-t" style="margin-top:6px;max-width:460px" type="text" data-f="sug-mean" data-a="${esc(x.k)}" data-enter="sug-add" value="${esc((R.a.sugMean || {})[x.k] || "")}" placeholder="Nghĩa trong công ty của ${esc(x.word)} (bắt buộc, ít nhất 2 từ)" aria-label="Nghĩa của ${esc(x.word)}">` : ""}</span>${btn("sug-add", `${ic("plus")}Đưa vào quy tắc`, x.k, "btn btn-sm", x.kind === "term" && words((R.a.sugMean || {})[x.k] || "").length < 2 ? "disabled" : "")}${btn("sug-skip", "Bỏ qua", x.k, "btn btn-sm btn-q")}</div>`).join("") : empty("search", "Chưa có đề xuất mới", "Tải thêm tài liệu ở mục Nguồn, đề xuất sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources"))}</section>`;
 }
 const chipList = (arr, kind, lv = "") => `<div class="chips">${arr.map((w, i) => `<span class="chip">${esc(w)}${btn("a-chipdel", ic("x"), `${kind}|${lv}|${i}`, "", `aria-label="Bỏ ${esc(w)}"`)}</span>`).join("") || `<span class="small muted">Chưa có.</span>`}</div>`;
 const addRow = (f, act, val, label, a = "") => `<div class="addrow" style="margin-top:10px"><input class="in-t" type="text" data-f="${f}" data-a="${a}" data-enter="${act}" value="${esc(val)}" placeholder="${label}" aria-label="${label} ${a}">${btn(act, `${ic("plus")}Thêm`, a, "btn btn-sm")}</div>`;
@@ -2906,6 +2916,7 @@ const PAGES = {
   glossary() {
     const A = R.a, list = S.cfg.glossary;
     return `${head("Quy tắc AI", "Thuật ngữ", "Từ riêng của công ty và nghĩa của nó, để AI dùng đúng.")}
+    ${emptyTerms().length ? `<div style="margin-bottom:12px">${note("n-yellow", "warn", `${emptyTerms().length} thuật ngữ chưa có nghĩa`, `<p>AI chỉ dùng thuật ngữ đã có nghĩa, nên các dòng đỏ chưa có tác dụng. Điền nghĩa, hoặc xóa nếu không phải thuật ngữ của công ty.</p><div class="row" style="margin-top:8px">${btn("gl-del-empty", R.arm === "gl-del-empty" ? `Bấm lần nữa: xóa ${emptyTerms().length} thuật ngữ chưa có nghĩa` : `Xóa ${emptyTerms().length} thuật ngữ chưa có nghĩa`, "", `btn btn-sm ${R.arm === "gl-del-empty" ? "btn-danger" : ""}`)}</div>`)}</div>` : ""}
     <section class="panel">${list.length ? `<div class="tw" style="border:0;border-radius:0"><table class="tbl" style="min-width:520px"><thead><tr><th style="width:28%">Thuật ngữ</th><th>Nghĩa trong công ty</th><th></th></tr></thead><tbody>${list.map(g => `<tr><td><input class="in-t" type="text" data-f="a-gterm" data-a="${g.id}" value="${esc(g.term)}" aria-label="Thuật ngữ"></td><td><input class="in-t ${g.meaning.trim() ? "" : "bad"}" type="text" data-f="a-gmean" data-a="${g.id}" value="${esc(g.meaning)}" placeholder="Chưa có nghĩa" aria-label="Nghĩa"></td><td>${btn("a-gdel", ic("trash"), g.id, "icon-btn", `aria-label="Xóa ${esc(g.term)}"`)}</td></tr>`).join("")}</tbody></table></div>` : empty("tag", "Chưa có thuật ngữ", "Thêm bên dưới, hoặc nhận ở mục Đề xuất từ nguồn.")}
       <div class="row" style="padding:14px 16px;border-top:1px solid var(--border)"><input class="in-t" style="max-width:220px" type="text" data-f="a-gnewterm" data-enter="a-gadd" value="${esc(A.gTerm)}" placeholder="Thuật ngữ mới" aria-label="Thuật ngữ mới"><input class="in-t" style="flex:1;min-width:200px" type="text" data-f="a-gnewmean" data-enter="a-gadd" value="${esc(A.gMean)}" placeholder="Nghĩa ngắn gọn" aria-label="Nghĩa thuật ngữ mới">${btn("a-gadd", `${ic("plus")}Thêm`, "", "btn", A.gTerm.trim() ? "" : "disabled")}</div></section>`;
   },
@@ -3097,6 +3108,7 @@ const ACT = {
   "q-wideadd"() { addChip(S.cfg.ask.wide, R.a.wideIn || ""); R.a.wideIn = ""; render(); },
   "q-reset"() { if (!armed("q-reset")) return; S.cfg.ask = clone(DEFAULT_ASK); render(); },
   "a-gadd"() { const A = R.a, t = A.gTerm.trim(); if (!t || S.cfg.glossary.some(g => sameName(g.term, t))) return; S.cfg.glossary.push({ id: uid(), term: t, meaning: A.gMean.trim() }); A.gTerm = ""; A.gMean = ""; render(); },
+  "gl-del-empty"() { if (!armed("gl-del-empty")) return; S.cfg.glossary = S.cfg.glossary.filter(g => g.meaning.trim()); render(); },
   "a-gdel"(id) { S.cfg.glossary = S.cfg.glossary.filter(g => g.id !== id); render(); }
 };
 function addChip(arr, val) { const v = val.trim().toLowerCase(); if (v && !arr.some(x => key(x) === key(v))) arr.push(v); }
@@ -3134,7 +3146,7 @@ const F = {
   "a-adj": v => { S.cfg.rules.adj = parseFloat(v) || DEFAULT_RULES.adj; }, "a-defp": v => { S.cfg.rules.defPrefix = v; }, "a-sbtext": v => { R.a.sbText = v; },
   "a-gnewterm": v => { R.a.gTerm = v; }, "a-gnewmean": v => { R.a.gMean = v; },
   "a-gterm": (v, id) => { const g = gl(id); if (g) g.term = v; }, "a-gmean": (v, id) => { const g = gl(id); if (g) g.meaning = v; },
-  "ai-on": v => { R.ai.enabled = v; }, "dl-core": v => { R.dlCore = v; }, "ai-provider": v => { R.ai.provider = v || "auto"; }
+  "sug-mean": (v, k) => { R.a.sugMean = R.a.sugMean || {}; R.a.sugMean[k] = v; }, "ai-on": v => { R.ai.enabled = v; }, "dl-core": v => { R.dlCore = v; }, "ai-provider": v => { R.ai.provider = v || "auto"; }
 };
 /* Chọn một hoặc nhiều file: đọc ngay trên máy. Khi tải bản mới thì nội dung vào thẳng ô chữ */
 async function readFiles(list) {
@@ -3157,7 +3169,7 @@ async function readFiles(list) {
 }
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
-  const keepArm = el && ["reset", "doc-del", "fw-del", "restore", "push-other", "q-reset", "acct-del", "gap-skip-all"].includes(el.dataset.act);
+  const keepArm = el && ["reset", "doc-del", "fw-del", "restore", "push-other", "q-reset", "acct-del", "gap-skip-all", "gl-del-empty"].includes(el.dataset.act);
   if (R.arm && !keepArm) { R.arm = null; if (!el) { if (!e.target.closest("label")) render(); return; } }
   if (!el || el.disabled) return;
   const fn = ACT[el.dataset.act];
