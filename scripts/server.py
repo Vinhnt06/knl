@@ -32,7 +32,7 @@ from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 512 * 1024
-ALLOWED_TASKS = {"analyze", "draft", "regen", "more"}
+ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term"}
 
 DEFAULT_MODELS = {
     "gemini": [

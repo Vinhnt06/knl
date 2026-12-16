@@ -926,7 +926,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 const newForm = type => ({ type, dept: "", pos: "", senior: "", pick: {}, dupOk: false, stage: 1, levels: {}, answers: {} });
 const newAdd = () => ({ open: false, replace: null, type: "jd", name: "", pos: "", text: "", keepDup: {}, files: [], reading: 0, note: "", err: "" });
 const AI_STATE = { checked: false, ready: false, enabled: true, configured: [], provider: "auto", lastMeta: null, lastErr: "", loading: {} };
-const newR = () => ({ add: newAdd(), busy: null, open: {}, arm: null, menu: false, filter: "core", mineFilter: "all", more: false, moreAI: null, ask: null, askText: {}, board: "table", flash: "", docOpen: {}, ver: null, note: "", pairWhy: {}, skipWhy: {}, whyErr: null, srcOpen: false, ai: AI_STATE, a: { sugMean: {}, verbIn: {}, vagueIn: "", highIn: "", sbLevel: "Level 1", sbText: "Thiết lập và dẫn dắt cách làm xuất sắc cho cả đơn vị", gTerm: "", gMean: "" } });
+const newR = () => ({ add: newAdd(), busy: null, open: {}, arm: null, menu: false, filter: "core", mineFilter: "all", more: false, moreAI: null, ask: null, askText: {}, board: "table", flash: "", docOpen: {}, ver: null, note: "", pairWhy: {}, skipWhy: {}, whyErr: null, srcOpen: false, ai: AI_STATE, a: { sugMean: {}, sugSrc: {}, sugLoad: {}, verbIn: {}, vagueIn: "", highIn: "", sbLevel: "Level 1", sbText: "Thiết lập và dẫn dắt cách làm xuất sắc cho cả đơn vị", gTerm: "", gMean: "" } });
 let S, R = newR();
 /* Hai loại khung tách riêng: mỗi loại có form tạo, khung đang sửa và bước riêng */
 const seed = () => ({ v: 3, ui: { sec: "core", ai: false }, cfg: { ask: clone(DEFAULT_ASK), rules: clone(DEFAULT_RULES), dauChi: { ...DAU_CHI }, glossary: [] }, docs: [], frames: [], codes: {}, seq: 0, dismiss: {}, forms: { core: newForm("core"), cm: newForm("cm") }, cur: { core: null, cm: null }, step: { core: 2, cm: 2 }, view: null });
@@ -2779,6 +2779,33 @@ function ruleSuggestions() {
   [...caps].sort((a, b) => b[1].n - a[1].n).forEach(([w, c]) => { if (!["AI", "KPI", "JD"].includes(w) && !S.cfg.glossary.some(g => sameName(g.term, w))) push("term", w, c.n, c.where); });
   return out;
 }
+/* Gợi ý nghĩa cho thuật ngữ: ưu tiên nghĩa ghi ngay trong tài liệu, không có thì hỏi AI (luôn để người dùng duyệt) */
+const initialsOf = ws => ws.map(w => plain(w).trim().charAt(0).toUpperCase()).join("");
+function meaningFromDocs(term) {
+  const e = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), stop = new Set(["và", "của", "cho", "tại", "trong", "các", "về", "hoặc"]);
+  const reIn = new RegExp(String.raw`(?<![\p{L}\p{N}])${e}(?![\p{L}\p{N}])\s*\(([^()]{4,90})\)`, "u");
+  const reBefore = new RegExp(String.raw`([^()]{3,120}?)\s*\(\s*${e}\s*\)`, "u");
+  const reColon = new RegExp(String.raw`(?<![\p{L}\p{N}])${e}\s*[:=]\s*([^.;]{4,90})`, "u");
+  for (const t of S.docs.flatMap(d => d.lines.map(l => l.t))) {
+    let m = t.match(reIn);                                                       // CBNV (cán bộ nhân viên)
+    if (m && /\p{Ll}/u.test(m[1]) && words(m[1]).length >= 2 && words(m[1]).length <= 10) return { meaning: m[1].trim(), line: t };
+    m = t.match(reBefore);                                                       // Cán bộ nhân viên (CBNV): chữ cái đầu phải khớp
+    if (m) { const ws = m[1].trim().split(/\s+/); for (let n = term.length; n <= term.length + 3 && n <= ws.length; n++) { const cand = ws.slice(-n); if (initialsOf(cand.filter(w => !stop.has(key(w)))) === term) return { meaning: cand.join(" "), line: t }; } }
+    m = t.match(reColon);                                                        // CBNV: cán bộ nhân viên
+    if (m && words(m[1]).length >= 2 && words(m[1]).length <= 10) return { meaning: m[1].trim(), line: t };
+  }
+  return null;
+}
+async function askTermMeaning(term) {
+  const e = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), re = new RegExp(String.raw`(?<![\p{L}\p{N}])${e}(?![\p{L}\p{N}])`, "u");
+  const sentences = S.docs.flatMap(d => d.lines.map(l => l.t)).filter(t => re.test(t)).slice(0, 3);
+  const schema = { type: "object", required: ["meaning", "confidence"], properties: { meaning: { type: "string" }, confidence: { type: "string", enum: ["cao", "thap", "khong_chac"] } } };
+  const system = "Bạn giải nghĩa từ viết tắt trong tài liệu nhân sự, kỹ thuật, kinh doanh của công ty viễn thông FPT Telecom. Dựa vào các câu cho sẵn và hiểu biết chắc chắn, trả về nghĩa đầy đủ bằng tiếng Việt có dấu, tối đa 12 từ. Nếu không chắc từ ngữ cảnh hay không phải từ viết tắt phổ biến thì để meaning rỗng và confidence là khong_chac. Tuyệt đối không bịa.";
+  const res = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "term", system, input: { term, sentences }, schema, provider: R.ai.provider }), signal: AbortSignal.timeout(35000) });
+  const body = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  if (!res.ok || !body.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return { meaning: String(body.data.meaning || "").trim(), confidence: body.data.confidence };
+}
 function takeSuggestion(k) {
   const x = ruleSuggestions().find(y => y.k === k); if (!x) return;
   if (x.kind === "vague") S.cfg.rules.vague.push(x.word);
@@ -2837,7 +2864,7 @@ function pageSources() {
 function pageSuggest() {
   const sug = ruleSuggestions(), label = x => x.kind === "vague" ? "Từ mơ hồ cần tránh" : x.kind === "verb" ? `Động từ ${x.extra}` : "Thuật ngữ nội bộ";
   return `${head("Quy tắc AI", "Đề xuất từ nguồn", "Hệ thống quét tài liệu đã tải theo danh sách từ cho sẵn (không dùng AI) và gợi ý quy tắc. Bạn đồng ý thì mới đưa vào. Thuật ngữ phải điền nghĩa mới đưa vào được.")}${emptyTermNote() ? `<div style="margin-bottom:12px">${emptyTermNote()}</div>` : ""}
-  <section class="panel pad">${sug.length ? sug.map(x => `<div class="todo"><span class="t"><b class="strong">${esc(x.word)}</b> <span class="tag t-blue">${label(x)}</span>${x.kind === "term" ? ` <span class="tag">Thấy ${x.extra} lần</span>` : ""}<br><span class="small muted">Thấy trong: ${esc(x.where)}</span>${x.kind === "term" ? `<br><input class="in-t" style="margin-top:6px;max-width:460px" type="text" data-f="sug-mean" data-a="${esc(x.k)}" data-enter="sug-add" value="${esc((R.a.sugMean || {})[x.k] || "")}" placeholder="Nghĩa trong công ty của ${esc(x.word)} (bắt buộc, ít nhất 2 từ)" aria-label="Nghĩa của ${esc(x.word)}">` : ""}</span>${btn("sug-add", `${ic("plus")}Đưa vào quy tắc`, x.k, "btn btn-sm", x.kind === "term" && words((R.a.sugMean || {})[x.k] || "").length < 2 ? "disabled" : "")}${btn("sug-skip", "Bỏ qua", x.k, "btn btn-sm btn-q")}</div>`).join("") : empty("search", "Chưa có đề xuất mới", "Tải thêm tài liệu ở mục Nguồn, đề xuất sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources"))}</section>`;
+  <section class="panel pad">${sug.length ? sug.map(x => `<div class="todo"><span class="t"><b class="strong">${esc(x.word)}</b> <span class="tag t-blue">${label(x)}</span>${x.kind === "term" ? ` <span class="tag">Thấy ${x.extra} lần</span>` : ""}<br><span class="small muted">Thấy trong: ${esc(x.where)}</span>${x.kind === "term" ? `<br><input class="in-t" style="margin-top:6px;max-width:460px" type="text" data-f="sug-mean" data-a="${esc(x.k)}" data-enter="sug-add" value="${esc((R.a.sugMean || {})[x.k] || "")}" placeholder="Nghĩa trong công ty của ${esc(x.word)} (bắt buộc, ít nhất 2 từ)" aria-label="Nghĩa của ${esc(x.word)}"> ${btn("sug-meaning", R.a.sugLoad[x.k] ? "Đang hỏi…" : `${ic("search")}Gợi ý nghĩa`, x.k, "btn btn-sm", R.a.sugLoad[x.k] ? "disabled" : "")}${R.a.sugSrc[x.k] ? `<br><span class="small muted">${esc(R.a.sugSrc[x.k])}</span>` : ""}` : ""}</span>${btn("sug-add", `${ic("plus")}Đưa vào quy tắc`, x.k, "btn btn-sm", x.kind === "term" && words((R.a.sugMean || {})[x.k] || "").length < 2 ? "disabled" : "")}${btn("sug-skip", "Bỏ qua", x.k, "btn btn-sm btn-q")}</div>`).join("") : empty("search", "Chưa có đề xuất mới", "Tải thêm tài liệu ở mục Nguồn, đề xuất sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources"))}</section>`;
 }
 const chipList = (arr, kind, lv = "") => `<div class="chips">${arr.map((w, i) => `<span class="chip">${esc(w)}${btn("a-chipdel", ic("x"), `${kind}|${lv}|${i}`, "", `aria-label="Bỏ ${esc(w)}"`)}</span>`).join("") || `<span class="small muted">Chưa có.</span>`}</div>`;
 const addRow = (f, act, val, label, a = "") => `<div class="addrow" style="margin-top:10px"><input class="in-t" type="text" data-f="${f}" data-a="${a}" data-enter="${act}" value="${esc(val)}" placeholder="${label}" aria-label="${label} ${a}">${btn(act, `${ic("plus")}Thêm`, a, "btn btn-sm")}</div>`;
@@ -3083,6 +3110,20 @@ const ACT = {
   "must-off"(k) { const f = cur(); if (f && f.must) delete f.must[k]; render(); },
   "gap-make"(k) { const it = gapComp(cur(), k); if (it) R.open[it.id] = true; render(); },
   "sample-dl"(a) { const [type, t] = split(a), g = (DOC_GUIDE[type] || []).find(x => x.t === t); if (g) saveBlob(`Mẫu ${DOC_TYPES[t]}.docx`, sampleDocx(g.eg)); },
+  async "sug-meaning"(k) {
+    const x = ruleSuggestions().find(y => y.k === k); if (!x || x.kind !== "term") return;
+    const A = R.a, setSrc = t => { A.sugSrc[k] = t; render(); };
+    const local = meaningFromDocs(x.word);
+    if (local) { A.sugMean[k] = local.meaning; return setSrc(`Lấy từ tài liệu: “${local.line.slice(0, 110)}${local.line.length > 110 ? "…" : ""}”. Bạn kiểm tra rồi bấm Đưa vào quy tắc.`); }
+    if (!aiActive()) return setSrc("Tài liệu không ghi nghĩa và chưa nối AI. Bạn tự điền nghĩa.");
+    A.sugLoad[k] = true; render();
+    try {
+      const r = await askTermMeaning(x.word);
+      if (r.meaning && r.confidence !== "khong_chac" && words(r.meaning).length >= 2) { A.sugMean[k] = r.meaning; A.sugSrc[k] = `AI đoán (${r.confidence === "cao" ? "khá chắc" : "chưa chắc"}), cần bạn kiểm tra trước khi đưa vào.`; }
+      else A.sugSrc[k] = "Tài liệu không ghi nghĩa và AI không chắc. Bạn tự điền nghĩa.";
+    } catch (e) { A.sugSrc[k] = e.name === "TimeoutError" ? "AI trả lời quá chậm. Bạn thử lại hoặc tự điền nghĩa." : `Không hỏi được AI (${e.message}). Bạn tự điền nghĩa.`; }
+    finally { A.sugLoad[k] = false; render(); }
+  },
   "see-check"() { const el = $("check-area"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); },
   "gap-skip-all"() {
     const f = cur(); if (!f || !armed("skipall")) return;
