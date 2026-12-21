@@ -33,7 +33,7 @@ from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 512 * 1024
-ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term"}
+ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit"}
 
 DEFAULT_MODELS = {
     "gemini": [
@@ -321,7 +321,7 @@ def _schema_instruction(system_text: str, schema: dict[str, Any] | None) -> str:
 
 
 # Nhiệt độ lấy mẫu theo việc: soạn khung giữ thấp để ổn định, gen lại phải đủ cao để ra bản khác
-_TASK_TEMP = {"regen": 0.95, "more": 0.7, "term": 0.2}
+_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2}
 _CTX = threading.local()
 
 
