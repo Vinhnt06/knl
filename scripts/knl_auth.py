@@ -445,9 +445,9 @@ def write_state(base_version: int, data: Any, is_admin: bool, username: str = ""
 
 
 def visible_frame(username: str, frame: dict[str, Any]) -> bool:
-    """Khung Cốt lõi và khung Chuyên môn đã lưu (có phiên bản) ai cũng xem và dùng được;
-    bản nháp chưa lưu của khung Chuyên môn chỉ người tạo (và quản trị viên) thấy."""
-    return frame.get("type") == "core" or frame.get("owner") == username or bool(frame.get("versions"))
+    """Khung đã lưu (có phiên bản), Cốt lõi hay Chuyên môn, ai cũng xem và dùng được;
+    bản nháp chưa lưu chỉ người tạo (và quản trị viên) thấy."""
+    return frame.get("owner") == username or bool(frame.get("versions"))
 
 
 def filter_state(state: dict[str, Any], username: str, is_admin: bool) -> dict[str, Any]:
@@ -483,26 +483,17 @@ def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> li
         # Khung mới chưa có người tạo thì ghi tên người gửi
         return [f if (f.get("owner") or f.get("id") in cur_by_id) else dict(f, owner=username) for f in sent]
     out: list[dict[str, Any]] = []
-    sent_ids = set()
     for f in sent:
         fid = f.get("id")
-        sent_ids.add(fid)
         old = cur_by_id.get(fid)
         _check_versions(old, f)
-        if f.get("type") == "core":
-            # Cốt lõi dùng chung: ai cũng sửa được, nhưng cả công ty chỉ một khung
-            if old is None and any(c.get("type") == "core" for c in cur_frames):
-                raise AuthError(422, "Cả công ty chỉ có một khung Cốt lõi, đã có người tạo rồi. Bản của bạn được thay bằng bản đã có.")
-            out.append(dict(f, owner=(old or {}).get("owner") or username))
-            continue
         if old is not None and old.get("owner") != username:
             # Khung của người khác chỉ để xem: bản gửi lên bị bỏ, giữ nguyên bản đang có ở máy chủ
             continue
         out.append(dict(f, owner=username))
-    # Cốt lõi không có trong danh sách gửi lên: chỉ người tạo mới xóa được
-    cores = [f for f in cur_frames if f.get("type") == "core" and f.get("id") not in sent_ids and f.get("owner") != username]
-    others = [f for f in cur_frames if f.get("type") != "core" and f.get("owner") != username]
-    return out + cores + others
+    # Khung của người khác (mọi loại) luôn giữ nguyên bản ở máy chủ
+    others = [f for f in cur_frames if f.get("owner") != username]
+    return out + others
 
 
 def _doc_key(d: dict[str, Any]) -> str:
