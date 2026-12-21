@@ -2890,6 +2890,10 @@ const docDelBtn = d => R.arm === `doc:${d.id}` ? btn("doc-del", usedBy(d).length
 /* Xem nội dung và tải bản đã đọc ra (hệ thống chỉ giữ phần chữ đã đọc, không giữ file gốc) */
 const docLinesView = d => `<div class="docprev"><ol>${d.lines.map(l => `<li>${esc(l.t || l)}</li>`).join("") || "<li>Chưa có nội dung.</li>"}</ol></div>`;
 const docTools2 = d => `<div class="srtools">${btn("doc-see", `${ic("search")}${R.docSee[d.id] ? "Ẩn nội dung" : "Xem nội dung"}`, d.id, "linkbtn")}${btn("doc-dl", `${ic("download")}Tải bản đã đọc (.txt)`, d.id, "linkbtn")}</div>${R.docSee[d.id] ? docLinesView(d) : ""}`;
+/* Khung đã lưu dùng làm nguồn: xem nội dung và tải ngay tại danh sách, kể cả khung của người khác */
+const frameSnapView = f => `<div class="docprev"><ol>${latest(f).snap.items.map(i => `<li><b>${esc(i.name)}</b>: ${esc(i.def)}<br>${LEVELS.map((l, k) => `<span class="small muted">${l}: ${esc(i.l[k])}</span>`).join("<br>")}</li>`).join("")}</ol></div>`;
+const frameTools = f => `<div class="srtools">${btn("doc-see", `${ic("search")}${R.docSee[f.id] ? "Ẩn nội dung" : "Xem nội dung"}`, f.id, "linkbtn")}${btn("dl", `${ic("download")}Tải Excel (.xlsx)`, `${f.id}|${latest(f).v}|xlsx`, "linkbtn")}${btn("view", `${ic("file")}Mở trang khung (tải Word, PDF…)`, f.id, "linkbtn")}</div>${R.docSee[f.id] ? frameSnapView(f) : ""}`;
+const frameSrcRow = (f, tag) => `<div class="srwrap">${sourceRow(`fw:${f.id}`, f.name, `Khung đã lưu · v${latest(f).v} · ${latest(f).snap.items.length} năng lực${ownFrame(f) ? "" : ` · của ${esc(f.owner)}`}`, tag, true)}${frameTools(f)}</div>`;
 const docRow = (d, mark = "") => `<div class="srwrap">${docRow0(d, mark)}${docTools2(d)}</div>`;
 const docRow0 = (d, mark = "") => { const st = docState(d); return sourceRow(d.id, d.name, `${DOC_TYPES[d.type]} · ${esc(scopeLabel(d))}${d.year ? ` · ${esc(d.year)}` : ""} · ${d.lines.length} ý · v${d.ver}${d.file ? ` · file: ${esc(d.file)}` : ""}${d.desc ? ` · ${esc(d.desc)}` : ""}`, `${unfitNote(d.name)}${mark ? `<span class="tag t-green">${mark}</span>` : ""}<span class="tag ${st.cls}">${st.label}</span><span class="tag">Người tải: ${esc(uploader(d))}</span>${!isMine(d) && !isAdminDoc(d) ? `<span class="tag t-yellow">Gợi ý tham khảo</span>` : ""}${canEditDoc(d) ? docDelBtn(d) : ""}`, st.usable); };
 const lineTags = l => [l.level && `<span class="tag t-blue">${l.level}</span>`, l.measure && `<span class="tag t-green">Đo được</span>`, l.vague.length && `<span class="tag t-yellow">Chung chung: ${esc(l.vague.join(", "))}</span>`, l.short && `<span class="tag t-yellow">Quá ngắn</span>`, l.soft && `<span class="tag t-yellow">Thuộc Cốt lõi</span>`, l.long && `<span class="tag t-yellow">Quá dài</span>`].filter(Boolean).join("");
@@ -2902,7 +2906,7 @@ const countLeaves = n => [n.common, ...n.positions.values()].reduce((t, x) => t 
 /* Gõ vị trí là mạng của từ khoá tự hiện: nhánh đúng vị trí lên đầu, tài liệu liên quan được chọn sẵn */
 function netPick(F0) {
   const tree = netTree(S.docs.filter(d => allowed(d, "cm")), reusable("cm")), pos = F0.pos.trim();
-  const leaf = x => x.docs.map(d => docRow(d)).join("") + x.frames.map(f => sourceRow(`fw:${f.id}`, f.name, `Khung đã lưu · v${latest(f).v} · ${latest(f).snap.items.length} năng lực${ownFrame(f) ? "" : ` · của ${esc(f.owner)}`}`, `<span class="tag t-blue">Từ lịch sử</span>`, true)).join("");
+  const leaf = x => x.docs.map(d => docRow(d)).join("") + x.frames.map(f => frameSrcRow(f, `<span class="tag t-blue">Từ lịch sử</span>`)).join("");
   const none = `<p class="small muted nolf">Chưa có tài liệu.</p>`;
   const mine = pos ? tree.nets.find(n => n.key === deptCore(F0.dept)) || tree.nets.find(n => deptMatch(n.label, F0.dept)) : null;
   const branches = n => {
@@ -2984,7 +2988,7 @@ function stepChoose(type) {
     ${docGuide(type, sel)}
     ${flashView()}${R.add.open ? addForm() : ""}
     ${!docs.length && !reusable(type).length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", "Tải tài liệu lên (.docx, .xlsx, .txt, .csv).", `${btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`) : ""}
-    ${core ? (docs.length || reusable("core").length ? `<div class="slist">${docs.map(d => docRow(d)).join("")}${reusable("core").map(g => sourceRow(`fw:${g.id}`, g.name, `Khung đã lưu · v${latest(g).v} · ${latest(g).snap.items.length} năng lực${ownFrame(g) ? "" : ` · của ${esc(g.owner)}`}`, `<span class="tag t-blue">Từ lịch sử</span>`, true)).join("")}</div>` : "") : (docs.length || F0.pos.trim() ? netPick(F0) : "")}
+    ${core ? (docs.length || reusable("core").length ? `<div class="slist">${docs.map(d => docRow(d)).join("")}${reusable("core").map(g => frameSrcRow(g, `<span class="tag t-blue">Từ lịch sử</span>`)).join("")}</div>` : "") : (docs.length || F0.pos.trim() ? netPick(F0) : "")}
     ${dup ? `<div style="margin-top:12px">${note("n-yellow", "warn", "Đã có khung cùng vị trí và thâm niên", `<p>“${esc(dup.name)}”. Sửa khung đó sẽ lưu thành phiên bản mới.</p><div class="row" style="margin-top:8px">${btn("edit", `${ic("edit")}Sửa khung đó`, dup.id, "btn btn-sm")}${core ? "" : btn("f-dupok", F0.dupOk ? `${ic("check")}Sẽ tạo khung riêng` : "Vẫn tạo khung riêng", "", `btn btn-sm ${F0.dupOk ? "on" : ""}`)}</div>`)}</div>` : ""}
     <div class="unav stick">${probs.length ? `<span class="hint">${esc(probs[0])}</span>` : lack ? `<span class="hint wa">${ic("warn")} ${esc(lack)}</span>` : `<span class="hint">File xuất ra có đủ 6 cột. ${aiActive() ? `Đang nối AI thật (${esc(aiProviderLabel())}).` : "Đang chạy chế độ giả lập (chưa nối AI thật)."}</span>`}${btn("analyze", `Tiếp: AI hỏi và dự kiến ${ic("right")}`, "", "btn btn-p", probs.length ? "disabled" : "")}</div>
   </section>`;
