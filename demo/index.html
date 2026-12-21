@@ -3259,11 +3259,13 @@ function sourceTable(list) {
 function netManage() {
   const tree = netTree(S.docs.filter(d => allowed(d, "cm")), reusable("cm"));
   const card = d => { const o = R.docOpen[d.id], st = docState(d); return `<div class="dcard"><div class="row between"><span class="two-l"><b>${esc(d.name)}</b><small>${DOC_TYPES[d.type]} · v${d.ver} · ${d.lines.length} ý · người tải: ${esc(uploader(d))} · tải lên ${fmtDate(d.at)}${st.usable ? "" : ` · ${st.label}`}</small></span>${docTools(d)}</div>${usedView(d)}${btn("doc-open", `${ic("chev", o ? "turn" : "")}Lịch sử`, d.id, "linkbtn", `aria-expanded="${!!o}"`)}${o ? historyView(d) : ""}</div>`; };
-  const leaf = x => x.docs.map(card).join("") + x.frames.map(f => `<div class="dcard frame">${ic("seal")}${btn("view", esc(f.name), f.id, "linkbtn")}<span class="small muted">khung đã lưu v${latest(f).v}</span></div>`).join("");
-  return `${tree.nets.map(n => netBox(n.label, `<small>${countLeaves(n)} tài liệu</small>`, [
+  const leaf = x => x.docs.map(card).join("");
+  const seen = new Set(), frames = tree.nets.flatMap(n => [n.common, ...n.positions.values()]).flatMap(x => x.frames).filter(f => !seen.has(f.id) && seen.add(f.id));
+  const framesBox = frames.length ? `<div class="shared"><b class="small strong">Khung đã lưu (${frames.length})</b><p class="small muted" style="margin:2px 0 8px">Đây là khung năng lực đã tạo xong trong công cụ, <b>không phải tài liệu tải lên</b>. Người dùng có thể chọn lại làm nguồn tham khảo khi soạn khung mới.</p>${frames.map(f => `<div class="dcard frame">${ic("seal")}${btn("view", esc(f.name), f.id, "linkbtn")}<span class="small muted">khung đã lưu v${latest(f).v} · ${latest(f).snap.items.length} năng lực</span></div>`).join("")}</div>` : "";
+  return `<p class="small muted" style="margin:0 0 12px"><b>Tài liệu</b> là file bạn tải lên (JD, KPI, Chiến lược, kể cả file khung năng lực cũ để tham khảo). <b>Khung đã lưu</b> là khung do công cụ tạo ra, nằm riêng ở phần cuối.</p>${tree.nets.map(n => netBox(n.label, `<small>${countLeaves(n)} tài liệu</small>`, [
     ...(n.common.docs.length || n.common.frames.length ? [{ label: "Dùng chung", html: leaf(n.common) }] : []),
     ...[...n.positions.values()].map(p => ({ label: p.label, html: leaf(p) }))])).join("")}
-    ${tree.shared.length ? `<div class="shared"><b class="small strong">Dùng chung toàn công ty</b>${tree.shared.map(card).join("")}</div>` : ""}`;
+    ${tree.shared.length ? `<div class="shared"><b class="small strong">Tài liệu dùng chung toàn công ty</b>${tree.shared.map(card).join("")}</div>` : ""}${framesBox}`;
 }
 function pageSources() {
   const tab = R.filter === "cm" ? "cm" : "core", list = S.docs.filter(d => allowed(d, tab));
