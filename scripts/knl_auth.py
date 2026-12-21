@@ -445,8 +445,9 @@ def write_state(base_version: int, data: Any, is_admin: bool, username: str = ""
 
 
 def visible_frame(username: str, frame: dict[str, Any]) -> bool:
-    """Khung Cốt lõi dùng chung cho mọi người; khung Chuyên môn chỉ người tạo (và quản trị viên) thấy."""
-    return frame.get("type") == "core" or frame.get("owner") == username
+    """Khung Cốt lõi và khung Chuyên môn đã lưu (có phiên bản) ai cũng xem và dùng được;
+    bản nháp chưa lưu của khung Chuyên môn chỉ người tạo (và quản trị viên) thấy."""
+    return frame.get("type") == "core" or frame.get("owner") == username or bool(frame.get("versions"))
 
 
 def filter_state(state: dict[str, Any], username: str, is_admin: bool) -> dict[str, Any]:
@@ -495,7 +496,8 @@ def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> li
             out.append(dict(f, owner=(old or {}).get("owner") or username))
             continue
         if old is not None and old.get("owner") != username:
-            raise AuthError(403, "Bạn không sửa được khung của người khác.")
+            # Khung của người khác chỉ để xem: bản gửi lên bị bỏ, giữ nguyên bản đang có ở máy chủ
+            continue
         out.append(dict(f, owner=username))
     # Cốt lõi không có trong danh sách gửi lên: chỉ người tạo mới xóa được
     cores = [f for f in cur_frames if f.get("type") == "core" and f.get("id") not in sent_ids and f.get("owner") != username]

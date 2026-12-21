@@ -682,6 +682,10 @@ label.btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
 .onb{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px}.qmark{font-weight:700;border:1px solid var(--border-2);border-radius:50%;width:30px;height:30px;background:var(--surface)}
 .ovw{margin-bottom:12px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.chip{border:1px solid var(--border-2);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}.chip.bad{border-color:var(--red);background:var(--red-bg)}
 .plan-out .nm{text-decoration:line-through;color:var(--muted)}.planhint{margin:0;padding:0 14px 10px 40px;color:var(--muted)}
+.aiwait{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;background:var(--blue-bg)}
+.aiwait .spin{flex:none;width:20px;height:20px;margin-top:2px;border:3px solid var(--border-2);border-top-color:var(--blue);border-radius:50%;animation:aispin .9s linear infinite}
+@keyframes aispin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.aiwait .spin{animation-duration:3s}}
 .srwrap{border-bottom:1px solid var(--border-2)}.srwrap:last-child{border-bottom:0}
 .srtools{display:flex;gap:10px;flex-wrap:wrap;padding:0 14px 8px 44px}
 .docprev{margin:0 14px 10px 44px;max-height:260px;overflow:auto;background:var(--surface-2);border:1px solid var(--border-2);border-radius:8px;padding:8px 12px;font-size:13px}
@@ -1372,6 +1376,10 @@ function picked(id) {
   if (d) return allowed(d, F0.type) && docState(d).usable && (F0.pick[id] ?? defaultPick(d, F0));
   return !!F0.pick[id];
 }
+/* Khung của chính mình (hoặc chưa ghi chủ). Khung người khác chỉ để xem và dùng làm nguồn, không đưa vào kiểm tra trùng */
+const meName0 = () => (AUTH.user && AUTH.user.username) || "";
+const ownFrame = f => f.type === "core" || !f.owner || f.owner === meName0();
+const ownSaved = exceptId => savedFrames(exceptId).filter(ownFrame);
 const savedFrames = exceptId => S.frames.filter(f => f.versions.length && f.id !== exceptId);
 /* Chỉ khung Chuyên môn dùng lại được làm nguồn, và chỉ cho khung Chuyên môn */
 const reusable = type => type === "cm" ? savedFrames().filter(f => f.type === "cm") : [];
@@ -1379,7 +1387,7 @@ const selection = () => [...S.docs.map(d => d.id).filter(picked), ...reusable(fo
 function sameFrame(F0) {
   if (F0.type === "core") return S.frames.find(f => f.type === "core") || null;
   if (!akey(F0.pos)) return null;
-  return S.frames.find(f => f.type === F0.type && akey(f.pos) === akey(F0.pos) && akey(f.senior) === akey(F0.senior)) || null;
+  return S.frames.find(f => ownFrame(f) && f.type === F0.type && akey(f.pos) === akey(F0.pos) && akey(f.senior) === akey(F0.senior)) || null;
 }
 /* Thiếu loại tài liệu nên có thì chỉ nhắc một câu, không chặn */
 const WANT = { core: ["vanhoa", "chienluoc"], cm: ["jd", "kpi"] };
@@ -1790,7 +1798,7 @@ const pairKey = (a, b) => [`${a.id}:${sig(a)}`, `${b.id}:${sig(b)}`].sort().join
 /* Khung Chuyên môn đối chiếu với Cốt lõi, và ngược lại với các khung Chuyên môn đã lưu */
 function outside(f) {
   const out = [];
-  S.frames.filter(g => g.id !== f.id && (g.type === "core") !== (f.type === "core")).forEach(g => {
+  S.frames.filter(g => g.id !== f.id && ownFrame(g) && (g.type === "core") !== (f.type === "core")).forEach(g => {
     const v = latest(g);
     (v ? v.snap.items : f.type === "core" ? [] : g.items).forEach(x => out.push({ item: x, frame: g }));
   });
@@ -1842,7 +1850,7 @@ function coreNames(except) {
 const sameContent = (a, b) => a.def.trim() === b.def.trim() && a.l.every((t, i) => t.trim() === b.l[i].trim());
 function clashOf(f, it) {
   if (f.type !== "core" && coreNames(f).some(n => sameName(n, it.name))) return { msg: `“${it.name}” trùng tên năng lực Cốt lõi. Đổi tên hoặc bỏ.` };
-  for (const g of savedFrames(f.id)) {
+  for (const g of ownSaved(f.id)) {
     if (g.type === "core") continue;
     const other = latest(g).snap.items.find(x => sameName(x.name, it.name));
     if (!other) continue;
@@ -1855,7 +1863,7 @@ function blockers(f) {
   const out = [];
   if (!f.items.length) out.push({ msg: "Khung chưa có năng lực nào." });
   if (!nameKey(f.name)) out.push({ msg: "Đặt tên cho khung." });
-  else if (S.frames.some(g => g.id !== f.id && sameName(g.name, f.name))) out.push({ msg: "Tên khung đã được dùng." });
+  else if (S.frames.some(g => g.id !== f.id && ownFrame(g) && sameName(g.name, f.name))) out.push({ msg: "Tên khung đã được dùng." });
   f.items.forEach((it, i) => {
     const label = it.name.trim() || "(chưa có tên)";
     if (hasEmpty(it)) out.push({ id: it.id, msg: `“${label}” còn ô trống (tên, định nghĩa hoặc một level).` });
@@ -2033,7 +2041,7 @@ function restoreVersion(f, v) {
 function takeOther(f, id) { const it = f.items.find(x => x.id === id), c = it && clashOf(f, it); if (!c || !c.other) return; it.def = c.other.def; it.l = [...c.other.l]; addFrom(it, c.other.from); touch(it); }
 function pushOther(f, id) {
   const it = f.items.find(x => x.id === id); if (!it || hasEmpty(it)) return;
-  savedFrames(f.id).filter(g => g.type !== "core").forEach(g => {
+  ownSaved(f.id).filter(g => g.type !== "core").forEach(g => {
     const snap = clone(latest(g).snap), old = snap.items.find(x => sameName(x.name, it.name));
     if (!old || sameContent(old, it)) return;
     Object.assign(old, { def: it.def.trim(), l: it.l.map(t => t.trim()) });
@@ -2336,6 +2344,15 @@ function analyzeInput(type, F0, sel) {
     coreCompetencies: type === "cm" ? coreNames(null) : []
   };
 }
+/* Lỗi AI nói bằng lời dễ hiểu; chi tiết kỹ thuật hiện kèm bên dưới */
+function aiErrText(m) {
+  m = String(m || "");
+  if (/429|quota|rate|hết lượt|resource/i.test(m)) return "Gemini báo hết lượt dùng miễn phí trong lúc này. Đợi khoảng 1 phút rồi bấm Thử lại.";
+  if (/401|403|key|khóa|permission/i.test(m)) return "Khóa Gemini trên máy chủ sai hoặc hết hạn. Báo quản trị viên kiểm tra khóa.";
+  if (/timeout|timed out|quá thời gian|Failed to fetch|network|mạng/i.test(m)) return "Không kết nối được tới Gemini (mạng chậm hoặc Gemini không trả lời). Bấm Thử lại.";
+  if (/quá 250|quá dài|too long/i.test(m)) return "Tài liệu quá dài để gửi một lần. Bỏ bớt tài liệu hoặc tách nhỏ rồi thử lại.";
+  return "Gemini không trả về kết quả dùng được. Bấm Thử lại; nếu vẫn lỗi, báo quản trị viên.";
+}
 async function runAnalyzeAI(type) {
   const F0 = S.forms[type], sel = selection(), sigNow = aiSig(type, F0, sel);
   /* Nguồn và vị trí không đổi thì dùng lại kết quả cũ: đỡ tốn lượt, câu trả lời không bị lệch câu hỏi */
@@ -2350,7 +2367,7 @@ async function runAnalyzeAI(type) {
     F0.aiAnalyze = { sig: sigNow, tasks: data.tasks || [], questions: data.questions || [], meta };
     save();
   } catch (e) {
-    F0.aiAnalyzeErr = e.message || "Không gọi được AI phân tích.";
+    F0.aiAnalyzeErr = e.message || "Không gọi được AI phân tích."; save();
   } finally {
     if (R.ai.loading.analyze === type) R.ai.loading.analyze = null;
     render();
@@ -2469,7 +2486,7 @@ async function runPlan(type) {
     list.push({ v, at: nowStamp(), sig, items, model: meta.model || "", ask: { answers: input.answers, taskLevels: input.taskLevels } });
     if (list.length > PLAN_MAX) list.splice(0, list.length - PLAN_MAX);
     F0.planV = v; R.planOpen = {}; save();
-  } catch (e) { R.createErr = `Không gọi được AI (${e.message}). Chưa có gì thay đổi, bạn thử lại được.`; }
+  } catch (e) { R.createErr = `${aiErrText(e.message)} Chưa có gì thay đổi. (Chi tiết: ${e.message})`; }
   finally { R.planning = null; render(); const el = $("plan"); if (el && S.ui.sec === type) el.scrollIntoView({ block: "start", behavior: "smooth" }); }
 }
 /* Đưa danh sách đã duyệt ở Bước 2 thành khung ở Bước 3 */
@@ -2509,7 +2526,7 @@ async function redraftFrame(f) {
     attachAnswers(items, input);
     syncFrameRev(f); f.items = items; f.keep = {}; pushFrameRev(f, "Soạn lại cả khung từ nguồn");
     R.peek = null; R.fhist = { v: null }; S.step[f.type] = 2; toast(`Đã soạn lại cả khung: ${items.length} năng lực. Bản cũ nằm trong Lịch sử cả khung.`); save();
-  } catch (e) { R.redraftErr = `Không gọi được AI (${e.message}). Khung vẫn giữ nguyên.`; }
+  } catch (e) { R.redraftErr = `${aiErrText(e.message)} Khung vẫn giữ nguyên. (Chi tiết: ${e.message})`; }
   finally { R.planning = null; render(true); scrollTop(); }
 }
 function frameHistBox(f) {
@@ -2557,7 +2574,7 @@ async function runFrameEdit() {
       return revSame({ name: next.name, def: next.def, l: next.l }, revSnap(it)) ? null : next;
     }).filter(Boolean);
     G.items = items; G.loading = false; render();
-  } catch (e) { if (R.fe === G) { G.loading = false; G.err = `Không gọi được AI (${e.message}). Bạn thử lại được.`; render(); } }
+  } catch (e) { if (R.fe === G) { G.loading = false; G.err = `${aiErrText(e.message)} (Chi tiết: ${e.message})`; render(); } }
 }
 function validateRegen(data, part, it) {
   const fake = {
@@ -2689,7 +2706,7 @@ function shell() {
       <div class="zone usr"><div class="role r-usr">${ic("user")}<span class="two-l"><b>Người dùng</b><small>Tạo và xem lịch sử khung</small></span></div>
         ${big("core", "co", "seal", "Khung Cốt lõi", "Một bộ cho cả công ty", core && latest(core) ? `v${latest(core).v}` : "")}
         ${big("cm", "cm", "users", "Khung Chuyên môn", "Theo vị trí công việc")}
-        ${big("mine", "", "clock", "Khung của tôi", "Đã tạo và lịch sử", S.frames.length || "")}</div>
+        ${big("mine", "", "clock", "Khung của tôi", "Đã tạo và lịch sử", S.frames.filter(ownFrame).length || "")}</div>
     </nav></div><main>${(PAGES[sec] || PAGES.core)()}</main></div>`;
 }
 
@@ -2787,30 +2804,35 @@ function stepAnalyze(type) {
     ${loose.length ? `<h3 class="h3" style="margin-top:14px">Chưa xếp được (${loose.length})</h3><div class="loose">${loose.map(card).join("")}</div>` : ""}`;
   const values = `${note("n-blue", "info", "", "<p>Ý nào đã tả việc làm ở một level thì có nhãn level. AI chỉ hỏi level còn thiếu.</p>")}<ul class="vlist2">${an.lines.map(l => `<li><span>${esc(l.text)}</span><span class="tags">${lineTags(l)}</span></li>`).join("")}</ul>`;
   const question = (q, i) => { const v = F0.answers[q.id] || ""; return `<div class="qq"><label class="lbl" for="q${i}">${i + 1}. ${esc(q.text)}</label><span class="small muted">Vì sao hỏi: ${esc(q.why)}${q.level ? ` Câu trả lời dùng cho ${q.level}: ${esc(lvShort(q.level))}.` : ""}</span><textarea class="in-t" id="q${i}" data-f="ans" data-a="${esc(q.id)}" placeholder="Trả lời bằng một câu, ví dụ: ${esc(exampleFor(grp)[q.level || "Level 1"])}">${esc(v)}</textarea>${answerNote(v)}</div>`; };
-  const analyzeStatus = R.ai.loading.analyze === type
-    ? `<div style="margin-bottom:12px">${note("n-blue", "cpu", "Đang phân tích bằng AI thật…", `<p>Đang gửi nguồn cho ${esc(aiProviderLabel())} để xếp level và chọn câu hỏi phù hợp.</p>`)}</div>`
-    : F0.aiAnalyzeErr
-      ? `<div style="margin-bottom:12px">${note("n-yellow", "warn", "Chưa gọi được AI phân tích", `<p>${esc(F0.aiAnalyzeErr)} Đang hiển thị phân tích cục bộ. ${btn("analyze-ai", "Thử lại bằng AI", type, "linkbtn")}</p>`)}</div>`
-      : an.aiMeta
-        ? `<div style="margin-bottom:12px">${note("n-green", "check", `Đã phân tích bằng ${esc(an.aiMeta.providerLabel || "AI")} (${esc(an.aiMeta.model || "")})`, an.aiMeta.fallbackUsed ? "<p>Đã tự động chuyển sang model dự phòng miễn phí.</p>" : "")}</div>`
-        : "";
+  /* Chỉ hiện câu hỏi khi Gemini phân tích xong. Đang chạy thì quay loading, lỗi thì báo rõ, không dùng câu hỏi dựng sẵn */
+  const loadingA = R.ai.loading.analyze === type, readyA = !!an.aiMeta && !loadingA;
+  const aiOff = !aiActive();
+  const analyzeStatus = loadingA
+    ? `<div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div><b>Đang phân tích bằng ${esc(aiProviderLabel())}…</b><p class="small muted" style="margin:2px 0 0">AI đang đọc nguồn bạn chọn để xếp level và chọn câu hỏi. Thường mất 5–30 giây, kết quả hiện ra khi xong.</p></div></div>`
+    : aiOff
+      ? `<div style="margin-bottom:12px">${note("n-red", "warn", "Chưa nối được AI", `<p>Bước này cần Gemini nên chưa chạy được. Báo quản trị viên kiểm tra khóa AI trên máy chủ (mục Quy tắc AI, Lệnh gửi AI).</p>`)}</div>`
+      : F0.aiAnalyzeErr
+        ? `<div style="margin-bottom:12px">${note("n-red", "warn", "Gemini đang gặp lỗi, chưa phân tích được", `<p>${esc(aiErrText(F0.aiAnalyzeErr))}</p><p class="small muted" style="margin:4px 0 8px">Chi tiết kỹ thuật: ${esc(F0.aiAnalyzeErr)}</p>${btn("analyze-ai", `${ic("refresh")}Thử lại`, type, "btn btn-sm btn-p")}`)}</div>`
+        : !readyA
+          ? `<div style="margin-bottom:12px">${note("n-yellow", "info", "Chưa phân tích bằng AI", `<p>Nguồn hoặc vị trí vừa đổi nên cần AI phân tích lại. ${btn("analyze-ai", `${ic("cpu")}Phân tích bằng AI`, type, "btn btn-sm btn-p")}</p>`)}</div>`
+          : `<div style="margin-bottom:12px">${note("n-green", "check", `Đã phân tích bằng ${esc(an.aiMeta.providerLabel || "AI")} (${esc(an.aiMeta.model || "")})`, an.aiMeta.fallbackUsed ? "<p>Model chính bận nên đã tự chuyển sang model dự phòng.</p>" : "")}</div>`;
   return `${typeHead(type)}${stepper(STEPS, 1, i => i === 0)}
   <section class="panel pad" style="margin-top:14px">
     ${analyzeStatus}
     <h2 class="h2">1. AI hỏi bạn trước</h2>
-    ${an.questions.length ? `<p class="small muted" style="margin:0 0 8px">${an.questions.length} câu về chỗ tài liệu còn thiếu. Bỏ trống câu nào thì AI tự suy ra câu đó.</p>${an.questions.map(question).join("")}` : an.off ? note("n-blue", "info", "Câu hỏi đang tắt", `<p>Quản trị viên đã tắt ở mục Câu hỏi của AI. AI tự suy ra chỗ còn thiếu.</p>`) : note("n-green", "check", "Tài liệu đã rõ, AI không cần hỏi thêm")}
-    <div class="mx" style="margin-top:14px">${toggle("tasks", core ? "Xem các ý AI đọc được từ nguồn" : `Xem AI xếp từng việc trong tài liệu vào level nào (${an.tasks.length} việc)`)}
-    ${R.open.tasks ? `<div style="margin-top:10px">${toggle("crit", "Cách AI phân biệt 3 level")}${R.open.crit ? criteriaView(grp) : ""}${core ? values : an.tasks.length ? columns : `<p class="small muted">Chưa chọn JD nên chưa có việc nào để xếp.</p>`}</div>` : ""}</div>
+    ${!readyA ? `<p class="small muted">Câu hỏi sẽ hiện sau khi Gemini phân tích xong.</p>` : an.questions.length ? `<p class="small muted" style="margin:0 0 8px">${an.questions.length} câu về chỗ tài liệu còn thiếu. Bỏ trống câu nào thì AI tự suy ra câu đó.</p>${an.questions.map(question).join("")}` : an.off ? note("n-blue", "info", "Câu hỏi đang tắt", `<p>Quản trị viên đã tắt ở mục Câu hỏi của AI. AI tự suy ra chỗ còn thiếu.</p>`) : note("n-green", "check", "Tài liệu đã rõ, AI không cần hỏi thêm")}
+    ${readyA ? `<div class="mx" style="margin-top:14px">${toggle("tasks", core ? "Xem các ý AI đọc được từ nguồn" : `Xem AI xếp từng việc trong tài liệu vào level nào (${an.tasks.length} việc)`)}
+    ${R.open.tasks ? `<div style="margin-top:10px">${toggle("crit", "Cách AI phân biệt 3 level")}${R.open.crit ? criteriaView(grp) : ""}${core ? values : an.tasks.length ? columns : `<p class="small muted">Chưa chọn JD nên chưa có việc nào để xếp.</p>`}</div>` : ""}</div>` : ""}
     <hr class="hr"><div id="plan" style="scroll-margin-top:70px">${planView(type, F0, P, stale, busy, used, an)}</div>
     ${R.createErr ? `<div class="errt" role="alert" style="margin:12px 0">${ic("warn")}${esc(R.createErr)}</div>` : ""}
-    <div class="unav stick"><span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : !P ? (used ? `Sẽ dùng ${used} câu trả lời.` : an.questions.length ? "Chưa trả lời câu nào, AI sẽ tự suy ra." : "") : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !P.items.some(i => i.st !== "out") ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy ? "disabled" : "")}</div>
+    <div class="unav stick"><span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : loadingA ? "Đang chờ Gemini phân tích…" : !readyA ? "Cần phân tích xong mới soạn được." : !P ? (used ? `Sẽ dùng ${used} câu trả lời.` : an.questions.length ? "Chưa trả lời câu nào, AI sẽ tự suy ra." : "") : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !P.items.some(i => i.st !== "out") ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy || !readyA ? "disabled" : "")}</div>
   </section>`;
 }
 function moreView(f) {
   const aiState = R.moreAI && R.moreAI.frameId === f.id ? R.moreAI : null;
-  const list = aiState && !aiState.loading && aiState.items.length ? aiState.items : moreCandidates(f);
+  const list = aiState && !aiState.loading && !aiState.err ? aiState.items : [];
   return `<section class="more pop" aria-label="Gen thêm năng lực"><div class="row between"><b class="strong">Gen thêm: AI đề xuất, bạn chọn${aiState && aiState.meta ? ` <span class="tag t-blue">${esc(aiState.meta.model)}</span>` : ""}</b>${btn("more", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
-    ${aiState && aiState.loading ? `<p class="small muted">Đang hỏi ${esc(aiProviderLabel())} gợi ý năng lực còn thiếu…</p>` : `${aiState && aiState.err ? `<p class="small muted">Không gọi được AI (${esc(aiState.err)}), đang dùng gợi ý cục bộ.</p>` : ""}${list.map(c => `<div class="todo"><span class="t"><b class="strong">${esc(c.name)}</b><br><span class="small muted">${esc(c.why)}</span></span>${btn("more-add", `${ic("plus")}Thêm`, c.id, "btn btn-sm")}</div>`).join("") || `<p class="small muted">Không còn gợi ý từ tài liệu đã chọn. Bấm Thêm năng lực, hoặc tải thêm tài liệu.</p>`}`}</section>`;
+    ${!aiActive() ? note("n-red", "warn", "Chưa nối được AI", "<p>Gen thêm cần Gemini. Báo quản trị viên kiểm tra khóa AI.</p>") : aiState && aiState.loading ? `<div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div><b>Đang hỏi ${esc(aiProviderLabel())} gợi ý năng lực còn thiếu…</b><p class="small muted" style="margin:2px 0 0">Kết quả hiện ra khi AI xong.</p></div></div>` : aiState && aiState.err ? note("n-red", "warn", "Gemini đang gặp lỗi, chưa gợi ý được", `<p>${esc(aiErrText(aiState.err))}</p><p class="small muted" style="margin:4px 0 8px">Chi tiết kỹ thuật: ${esc(aiState.err)}</p>${btn("more-retry", `${ic("refresh")}Thử lại`, "", "btn btn-sm btn-p")}`) : `${list.map(c => `<div class="todo"><span class="t"><b class="strong">${esc(c.name)}</b><br><span class="small muted">${esc(c.why)}</span></span>${btn("more-add", `${ic("plus")}Thêm`, c.id, "btn btn-sm")}</div>`).join("") || `<p class="small muted">Không còn gợi ý từ tài liệu đã chọn. Bấm Thêm năng lực, hoặc tải thêm tài liệu.</p>`}`}</section>`;
 }
 function sourceRow(id, name, meta, tag, usable) {
   return `<label class="srow ${usable ? "" : "off"}"><input type="checkbox" data-f="pick" data-a="${id}" ${picked(id) ? "checked" : ""} ${usable ? "" : "disabled"}><span class="two-l"><b>${esc(name)}</b><small>${meta}</small></span>${tag}</label>`;
@@ -2834,7 +2856,7 @@ const countLeaves = n => [n.common, ...n.positions.values()].reduce((t, x) => t 
 /* Gõ vị trí là mạng của từ khoá tự hiện: nhánh đúng vị trí lên đầu, tài liệu liên quan được chọn sẵn */
 function netPick(F0) {
   const tree = netTree(S.docs.filter(d => allowed(d, "cm")), reusable("cm")), pos = F0.pos.trim();
-  const leaf = x => x.docs.map(d => docRow(d)).join("") + x.frames.map(f => sourceRow(`fw:${f.id}`, f.name, `Khung đã lưu · v${latest(f).v} · ${latest(f).snap.items.length} năng lực`, `<span class="tag t-blue">Từ lịch sử</span>`, true)).join("");
+  const leaf = x => x.docs.map(d => docRow(d)).join("") + x.frames.map(f => sourceRow(`fw:${f.id}`, f.name, `Khung đã lưu · v${latest(f).v} · ${latest(f).snap.items.length} năng lực${ownFrame(f) ? "" : ` · của ${esc(f.owner)}`}`, `<span class="tag t-blue">Từ lịch sử</span>`, true)).join("");
   const none = `<p class="small muted nolf">Chưa có tài liệu.</p>`;
   const mine = pos ? tree.nets.find(n => n.key === deptCore(F0.dept)) || tree.nets.find(n => deptMatch(n.label, F0.dept)) : null;
   const branches = n => {
@@ -2902,7 +2924,7 @@ function stepChoose(type) {
   const F0 = S.forms[type], core = type === "core", dup = sameFrame(F0), probs = formProblems(), sel = selection(), lack = missingNote(type, sel);
   const docs = S.docs.filter(d => allowed(d, type)).sort((a, b) => (docState(b).usable - docState(a).usable) || (TYPES[type].sources.indexOf(a.type) - TYPES[type].sources.indexOf(b.type)));
   const input = (f, label, ph, help = "", list = null) => `<div class="fld"><label class="lbl" for="${f}">${label}</label><input class="in-t" id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" autocomplete="off">${list ? sugList(f, F0[f.slice(2)], list) : ""}${help ? `<span class="help">${help}</span>` : ""}</div>`;
-  const made = S.frames.filter(x => x.type === "cm").length;
+  const made = S.frames.filter(x => x.type === "cm" && ownFrame(x)).length;
   return `${typeHead(type, !core && made ? btn("mine-list", `${ic("clock")}Khung đã tạo (${made})`, "cm") : "")}
   ${stepper(STEPS, 0, () => false)}
   <section class="panel pad" style="margin-top:14px">
@@ -2915,7 +2937,7 @@ function stepChoose(type) {
     <p class="small muted" style="margin:0 0 10px">${core ? "Chỉ nhận tài liệu toàn công ty: Giá trị văn hóa, Chiến lược. JD và KPI thuộc khung Chuyên môn." : "<b>Tích tài liệu nào, AI đọc tài liệu đó.</b> Không bắt buộc đủ JD, KPI và Chiến lược. Chiến lược công ty lấy từ kho chung, đã tích sẵn, không cần tải lại."}</p>
     ${docGuide(type, sel)}
     ${flashView()}${R.add.open ? addForm() : ""}
-    ${!docs.length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", "Tải tài liệu lên (.docx, .xlsx, .txt, .csv).", `${btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`) : ""}
+    ${!docs.length && !reusable(type).length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", "Tải tài liệu lên (.docx, .xlsx, .txt, .csv).", `${btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`) : ""}
     ${core ? (docs.length ? `<div class="slist">${docs.map(d => docRow(d)).join("")}</div>` : "") : (docs.length || F0.pos.trim() ? netPick(F0) : "")}
     ${dup ? `<div style="margin-top:12px">${note("n-yellow", "warn", core ? "Cả công ty chỉ có một khung Cốt lõi" : "Đã có khung cùng vị trí và thâm niên", `<p>“${esc(dup.name)}”. Sửa khung đó sẽ lưu thành phiên bản mới.</p><div class="row" style="margin-top:8px">${btn("edit", `${ic("edit")}Sửa khung đó`, dup.id, "btn btn-sm")}${core ? "" : btn("f-dupok", F0.dupOk ? `${ic("check")}Sẽ tạo khung riêng` : "Vẫn tạo khung riêng", "", `btn btn-sm ${F0.dupOk ? "on" : ""}`)}</div>`)}</div>` : ""}
     <div class="unav stick">${probs.length ? `<span class="hint">${esc(probs[0])}</span>` : lack ? `<span class="hint wa">${ic("warn")} ${esc(lack)}</span>` : `<span class="hint">File xuất ra có đủ 6 cột. ${aiActive() ? `Đang nối AI thật (${esc(aiProviderLabel())}).` : "Đang chạy chế độ giả lập (chưa nối AI thật)."}</span>`}${btn("analyze", `Tiếp: AI hỏi và dự kiến ${ic("right")}`, "", "btn btn-p", probs.length ? "disabled" : "")}</div>
@@ -3154,11 +3176,11 @@ function pageMine() {
   const base = S.frames.filter(inTab);
   const list = base.filter(f => R.mineFilter === "all" || f.type === R.mineFilter);
   const count = k => base.filter(f => k === "all" || f.type === k).length;
-  return `${head("Người dùng", "Khung của tôi", (AUTH.user.role === "admin" ? "Khung của mọi người, ngày tạo và lịch sử từng phiên bản." : "Khung bạn đã tạo và khung Cốt lõi chung, ngày tạo và lịch sử từng phiên bản."), btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p"))}
+  return `${head("Người dùng", "Khung của tôi", "Khung bạn đã tạo ở tab “Khung của tôi”. Khung Cốt lõi và khung Chuyên môn đã lưu của người khác ở tab “Khung tham khảo chung”: xem, tải và dùng làm nguồn được.", btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p"))}
   <div class="seg tabsx" role="tablist" aria-label="Loại khung" style="margin-bottom:10px">${[["mine", "Khung của tôi"], ["ref", "Khung tham khảo chung"]].map(([k, n]) => `<button type="button" role="tab" data-act="mine-tab" data-a="${k}" aria-selected="${tab === k}" aria-pressed="${tab === k}">${n} <span class="mono">${tabCount(k)}</span></button>`).join("")}</div>
-  <p class="small muted" style="margin:0 0 10px">${tab === "mine" ? "Khung Chuyên môn do chính bạn tạo, chỉ bạn và quản trị viên thấy." : "Khung Cốt lõi dùng chung cả công ty" + (AUTH.user && AUTH.user.role === "admin" ? ", và khung của người khác." : ". Chỉ để tham khảo, đối chiếu cho khỏi trùng.")}</p>
+  <p class="small muted" style="margin:0 0 10px">${tab === "mine" ? "Khung Chuyên môn do chính bạn tạo, kể cả bản nháp. Chỉ bạn sửa được." : "Khung Cốt lõi và khung Chuyên môn đã lưu của người khác. Bạn xem, tải về và dùng làm nguồn tạo khung mới được, nhưng không sửa hay xóa được."}</p>
   <section class="panel">${base.length ? `<div class="filters"><div class="seg">${[["all", "Tất cả"], ["core", "Cốt lõi"], ["cm", "Chuyên môn"]].map(([k, n]) => btn("mine-filter", `${n} <span class="mono">${count(k)}</span>`, k, "", `aria-pressed="${R.mineFilter === k}"`)).join("")}</div></div>
-    ${list.length ? `<div class="tw" style="border:0;border-radius:0"><table class="tbl" style="min-width:860px"><thead><tr><th style="min-width:210px">Tên khung</th><th>Loại</th><th>Áp dụng</th><th>Ngày tạo</th><th>Lưu gần nhất</th><th>Trạng thái</th></tr></thead><tbody>${list.map(x => { const [t, c] = frameStatus(x), v = latest(x); return `<tr><td>${btn("view", esc(x.name || "(chưa đặt tên)"), x.id, "linkbtn")}</td><td>${kindBadge(x.type)}</td><td>${scopeLine(x)}${AUTH.user.role === "admin" && x.owner ? `<div class="small muted">Người tạo: ${esc(x.owner)}</div>` : ""}</td><td class="small">${fmtStamp(x.created)}</td><td class="small">${v ? `${fmtStamp(v.at)}<div class="muted">v${v.v}</div>` : `<span class="muted">Chưa lưu</span>`}</td><td><span class="tag ${c}">${t}</span></td></tr>`; }).join("")}</tbody></table></div>` : empty("clock", "Chưa có khung loại này", "Đổi bộ lọc, hoặc tạo khung mới.")}` : empty("clock", "Bạn chưa tạo khung nào", "Khung bạn tạo sẽ nằm ở đây cùng ngày tạo và lịch sử.", `${btn("sec", "Tạo khung Cốt lõi", "core")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`)}</section>`;
+    ${list.length ? `<div class="tw" style="border:0;border-radius:0"><table class="tbl" style="min-width:860px"><thead><tr><th style="min-width:210px">Tên khung</th><th>Loại</th><th>Áp dụng</th><th>Ngày tạo</th><th>Lưu gần nhất</th><th>Trạng thái</th></tr></thead><tbody>${list.map(x => { const [t, c] = frameStatus(x), v = latest(x); return `<tr><td>${btn("view", esc(x.name || "(chưa đặt tên)"), x.id, "linkbtn")}</td><td>${kindBadge(x.type)}</td><td>${scopeLine(x)}${x.type !== "core" && x.owner ? `<div class="small muted">Người tạo: ${esc(x.owner)}${ownFrame(x) ? " (bạn)" : ""}</div>` : ""}</td><td class="small">${fmtStamp(x.created)}</td><td class="small">${v ? `${fmtStamp(v.at)}<div class="muted">v${v.v}</div>` : `<span class="muted">Chưa lưu</span>`}</td><td><span class="tag ${c}">${t}</span></td></tr>`; }).join("")}</tbody></table></div>` : empty("clock", "Chưa có khung loại này", "Đổi bộ lọc, hoặc tạo khung mới.")}` : empty("clock", "Bạn chưa tạo khung nào", "Khung bạn tạo sẽ nằm ở đây cùng ngày tạo và lịch sử.", `${btn("sec", "Tạo khung Cốt lõi", "core")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`)}</section>`;
 }
 function pageDetail(f) {
   const v = f.versions.find(x => x.v === R.ver) || latest(f), prev = v && f.versions.find(x => x.v === v.v - 1), d = v && versionDiff(prev, v), rn = reviewNotes(f), [t, c] = frameStatus(f);
@@ -3166,7 +3188,8 @@ function pageDetail(f) {
   const del = canDelete(f) ? btn("fw-del", `${ic("trash")}${R.arm === `del:${f.id}` ? "Bấm lần nữa để xóa cả lịch sử" : "Xóa khung"}`, f.id, "btn btn-q btn-danger") : "";
   const actions = `<span class="tag ${c}">${t}</span>${mine ? btn("edit", `${ic("edit")}${v ? "Sửa khung" : "Soạn tiếp"}`, f.id, "btn btn-p") : ""}`;
   return `${f.type === "core" && S.ui.sec === "core" ? typeHead("core", actions) : head(btn("home", `${ic("left")}Khung của tôi`, "", "linkbtn"), esc(f.name || "(chưa đặt tên)"), scopeLine(f), `${kindBadge(f.type)}${actions}`)}
-  <p class="born small muted">${ic("clock")}Phiên bản đã lưu là bản chốt: sửa tiếp rồi Lưu sẽ tạo phiên bản mới, không ghi đè bản cũ. · Tạo ngày <b>${fmtStamp(f.created)}</b> · ${f.versions.length} phiên bản đã lưu${AUTH.user.role === "admin" && f.owner ? ` · Người tạo: <b>${esc(f.owner)}</b>` : ""}</p>
+  <p class="born small muted">${ic("clock")}Phiên bản đã lưu là bản chốt: sửa tiếp rồi Lưu sẽ tạo phiên bản mới, không ghi đè bản cũ. · Tạo ngày <b>${fmtStamp(f.created)}</b> · ${f.versions.length} phiên bản đã lưu${f.type !== "core" && f.owner ? ` · Người tạo: <b>${esc(f.owner)}</b>${ownFrame(f) ? " (bạn)" : ""}` : ""}</p>
+  ${f.type === "cm" && !canEdit(f) ? `<div style="margin-bottom:14px">${note("n-blue", "info", "Khung của người khác, chỉ để xem", `<p>Bạn xem và tải về được. Muốn có khung riêng thì dùng khung này làm nguồn để tạo khung mới. ${v ? btn("use-frame", `${ic("plus")}Dùng khung này để tạo khung mới`, f.id, "btn btn-sm btn-p") : ""}</p>`)}</div>` : ""}
   ${rn.length ? `<div style="margin-bottom:14px">${note("n-yellow", "warn", "Cần rà soát", `<p>${rn.map(esc).join(" ")} Bấm “Sửa khung” để cập nhật.</p>`)}</div>` : ""}
   ${!v ? `<section class="panel">${empty("edit", "Chưa lưu phiên bản nào", "Khung đang là bản nháp.", del)}</section>` : `<div class="hist">
     <aside class="panel vlist" aria-label="Lịch sử phiên bản">${f.versions.slice().reverse().map(x => `<button type="button" data-act="ver" data-a="${x.v}" aria-pressed="${x.v === v.v}"><span class="mono">v${x.v}</span><span class="two-l"><small>Lưu ${fmtStamp(x.at)}</small>${x.note ? `<small class="strong">${esc(x.note)}</small>` : ""}</span>${x === latest(f) ? `<span class="tag t-green">Mới nhất</span>` : ""}</button>`).join("")}</aside>
@@ -3400,6 +3423,12 @@ const ACT = {
   /* Đổi trang giữ nguyên chỗ đang làm; bấm lại đúng trang đang mở thì về đầu trang đó */
   sec(id) { if (id === S.ui.sec && (TYPES[id] || id === "mine")) return ACT.home(); R.ver = null; if (id === "mine") S.view = null; go(id); },
   home() { leave(); const t = S.ui.sec; if (TYPES[t]) { S.cur[t] = null; S.forms[t].stage = 1; } S.view = null; R.ver = null; render(true); scrollTop(); },
+  "use-frame"(id) {
+    const g = frameById(id); if (!g || g.type !== "cm" || !latest(g)) return;
+    leave(); R.open = {}; S.ui.sec = "cm"; S.cur.cm = null; S.view = null;
+    const F0 = S.forms.cm; F0.stage = 1; F0.senior = ""; F0.groupSet = false; F["f-pos"](g.pos || ""); F0.pick = { [`fw:${g.id}`]: true };
+    F0.plans = []; F0.planV = null; render(true); scrollTop(); toast(`Đã chọn “${g.name}” làm nguồn. Chọn thêm tài liệu nếu cần, rồi bấm Tiếp.`);
+  },
   "new-cm"() { leave(); R.open = {}; S.ui.sec = "cm"; S.cur.cm = null; S.forms.cm.stage = 1; S.view = null; render(true); scrollTop(); },
   "mine-list"(k) { R.mineFilter = k || "all"; R.mineTab = "mine"; S.view = null; R.ver = null; go("mine"); },
   "mine-filter"(k) { R.mineFilter = k; render(); },
@@ -3454,6 +3483,7 @@ const ACT = {
   edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; R.board = "edit"; S.ui.sec = f.type; S.cur[f.type] = id; S.step[f.type] = 2; render(true); scrollTop(); },
   analyze() { R.createErr = ""; const t = S.ui.sec; if (!TYPES[t] || formProblems().length) return; R.add = newAdd(); R.flash = ""; S.forms[t].stage = 2; render(true); scrollTop(); if (aiActive()) runAnalyzeAI(t); },
   "analyze-ai"(t) { if (TYPES[t] && aiActive()) runAnalyzeAI(t); },
+  "more-retry"() { const f = cur(); if (f && aiActive()) runMoreAI(f); },
   more() { R.more = !R.more; const f = cur(); if (R.more && f && aiActive()) runMoreAI(f); else { R.moreAI = null; render(); } },
   "regen-open"(a) { const [id, part] = split(a), it = curItem(id); if (!it) return; R.regen = { id, part: PARTS.some(p => p[0] === part) ? part : "all", text: "", err: "", loading: false }; render(); const el = $("rg-text"); if (el) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); } },
   "regen-close"() { R.regen = null; render(); },
@@ -3513,7 +3543,7 @@ const ACT = {
       if (targetPart !== "all") R.open[targetItemId] = true;
       save(); render();
     }).catch(e => {
-      if (R.regen === G) { G.loading = false; G.err = `Không gọi được AI (${e.message}). Bạn có thể thử lại hoặc tạm tắt AI thật ở Quy tắc AI → Lệnh gửi AI.`; render(); }
+      if (R.regen === G) { G.loading = false; G.err = `${aiErrText(e.message)} (Chi tiết: ${e.message})`; render(); }
     });
   },
   "ai-dl"() { saveText("ai-rules.json", JSON.stringify(aiRulesFile(), null, 2), "application/json"); },
@@ -3535,7 +3565,7 @@ const ACT = {
           if (data.definition) it.def = cleanDef(data.definition);
           if (Array.isArray(data.levels) && data.levels.length === 3) it.l = data.levels.map(cleanLevel);
           save(); render();
-        }).catch(() => { /* giữ nguyên bản mẫu nếu lỗi */ });
+        }).catch(e => { toast(`Đã thêm “${cand.name}” nhưng Gemini chưa viết được nội dung: ${aiErrText(e.message)} Bấm Gen lại ở năng lực đó.`); });
       }
       render(); return;
     }
