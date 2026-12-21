@@ -1065,7 +1065,10 @@ function addSample(k) {
 const loadSamples = () => Object.keys(SAMPLE_DOCS).forEach(addSample);
 const missingSamples = () => Object.keys(SAMPLE_DOCS).some(k => !S.docs.some(d => d.sample === k || sameName(d.name, SAMPLE_DOCS[k].name)));
 /* Tách nội dung dán vào thành từng ý, bỏ dấu đầu dòng */
-const splitLines = text => String(text || "").split(/\r?\n/).map(x => x.replace(/^\s*(?:[-•*+]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim()).filter(x => words(x).length >= 2).slice(0, 200);
+const LINE_MAX = 2000;
+/* Giữ dòng có từ (từ 2 từ trở lên) hoặc có số (chỉ tiêu, tỷ lệ như "95%"); không cắt âm thầm: quá LINE_MAX thì báo ở màn tải lên */
+const splitLinesAll = text => String(text || "").split(/\r?\n/).map(x => x.replace(/^\s*(?:[-•*+]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim()).filter(x => words(x).length >= 2 || (/\d/.test(x) && x.length >= 3));
+const splitLines = text => splitLinesAll(text).slice(0, LINE_MAX);
 /* =====================================================================
    LỌC DÒNG KHÔNG PHẢI NỘI DUNG KHUNG: tiêu đề, thông tin chung, yêu cầu ứng viên, quyền lợi
    Demo nhận theo chữ; dòng bị lọc vẫn được lưu, người dùng đưa lại vào được
@@ -1318,8 +1321,15 @@ const texts = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>([
 async function docxText(u8) {
   const z = zipEntries(u8), main = z["word/document.xml"];
   if (!main) throw new Error("không phải .docx");
-  const xml = await zipText(u8, main);
-  return xml.split("</w:p>").map(p => unxml(texts(p.replace(/<w:(?:tab|br)\b[^>]*\/>/g, "<w:t> </w:t>"), "w:t").join(""))).join("\n");
+  const xml0 = await zipText(u8, main), pText = p => unxml(texts(p.replace(/<w:(?:tab|br)\b[^>]*\/>/g, "<w:t> </w:t>"), "w:t").join(""));
+  /* Bảng: mỗi hàng thành một dòng, các ô nối bằng dấu gạch (nếu là bảng khung 6 cột thì điền lại ô gộp) để không mất ý nghĩa từng ô */
+  const tables = [];
+  const xml = xml0.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, tbl => {
+    const rows = [...tbl.matchAll(/<w:tr\b[\s\S]*?<\/w:tr>/g)].map(r => [...r[0].matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map(c => c[0].split("</w:p>").map(pText).map(x => x.trim()).filter(Boolean).join(" ")));
+    const framed = frameRows(rows.map(r => r.slice())), lines = framed !== null ? framed.split("\n") : rows.map(r => r.filter(Boolean).join(" – ")).filter(Boolean);
+    tables.push(lines); return `<w:p><w:t>@@TBL${tables.length - 1}@@</w:t></w:p>`;
+  });
+  return xml.split("</w:p>").map(p => pText(p)).map(t => { const m = t.match(/^@@TBL(\d+)@@$/); return m ? tables[+m[1]].join("\n") : t; }).join("\n");
 }
 /* Bảng khung năng lực 6 cột: hàng Level 2, 3 để trống Nhóm/Tên/Định nghĩa (ô gộp). Điền lại từ hàng trên để mỗi ý còn mang tên năng lực */
 function frameRows(rows) {
@@ -1362,6 +1372,7 @@ async function xlsxText(u8) {
         if (/\bt="s"/.test(attr)) v = shared[+(texts(body, "v")[0] || -1)] || "";
         else if (/\bt="inlineStr"/.test(attr)) v = unxml(texts(body, "t").join(""));
         else if (/\bt="str"/.test(attr)) v = unxml(texts(body, "v")[0] || "");
+        else if (!/\bt="(?:b|e)"/.test(attr)) v = unxml(texts(body, "v")[0] || "");
         byCol[col] = (v || "").trim();
       });
       grid.push(Array.from(byCol, c => c || ""));
@@ -2770,10 +2781,11 @@ function addForm() {
   const kept = list.filter(x => x.keep).map(x => x.t), why = skipMap(kept, A.type), cut = why.filter(Boolean).length;
   const reads = kept.filter((t, i) => !why[i]).map(t => readLine(t, A.type, asType)), good = reads.filter(r => r.clear).length;
   const fileRow = (f, i) => {
-    const raw = splitLines(f.text), why = skipMap(raw, f.type), all = raw.filter((t, i) => !why[i]), ok = all.filter(t => readLine(t, f.type, ctx || "cm").clear).length, cut = raw.length - all.length;
+    const rawAll = splitLinesAll(f.text).length, raw = splitLines(f.text), why = skipMap(raw, f.type), all = raw.filter((t, i) => !why[i]), ok = all.filter(t => readLine(t, f.type, ctx || "cm").clear).length, cut = raw.length - all.length;
     const rawN = String(f.text || "").split(/\r?\n/).filter(x => x.trim()).length, lost = Math.max(0, rawN - all.length), weak = rawN > 3 && all.length / rawN < 0.6, isPdf = /\.pdf$/i.test(f.file || "") || /pdf/i.test(f.why || "");
     return `<div class="frow">${ic("file")}<span class="two-l"><b>${esc(f.name)}</b>${unfitNote(f.name)}<small class="${all.length ? "" : "no"}">${all.length ? `Đọc được ${ok}/${all.length} ý${cut ? `, tự lọc ${cut} dòng không phải nội dung khung` : ""}${ctx === "core" && !TYPES.core.sources.includes(f.type) ? ". Loại này thuộc khung Chuyên môn, sẽ không lưu ở đây" : ""}` : `Không lấy được nội dung: ${esc(f.why || "file trống")}`}</small>
       ${all.length && rawN ? `<small class="${weak ? "parsewarn" : ""}">${weak ? `${ic("warn")} ` : ""}File có ${rawN} dòng có chữ, đọc được ${all.length} dòng${weak ? `. ${lost} dòng bị bỏ (quá ngắn, bảng hoặc ảnh). Bấm Xem trước để kiểm tra có sót phần quan trọng không` : ""}.</small>` : ""}
+      ${rawAll > LINE_MAX ? `<small class="parsewarn">${ic("warn")} File có ${rawAll} ý, chỉ đọc ${LINE_MAX} ý đầu. Tách file ra hoặc bỏ bớt phần không cần.</small>` : ""}
       ${isPdf ? `<small class="parsewarn">${ic("warn")} File PDF chưa đọc được. Hãy chuyển sang .docx hoặc .txt rồi tải lại.</small>` : ""}
       <span class="row">${f.text.trim() ? btn("file-see", `${ic("search")}${A.prev && A.prev[i] ? "Ẩn xem trước" : "Xem trước"}`, i, "linkbtn") : ""}</span>
       ${A.prev && A.prev[i] ? `<div class="docprev"><ol>${splitLines(f.text).map(t => `<li>${esc(t)}</li>`).join("") || "<li>Không có dòng nào đọc được.</li>"}</ol></div>` : ""}</span>
