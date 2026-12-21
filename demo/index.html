@@ -2496,6 +2496,7 @@ function mapAICompetencies(f, list) {
     const def = cleanDef(c.definition);
     const lv = Array.isArray(c.levels) ? [0, 1, 2].map(i => cleanLevel(c.levels[i])) : ["", "", ""];
     if (!name && !def) return;
+    if (c.basis === "reference" && !referencePayload(f.sel).length) c = { ...c, basis: "platform" };
     const refs = c.basis === "platform" || c.basis === "reference" ? [] : matchSourceRefs(f, c.from);
     const it = makeItem({ name, def, l: lv }, refs, c.basis === "reference" ? "ref" : c.basis === "platform" && f.type === "cm" ? "base" : refs.length ? "doc" : "ai");
     if (c.why) it.why = String(c.why).trim();
