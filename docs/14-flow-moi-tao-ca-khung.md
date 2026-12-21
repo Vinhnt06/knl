@@ -227,4 +227,12 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - **Lá cờ:** nút "Cần xem" hiện lý do và cách xử lý khi bấm hoặc rê chuột.
   - **Hướng dẫn ban đầu:** hộp hiện lần đầu, mở lại bằng dấu **?** ở đầu trang.
   - **Khung của tôi / Khung tham khảo chung:** hai tab; khung Cốt lõi và khung người khác nằm ở tab tham khảo.
-  - **Chưa làm:** đánh dấu "Chưa rõ" từng ô, và nhãn nguồn `[Từ tài liệu nguồn]` / `[Đề xuất nền tảng theo vị trí]` (mục 2.5, phần nâng cấp lệnh AI, user dặn tạm chưa sửa khung AI).
+- **Bước 2 mới và phần còn thiếu của P0/P1 (2026-12-21):**
+  - **Bước 2 "Hỏi & dự kiến":** AI hỏi trước, rồi bấm **Xem năng lực dự kiến** để AI soạn danh sách ngay tại Bước 2. Danh sách gập mở, sửa được tên, định nghĩa, 3 level; thêm năng lực được. Bảng AI xếp việc vào level thu gọn lại.
+  - **Mỗi năng lực có 3 lựa chọn:** *Đưa vào*; *Chưa rõ* (vẫn vào khung, gắn cờ, phải bấm **Đã rõ** hoặc xử lý cờ thì mới lưu được); *Bỏ* (không vào khung, không vào file xuất, lấy lại được ở mục Đã bỏ). Ý nguồn chỉ thuộc năng lực đã bỏ thì không bị báo sót.
+  - **Đưa N năng lực vào khung** không gọi AI lần nữa. Soạn lại danh sách giữ tối đa 5 lần soạn, bấm "Lần 1, Lần 2" để đổi qua lại. Quay lại Bước 1 rồi sang Bước 2 mà không đổi nguồn thì dùng lại kết quả phân tích.
+  - **Lệnh AI:** đọc hiểu công việc sau câu chữ, không đổi từng dòng JD thành một năng lực. Khung Chuyên môn phải có ít nhất 1 năng lực nền tảng mà vị trí cần dù JD không viết (ví dụ JD tư vấn bán hàng thì có giao tiếp). Thâm niên được gửi ở cả soạn, gen lại và sửa cả khung.
+  - **Nhãn nguồn:** *Từ tài liệu nguồn*, *Đề xuất nền tảng theo vị trí* (kèm lý do), *Từ câu trả lời của bạn*, *Bạn tự thêm*, *AI tự thêm, chưa có nguồn*. Nhãn không vào file xuất. Trước đây khi chỉ có một tài liệu, ý không khớp dòng nào vẫn bị ghi là lấy từ tài liệu đó; đã bỏ.
+  - **Lịch sử cả khung:** chụp lại cả khung khi soạn, sửa cả khung bằng AI, soạn lại, khôi phục (tối đa 8 bản). Xem khác bản trước, khôi phục được. Xem lại Bước 2 có nút **Soạn lại cả khung**.
+  - **Bước 1:** khung Chuyên môn không bắt buộc JD/KPI, chỉ cần vị trí. Màn chọn nguồn ghi rõ "Tích tài liệu nào, AI đọc tài liệu đó". Tên người tải hiện ở mọi tài liệu, cho mọi người. Quản trị cũng có nút tải bản đã đọc.
+  - **Sửa lỗi:** thêm gợi ý thứ hai trong Gen thêm bị lấy nhầm mục.
