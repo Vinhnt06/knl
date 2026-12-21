@@ -1739,13 +1739,13 @@ function vagueOf(it) {
   return at.map(([w, v]) => `${w}: ${v.join(", ")}`);
 }
 /* Năng lực này đến từ đâu: nói thẳng để người dùng biết phần nào là AI đề xuất */
-const basisOf = it => it.origin === "base" ? "base" : it.from.some(x => x.doc !== "qa") ? "doc" : it.from.length ? "qa" : it.origin === "manual" || it.origin === "chat" ? "me" : "ai";
-const BASIS = { doc: ["Từ tài liệu nguồn", "t-green"], base: ["Đề xuất nền tảng theo vị trí", "t-blue"], qa: ["Từ câu trả lời của bạn", "t-green"], me: ["Bạn tự thêm", ""], ai: ["AI tự thêm, chưa có nguồn", "t-red"] };
+const basisOf = it => it.origin === "base" ? "base" : it.origin === "ref" ? "ref" : it.from.some(x => x.doc !== "qa") ? "doc" : it.from.length ? "qa" : it.origin === "manual" || it.origin === "chat" ? "me" : "ai";
+const BASIS = { doc: ["Từ tài liệu nguồn", "t-green"], base: ["Đề xuất nền tảng theo vị trí", "t-blue"], ref: ["Kế thừa từ khung cũ", "t-blue"], qa: ["Từ câu trả lời của bạn", "t-green"], me: ["Bạn tự thêm", ""], ai: ["AI tự thêm, chưa có nguồn", "t-red"] };
 const basisTag = it => { const [n, c] = BASIS[basisOf(it)]; return `<span class="tag ${c}">${n}</span>`; };
 function itemIssues(it) {
   const R0 = rulesFor(activeGroup()), out = [], noVague = x => !/^Từ mơ hồ/.test(x);
   if (it.unsure) out.push("Bạn đánh dấu “Chưa rõ” ở Bước 2, cần xem lại.");
-  if (!it.from.length && it.origin !== "base") out.push(it.origin === "chat" || it.origin === "manual" ? "Bạn tự thêm, chưa có nguồn từ tài liệu." : "Không có trong nguồn đã chọn, AI tự thêm.");
+  if (!it.from.length && it.origin !== "base" && it.origin !== "ref") out.push(it.origin === "chat" || it.origin === "manual" ? "Bạn tự thêm, chưa có nguồn từ tài liệu." : "Không có trong nguồn đã chọn, AI tự thêm.");
   if (!nameKey(it.name)) out.push("Chưa có tên năng lực.");
   checkDef(it.def, R0).filter(noVague).forEach(x => out.push(`Định nghĩa: ${x}`));
   it.l.forEach((t, i) => checkRow(t, LEVELS[i], R0).filter(noVague).forEach(x => out.push(`${LEVELS[i]}: ${x}`)));
@@ -2178,9 +2178,9 @@ const AI_TASKS = {
       tasks: { type: "array", items: { type: "object", required: ["text", "level", "reason"], properties: { text: { type: "string" }, level: { type: "string", enum: ["Level 1", "Level 2", "Level 3", "Chưa rõ"] }, reason: { type: "string" } } } },
       questions: { type: "array", maxItems: "{max}", items: { type: "object", required: ["question", "why"], properties: { question: { type: "string" }, why: { type: "string" }, level: { type: "string" }, sourceLine: { type: "string" } } } } } } },
   draft: { label: "Soạn khung", when: "Bấm Soạn khung",
-    task: "Soạn khung theo frameType trong dữ liệu (Cốt lõi {core} năng lực, Chuyên môn {cm} năng lực) từ nguồn và câu trả lời. Đọc để hiểu công việc thật sự đứng sau câu chữ, đừng đổi từng dòng JD thành một năng lực: gộp các dòng cùng một năng lực, đặt tên theo năng lực (điều người đó phải giỏi), không chép lại tên đầu việc. Mỗi năng lực có basis: “source” khi rút ra từ dòng nguồn hoặc câu trả lời; “platform” khi nguồn KHÔNG viết ra nhưng người ở vị trí này bắt buộc phải có mới làm được việc trong nguồn (ví dụ JD ghi tư vấn bán hàng thì cần giao tiếp và lắng nghe khách hàng). Khung Chuyên môn: có thêm 1–3 năng lực platform, suy từ vị trí, thâm niên và việc trong nguồn; ghi why là việc nào khiến cần năng lực đó, để from rỗng, không trùng coreCompetencies. Khung Cốt lõi: mọi năng lực đều là source. Phần rút từ nguồn chỉ dựa trên nội dung là việc làm, chỉ tiêu, giá trị, định hướng; không tạo năng lực từ tiêu đề mục, thông tin chung, yêu cầu ứng viên (bằng cấp, số năm kinh nghiệm, độ tuổi) hay quyền lợi. Chỉ trả về khung năng lực, không kèm lời dẫn. Mỗi năng lực source ghi các ý nguồn đã dùng (from): chép NGUYÊN VĂN từng dòng trong sources[].lines, không diễn đạt lại, không ghi dòng không có trong nguồn. Level nào nguồn không nói tới thì ghi vào inferredLevels. Không trùng năng lực Cốt lõi đã có. Nếu referenceFrameworks có dữ liệu: đó là khung năng lực cũ người dùng chọn để tham khảo. BẮT BUỘC đọc kỹ, học cách đặt tên, cách viết định nghĩa, động từ và độ chi tiết từng level, kế thừa các năng lực còn phù hợp với nguồn, và để các mục đặc trưng của khung đó xuất hiện rõ trong kết quả (không chép máy móc nếu nguồn mới khác). Năng lực kế thừa từ khung cũ không có dòng nguồn thì để from rỗng.",
+    task: "Soạn khung theo frameType trong dữ liệu (Cốt lõi {core} năng lực, Chuyên môn {cm} năng lực) từ nguồn và câu trả lời. Đọc để hiểu công việc thật sự đứng sau câu chữ, đừng đổi từng dòng JD thành một năng lực: gộp các dòng cùng một năng lực, đặt tên theo năng lực (điều người đó phải giỏi), không chép lại tên đầu việc. Mỗi năng lực có basis: “source” khi rút ra từ dòng nguồn hoặc câu trả lời; “platform” khi nguồn KHÔNG viết ra nhưng người ở vị trí này bắt buộc phải có mới làm được việc trong nguồn (ví dụ JD ghi tư vấn bán hàng thì cần giao tiếp và lắng nghe khách hàng). Khung Chuyên môn: có thêm 1–3 năng lực platform, suy từ vị trí, thâm niên và việc trong nguồn; ghi why là việc nào khiến cần năng lực đó, để from rỗng, không trùng coreCompetencies. Khung Cốt lõi: mọi năng lực đều là source. Phần rút từ nguồn chỉ dựa trên nội dung là việc làm, chỉ tiêu, giá trị, định hướng; không tạo năng lực từ tiêu đề mục, thông tin chung, yêu cầu ứng viên (bằng cấp, số năm kinh nghiệm, độ tuổi) hay quyền lợi. Chỉ trả về khung năng lực, không kèm lời dẫn. Mỗi năng lực source ghi các ý nguồn đã dùng (from): chép NGUYÊN VĂN từng dòng trong sources[].lines, không diễn đạt lại, không ghi dòng không có trong nguồn. Level nào nguồn không nói tới thì ghi vào inferredLevels. Không trùng năng lực Cốt lõi đã có. Nếu referenceFrameworks có dữ liệu: đó là khung năng lực cũ người dùng chọn để tham khảo. BẮT BUỘC đọc kỹ, học cách đặt tên, cách viết định nghĩa, động từ và độ chi tiết từng level, kế thừa các năng lực còn phù hợp với nguồn, và để các mục đặc trưng của khung đó xuất hiện rõ trong kết quả (không chép máy móc nếu nguồn mới khác). Năng lực kế thừa từ khung cũ mà nguồn mới không có dòng tương ứng thì ghi basis “reference”, để from rỗng, và why ghi rõ kế thừa từ khung cũ nào (name trong referenceFrameworks) và phần nào được giữ hoặc sửa. Năng lực vừa có dòng nguồn vừa trùng khung cũ vẫn ghi “source”.",
     schema: { type: "object", required: ["competencies"], properties: { competencies: { type: "array", items: { type: "object", required: ["name", "definition", "levels", "from", "basis"], properties: {
-      basis: { type: "string", enum: ["source", "platform"] }, why: { type: "string" }, name: { type: "string" }, definition: { type: "string" }, levels: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } }, from: { type: "array", items: { type: "string" } }, inferredLevels: { type: "array", items: { type: "string" } } } } } } } },
+      basis: { type: "string", enum: ["source", "platform", "reference"] }, why: { type: "string" }, name: { type: "string" }, definition: { type: "string" }, levels: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } }, from: { type: "array", items: { type: "string" } }, inferredLevels: { type: "array", items: { type: "string" } } } } } } } },
   regen: { label: "Gen lại theo yêu cầu", when: "Bấm Gen lại ở một năng lực",
     task: "Chỉ viết lại phần “part” của năng lực, theo đúng yêu cầu của người dùng (instruction). Dựa trên bản hiện tại (competency) và yêu cầu, tạo ra bản cải thiện KHÁC RÕ RỆT: đổi cách diễn đạt, chọn hành vi hoặc ví dụ cụ thể khác, không được chép lại nguyên văn bản hiện tại. Nếu có previousVersions thì cũng không lặp lại các bản đó. Nếu part là “tên năng lực”: chỉ trả name (ngắn gọn, tối đa 12 từ, không trùng otherNames), không đổi định nghĩa và level. Giữ nguyên các phần khác. Yêu cầu trái luật bắt buộc thì làm theo luật và ghi lý do vào note.",
     schema: { type: "object", properties: { name: { type: "string" }, definition: { type: "string" }, levels: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } }, note: { type: "string" } } } },
@@ -2398,10 +2398,12 @@ function validateDraft(data, f) {
   if (!Array.isArray(list) || !list.length) return "Danh sách competencies rỗng.";
   const errs = [];
   if (f && f.sel.length) {
-    const src = list.filter(c => c.basis !== "platform"), hit = src.filter(c => matchSourceRefs(f, c.from).length).length;
+    const src = list.filter(c => c.basis !== "platform" && c.basis !== "reference"), hit = src.filter(c => matchSourceRefs(f, c.from).length).length;
     if (sourcePayload(f.sel).length && hit < Math.ceil(src.length / 2)) errs.push("Phần lớn from không khớp dòng nào trong sources[].lines; phải chép nguyên văn dòng nguồn.");
   }
   if (f && f.type === "cm" && !list.some(c => c.basis === "platform")) errs.push("Thiếu năng lực nền tảng (basis platform): thêm ít nhất 1 năng lực vị trí này cần mà nguồn không viết ra.");
+  if (f && f.type === "cm" && sourcePayload(f.sel).length && list.filter(c => c.basis === "platform").length > 3) errs.push("Quá nhiều năng lực nền tảng (basis platform): chỉ 1–3, phần còn lại phải rút từ nguồn (source) hoặc kế thừa khung cũ (reference).");
+  if (f && referencePayload(f.sel).length && !list.some(c => c.basis === "reference" || refOrigin(f, String(c.name || "")))) errs.push("Chưa kế thừa năng lực nào từ referenceFrameworks: chọn ít nhất 1 năng lực của khung cũ còn phù hợp, giữ tên và cách viết, ghi basis reference.");
   if (f && list.length < TYPES[f.type].range[0]) errs.push(`Mới có ${list.length} năng lực, cần ít nhất ${TYPES[f.type].range[0]}.`);
   list.forEach((c, idx) => {
     const fake = { name: String(c.name || ""), def: String(c.definition || ""), l: Array.isArray(c.levels) ? c.levels.map(x => String(x || "")) : ["", "", ""] };
@@ -2432,6 +2434,13 @@ function cleanDef(t) {
   if (at > 0 && at <= 6) d = d.slice(at);
   return d ? d[0].toLocaleUpperCase("vi") + d.slice(1) : d;
 }
+/* AI hay gắn nhãn "nền tảng" cho năng lực lấy từ khung cũ: đối chiếu tên với khung cũ đã chọn để nói đúng nguồn */
+function refOrigin(f, name) {
+  const toks = akey(name).split(/\s+/).filter(w => w.length > 1); if (toks.length < 2) return "";
+  const hay = referencePayload(f.sel).flatMap(r => r.competencies ? r.competencies.map(c => ({ from: r.name, t: akey(`${c.name} ${c.definition}`) })) : (r.lines || []).map(t => ({ from: r.name, t: akey(t) })));
+  for (const h of hay) { const hit = toks.filter(w => h.t.split(/\s+/).includes(w)).length; if (hit >= 2 && hit >= Math.ceil(toks.length * 0.6)) return h.from; }
+  return "";
+}
 function mapAICompetencies(f, list) {
   const items = [];
   list.forEach(c => {
@@ -2439,9 +2448,10 @@ function mapAICompetencies(f, list) {
     const def = cleanDef(c.definition);
     const lv = Array.isArray(c.levels) ? [0, 1, 2].map(i => cleanLevel(c.levels[i])) : ["", "", ""];
     if (!name && !def) return;
-    const refs = c.basis === "platform" ? [] : matchSourceRefs(f, c.from);
-    const it = makeItem({ name, def, l: lv }, refs, c.basis === "platform" && f.type === "cm" ? "base" : refs.length ? "doc" : "ai");
+    const refs = c.basis === "platform" || c.basis === "reference" ? [] : matchSourceRefs(f, c.from);
+    const it = makeItem({ name, def, l: lv }, refs, c.basis === "reference" ? "ref" : c.basis === "platform" && f.type === "cm" ? "base" : refs.length ? "doc" : "ai");
     if (c.why) it.why = String(c.why).trim();
+    if (c.basis !== "source" || !refs.length) { const rf = it.origin === "doc" ? "" : refOrigin(f, name); if (rf) { it.origin = "ref"; it.why = it.why && /khung cũ|kế thừa/i.test(it.why) ? it.why : `Kế thừa từ khung cũ “${rf}”. ${it.why || ""}`.trim(); } }
     if (Array.isArray(c.inferredLevels) && c.inferredLevels.length) it.inferred = c.inferredLevels.filter(x => LEVELS.includes(x));
     items.push(it);
   });
@@ -2789,7 +2799,7 @@ function planView(type, F0, P, stale, busy, used, an) {
     return `<div class="ci plan-${it.st}"><div class="ci-h"><button type="button" class="ci-t" data-act="plan-open" data-a="${it.id}" aria-expanded="${open}">${ic("chev", "chev")}<span><span class="nm">${i + 1}. ${esc(it.name || "(chưa có tên)")}</span><span class="ci-meta">${basisTag(it)}${hasEmpty(it) ? '<span class="tag t-red">Còn ô trống</span>' : ""}</span></span></button>
       <span class="ci-a row"><span class="seg" role="group" aria-label="Xử lý “${esc(it.name)}”">${PLAN_ST.map(([k, l]) => btn("plan-st", l, `${it.id}|${k}`, "", `aria-pressed="${it.st === k}"`)).join("")}</span></span></div>
       ${it.st === "unsure" ? `<p class="small planhint">Vẫn vào khung nhưng gắn cờ. Bạn phải xem lại ở Bước 3 thì mới lưu được.</p>` : it.st === "out" ? `<p class="small planhint">Không vào khung, không vào file xuất. Ở Bước 3 vẫn lấy lại được trong mục “Đã bỏ”.</p>` : ""}
-      ${open ? `<div class="ci-b">${it.origin === "base" && it.why ? `<p class="small muted" style="margin:0 0 8px">Vì sao AI đề xuất: ${esc(it.why)}</p>` : ""}${ta("name", "Tên")}${ta("def", "Định nghĩa")}${LEVELS.map((l, j) => ta(`l${j}`, l)).join("")}${it.from.length ? `<div class="lvf"><div class="lab">Lấy từ</div><ul class="srcl">${it.from.map(x => `<li>${esc(x.text)} <span class="muted">· ${esc(srcName(x.doc))}</span></li>`).join("")}</ul></div>` : ""}</div>` : ""}</div>`;
+      ${open ? `<div class="ci-b">${(it.origin === "base" || it.origin === "ref") && it.why ? `<p class="small muted" style="margin:0 0 8px">Vì sao AI đề xuất: ${esc(it.why)}</p>` : ""}${ta("name", "Tên")}${ta("def", "Định nghĩa")}${LEVELS.map((l, j) => ta(`l${j}`, l)).join("")}${it.from.length ? `<div class="lvf"><div class="lab">Lấy từ</div><ul class="srcl">${it.from.map(x => `<li>${esc(x.text)} <span class="muted">· ${esc(srcName(x.doc))}</span></li>`).join("")}</ul></div>` : ""}</div>` : ""}</div>`;
   };
   return `<div class="row between"><h2 class="h2">2. Năng lực dự kiến <span class="tag">${P.items.length}</span></h2>${plans.length > 1 ? `<span class="seg" role="group" aria-label="Các lần soạn">${plans.map(x => btn("plan-v", `Lần ${x.v}`, x.v, "", `aria-pressed="${x.v === P.v}" title="Soạn lúc ${esc(x.at)}"`)).join("")}</span>` : ""}</div>
     <p class="small muted" style="margin:0 0 10px">Bấm tên để xem và sửa 3 level.${plans.length > 1 ? " Các lần soạn trước vẫn còn, bấm “Lần …” để quay lại." : ""}${n("unsure") || n("out") ? ` Đưa vào ${n("in")}, chưa rõ ${n("unsure")}, bỏ ${n("out")}.` : ""}</p>
@@ -3122,7 +3132,7 @@ function itemView(f, it, i) {
         <div class="row ftools">${btn("regen-open", `${ic("refresh")}Gen lại tên`, `${it.id}|name`, "linkbtn")}${it.prev.name !== undefined ? btn("undo", `${ic("left")}Bản trước`, `${it.id}|name`, "linkbtn") : ""}</div></div></div>
       ${field("def", "Định nghĩa", "")}
       ${LEVELS.map((l, j) => field(`l${j}`, l, `${esc(lvShort(l))}${judged && thin.includes(l) ? `<span class="tag t-yellow" title="Tài liệu chưa nói tới mức này">AI suy ra</span>` : ""}`)).join("")}
-      ${it.unsure ? `<div class="row" style="margin:6px 0">${btn("clear", `${ic("check")}Đã rõ, bỏ đánh dấu`, it.id, "btn btn-sm")}</div>` : ""}${it.origin === "base" && it.why ? `<div class="lvf"><div class="lab">Vì sao có</div><p class="small muted">${esc(it.why)}</p></div>` : ""}
+      ${it.unsure ? `<div class="row" style="margin:6px 0">${btn("clear", `${ic("check")}Đã rõ, bỏ đánh dấu`, it.id, "btn btn-sm")}</div>` : ""}${(it.origin === "base" || it.origin === "ref") && it.why ? `<div class="lvf"><div class="lab">Vì sao có</div><p class="small muted">${esc(it.why)}</p></div>` : ""}
       ${it.from.length ? `<div class="lvf"><div class="lab">Lấy từ</div><ul class="srcl">${it.from.map(x => `<li>${esc(x.text)} <span class="muted">· ${esc(srcName(x.doc))}</span></li>`).join("")}</ul></div>` : ""}
       ${vg.length ? `<div class="reason"><b>Từ mơ hồ không được có trong khung, phải sửa</b><ul>${vg.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       ${fl.length ? `<div class="reason"><b>Cần sửa, hoặc ghi lý do để giữ nguyên</b><ul>${fl.map(x => `<li>${esc(x)}</li>`).join("")}</ul><div class="why-f"><input class="in-t ${R.whyErr === it.id ? "bad" : ""}" type="text" data-f="acc-why" data-a="${it.id}" data-enter="accept" value="${esc(it.accWhy)}" placeholder="Lý do giữ nguyên" aria-label="Lý do giữ nguyên">${btn("accept", "Giữ nguyên", it.id, "btn btn-sm", hasEmpty(it) ? "disabled" : "")}</div>${R.whyErr === it.id ? `<div class="errt">${ic("warn")}Ghi lý do trước.</div>` : ""}</div>` : ""}
