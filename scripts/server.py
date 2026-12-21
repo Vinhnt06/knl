@@ -15,6 +15,7 @@ import os
 import re
 import socket
 import sys
+import threading
 import time
 import secrets
 import urllib.error
@@ -319,6 +320,15 @@ def _schema_instruction(system_text: str, schema: dict[str, Any] | None) -> str:
     )
 
 
+# Nhiệt độ lấy mẫu theo việc: soạn khung giữ thấp để ổn định, gen lại phải đủ cao để ra bản khác
+_TASK_TEMP = {"regen": 0.95, "more": 0.7, "term": 0.2}
+_CTX = threading.local()
+
+
+def current_temperature() -> float:
+    return getattr(_CTX, "temperature", 0.3)
+
+
 def _call_gemini(
     model: str,
     system_text: str,
@@ -329,7 +339,7 @@ def _call_gemini(
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     gen_cfg: dict[str, Any] = {
-        "temperature": 0.3,
+        "temperature": current_temperature(),
         "responseMimeType": "application/json",
     }
     if schema:
@@ -376,7 +386,7 @@ def _call_openai_compat(
     sys_prompt = _schema_instruction(system_text, schema)
     payload: dict[str, Any] = {
         "model": model,
-        "temperature": 0.3,
+        "temperature": current_temperature(),
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": sys_prompt},
@@ -421,7 +431,7 @@ def _call_ollama(
             {"role": "system", "content": _schema_instruction(system_text, schema)},
             {"role": "user", "content": user_payload},
         ],
-        "options": {"temperature": 0.3},
+        "options": {"temperature": current_temperature()},
     }
     res = _http_post_json(url, {"Content-Type": "application/json"}, payload, timeout=timeout)
     content = (res.get("message") or {}).get("content") or ""
@@ -460,6 +470,22 @@ def call_provider(
     raise ProviderError(400, f"Unknown provider: {provider_id}")
 
 
+def log_ai_sources(task: str, user_input: Any, username: str) -> None:
+    """In ra nguồn nào thật sự được gửi cho AI (tên, số ý, số ký tự) để đối chiếu khi kết quả lạ."""
+    try:
+        if not isinstance(user_input, dict):
+            return
+        parts = []
+        for key in ("sources", "referenceFrameworks"):
+            for src in user_input.get(key) or []:
+                items = src.get("lines") or src.get("competencies") or []
+                chars = len(json.dumps(items, ensure_ascii=False))
+                parts.append(f"{key[:3]}:{str(src.get('name', '?'))[:40]}({len(items)} mục, {chars} ký tự)")
+        print(f"[AI] {task} bởi {username}: " + ("; ".join(parts) or "không có nguồn"), flush=True)
+    except Exception:  # noqa: BLE001 - log không được làm hỏng việc gọi AI
+        pass
+
+
 def run_ai_task(
     task: str,
     system_text: str,
@@ -483,6 +509,7 @@ def run_ai_task(
         else json.dumps(user_input, ensure_ascii=False, indent=2)
     )
     invoke = caller or call_provider
+    _CTX.temperature = _TASK_TEMP.get(task, 0.3)
     tried: list[dict[str, Any]] = []
 
     now = time.time()
@@ -886,6 +913,7 @@ class KNLHandler(SimpleHTTPRequestHandler):
             if not system_text:
                 raise AuthError(400, "Missing system prompt")
             schema = body.get("schema")
+            log_ai_sources(task, body.get("input"), user["username"])
             data, meta = run_ai_task(
                 task=task,
                 system_text=system_text,
