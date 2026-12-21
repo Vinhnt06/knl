@@ -218,3 +218,13 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - **Gen lại theo ô:** thêm phần **Tên năng lực** (chỉ đổi tên, giữ định nghĩa và 3 level; kiểm tra không trùng tên, không mơ hồ), định nghĩa, từng Level. AI bị bắt buộc trả đúng trường của phần đó (trước đây có lúc trả thiếu rồi coi như không đổi). Xong có thông báo nhỏ và tô sáng chỗ vừa đổi 4 giây.
   - **Chỉnh sửa cả khung bằng AI:** nhập một yêu cầu cho cả khung, AI chỉ trả những năng lực thật sự sửa; hiện so sánh cũ/mới, tích chọn từng năng lực rồi mới **Áp dụng** (tác vụ `frameedit`).
   - **Tên tài liệu chuẩn:** tải lên phải có Loại, Vị trí/Bộ phận và **Năm/phiên bản**; tên tự ghép `[JD] - Nhân viên bán hàng - 2026`. Trùng thì thêm tên file gốc. Tên file gốc và ghi chú ngắn được lưu kèm, không dùng làm tên.
+- **P1 lượt 3: giao diện (2026-12-21):**
+  - **Nguồn:** mỗi tài liệu có **Xem nội dung** và **Tải bản đã đọc (.txt)** (hệ thống chỉ giữ phần chữ đã đọc, không giữ file gốc). File vừa chọn có **Xem trước**, báo "File có N dòng, đọc được M dòng" và cảnh báo khi bỏ hơn 40%. PDF có khung cảnh báo rõ ngay ở ô tải lên.
+  - **Bỏ "Đổi nguồn":** thay bằng khung **Nguồn đã dùng để tạo khung**, chỉ xem (bấm tên nguồn để xem nội dung). Muốn nguồn khác thì tạo khung mới.
+  - **Bước 2 đổi thứ tự:** trả lời câu AI hỏi thêm trước, bảng "AI xếp level thế nào" sau. Màn soát khung mở sẵn dạng từng năng lực gập mở, có dải **Tổng quan** bấm vào nhảy tới năng lực.
+  - **Quay lại:** bấm các bước 1, 2 trên thanh bước (hoặc nút **Xem lại nguồn**) để xem lại lựa chọn và câu trả lời đã dùng, rồi **Quay lại khung đang soạn**. Không mất chỉnh sửa nào.
+  - **Gen lại tại chỗ:** hộp gen lại và Lịch sử hiện ngay dưới năng lực đang sửa (cả dạng bảng), có nội dung hiện tại để đối chiếu, không nhảy trang, và không tự chuyển chế độ xem. Xong có thông báo và tô sáng.
+  - **Lá cờ:** nút "Cần xem" hiện lý do và cách xử lý khi bấm hoặc rê chuột.
+  - **Hướng dẫn ban đầu:** hộp hiện lần đầu, mở lại bằng dấu **?** ở đầu trang.
+  - **Khung của tôi / Khung tham khảo chung:** hai tab; khung Cốt lõi và khung người khác nằm ở tab tham khảo.
+  - **Chưa làm:** đánh dấu "Chưa rõ" từng ô, và nhãn nguồn `[Từ tài liệu nguồn]` / `[Đề xuất nền tảng theo vị trí]` (mục 2.5, phần nâng cấp lệnh AI, user dặn tạm chưa sửa khung AI).
