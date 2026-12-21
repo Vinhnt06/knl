@@ -2156,7 +2156,7 @@ function download(f, v, withCore, fmt = "xlsx") {
     document.body.appendChild(fr);
   }
 }
-const dlBar = (f, v, sm) => `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="small muted">Tải về dạng:</span>${FORMATS.map(([k, n], i) => btn("dl", `${i === 0 ? ic("download") : ""}${n}`, `${f.id}|${v.v}|${k}`, `btn btn-sm ${i === 0 ? "btn-p" : ""}`)).join("")}${f.type !== "core" && coreSnap() ? `<label class="chk"><input type="checkbox" data-f="dl-core" ${R.dlCore ? "checked" : ""}><span>Kèm khung Cốt lõi</span></label>` : ""}</div>`;
+const dlBar = (f, v, sm) => `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${btn("dl", `${ic("download")}${FORMATS[0][1]}`, `${f.id}|${v.v}|${FORMATS[0][0]}`, "btn btn-sm btn-p")}<select class="in-t" style="width:auto" data-f="dl-other" data-a="${f.id}|${v.v}" aria-label="Tải dạng khác"><option value="">Dạng khác…</option>${FORMATS.slice(1).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>${f.type !== "core" && coreSnap() ? `<label class="chk"><input type="checkbox" data-f="dl-core" ${R.dlCore ? "checked" : ""}><span>Kèm khung Cốt lõi</span></label>` : ""}</div>`;
 
 /* =====================================================================
    LỆNH CHO AI THẬT (Gemini, qua máy chủ trung gian)
@@ -2777,7 +2777,7 @@ function planView(type, F0, P, stale, busy, used, an) {
   return `<div class="row between"><h2 class="h2">2. Năng lực dự kiến <span class="tag">${P.items.length}</span></h2>${plans.length > 1 ? `<span class="seg" role="group" aria-label="Các lần soạn">${plans.map(x => btn("plan-v", `Lần ${x.v}`, x.v, "", `aria-pressed="${x.v === P.v}" title="Soạn lúc ${esc(x.at)}"`)).join("")}</span>` : ""}</div>
     <p class="small muted" style="margin:0 0 10px">Bấm tên để xem và sửa 3 level.${plans.length > 1 ? " Các lần soạn trước vẫn còn, bấm “Lần …” để quay lại." : ""}${n("unsure") || n("out") ? ` Đưa vào ${n("in")}, chưa rõ ${n("unsure")}, bỏ ${n("out")}.` : ""}</p>
     <div class="clist">${P.items.map(row).join("")}</div>
-    <div class="row" style="margin-top:10px">${btn("plan-add", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}${btn("plan-all", P.items.every(i => (R.planOpen || {})[i.id]) ? "Thu gọn tất cả" : "Mở tất cả", "", "btn btn-sm btn-q")}</div>`;
+    <div class="row" style="margin-top:10px">${btn("plan-add", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}</div>`;
 }
 function stepAnalyze(type) {
   const F0 = S.forms[type], core = type === "core", an = analysis(type, F0, selection()), used = an.questions.filter(q => answerOk(F0.answers[q.id])).length, grp = core ? "ql" : groupOf(F0), P = curPlan(F0), stale = P && P.sig !== planSig(type, F0, selection()), busy = R.planning === type;
@@ -2803,7 +2803,7 @@ function stepAnalyze(type) {
     ${R.open.tasks ? `<div style="margin-top:10px">${toggle("crit", "Cách AI phân biệt 3 level")}${R.open.crit ? criteriaView(grp) : ""}${core ? values : an.tasks.length ? columns : `<p class="small muted">Chưa chọn JD nên chưa có việc nào để xếp.</p>`}</div>` : ""}</div>
     <hr class="hr"><div id="plan" style="scroll-margin-top:70px">${planView(type, F0, P, stale, busy, used, an)}</div>
     ${R.createErr ? `<div class="errt" role="alert" style="margin:12px 0">${ic("warn")}${esc(R.createErr)}</div>` : ""}
-    <div class="unav stick">${btn("step", `${ic("left")}Chọn lại nguồn`, "0")}<span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : !P ? (used ? `Sẽ dùng ${used} câu trả lời.` : an.questions.length ? "Chưa trả lời câu nào, AI sẽ tự suy ra." : "") : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !P.items.some(i => i.st !== "out") ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy ? "disabled" : "")}</div>
+    <div class="unav stick"><span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : !P ? (used ? `Sẽ dùng ${used} câu trả lời.` : an.questions.length ? "Chưa trả lời câu nào, AI sẽ tự suy ra." : "") : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !P.items.some(i => i.st !== "out") ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy ? "disabled" : "")}</div>
   </section>`;
 }
 function moreView(f) {
@@ -2963,8 +2963,8 @@ function stepEdit(f) {
       <div class="bd">
         ${f.chat.length ? `<div class="aimsg">${note("n-blue", "cpu", "", `<p>${esc(f.chat[f.chat.length - 1].text)}</p>`)}</div>` : ""}
         <div class="ovw"><b class="small strong">Tổng quan ${f.items.length} năng lực</b><div class="chips">${f.items.map((it, i) => `<button type="button" class="chip ${flagReasons(f, it).length ? "bad" : ""}" data-act="goto" data-a="${it.id}">${i + 1}. ${esc(it.name || "(chưa có tên)")}${flagReasons(f, it).length ? ` ${ic("flag")}` : ""}</button>`).join("")}</div></div>
-        <div class="tbar"><b class="strong">Khung năng lực của bạn: ${f.items.length} năng lực</b><div class="seg">${btn("board", "Bảng 6 cột", "table", "", `aria-pressed="${R.board === "table"}"`)}${btn("board", "Chỉnh sửa", "edit", "", `aria-pressed="${R.board === "edit"}"`)}</div><span class="grow"></span>${R.board === "edit" ? btn("open-all", f.items.every(i => R.open[i.id]) ? "Thu gọn" : "Mở tất cả", "", "btn btn-sm btn-q") : ""}${btn("fh-open", `${ic("clock")}Lịch sử cả khung${(f.fhist || []).length > 1 ? ` (${f.fhist.length})` : ""}`, "", "btn btn-sm", `aria-expanded="${!!R.fhist}"`)}${btn("fe-open", `${ic("cpu")}Sửa cả khung bằng AI`, "", "btn btn-sm", `aria-expanded="${!!R.fe}"`)}${btn("more", `${ic("cpu")}Gen thêm`, "", "btn btn-sm", `aria-expanded="${R.more}"`)}${btn("item-new", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}</div>
-        ${f.items.length < TYPES[f.type].range[0] && !R.more ? `<div style="margin-bottom:12px">${note("n-yellow", "warn", "", `<p>Khung mới có ${f.items.length} năng lực, nên từ ${TYPES[f.type].range[0]}. ${btn("more", "Gen thêm năng lực", "", "linkbtn")}</p>`)}</div>` : ""}
+        <div class="tbar"><b class="strong">Khung năng lực của bạn: ${f.items.length} năng lực</b><div class="seg">${btn("board", "Bảng 6 cột", "table", "", `aria-pressed="${R.board === "table"}"`)}${btn("board", "Chỉnh sửa", "edit", "", `aria-pressed="${R.board === "edit"}"`)}</div><span class="grow"></span>${R.board === "edit" ? btn("open-all", f.items.every(i => R.open[i.id]) ? "Thu gọn" : "Mở tất cả", "", "btn btn-sm btn-q") : ""}${(f.fhist || []).length > 1 ? btn("fh-open", `${ic("clock")}Lịch sử cả khung (${f.fhist.length})`, "", "btn btn-sm", `aria-expanded="${!!R.fhist}"`) : ""}${btn("fe-open", `${ic("cpu")}Sửa cả khung bằng AI`, "", "btn btn-sm", `aria-expanded="${!!R.fe}"`)}${btn("more", `${ic("cpu")}Gen thêm`, "", "btn btn-sm", `aria-expanded="${R.more}"`)}${btn("item-new", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}</div>
+        ${f.items.length < TYPES[f.type].range[0] && !R.more ? `<div style="margin-bottom:12px">${note("n-yellow", "warn", "", `<p>Khung mới có ${f.items.length} năng lực, nên từ ${TYPES[f.type].range[0]}. Bấm “Gen thêm” ở trên để AI đề xuất.</p>`)}</div>` : ""}
         ${R.more ? moreView(f) : ""}
         ${R.fhist && (f.fhist || []).length ? frameHistBox(f) : ""}
         ${R.fe ? frameEditBox(f) : ""}
@@ -2973,7 +2973,7 @@ function stepEdit(f) {
         <h2 class="h3" id="check-area" style="margin:28px 0 4px">Kiểm tra trước khi lưu</h2><p class="small muted" style="margin:0 0 10px">Phần này không nằm trong file xuất. Hệ thống soát xem khung có trùng ý và có bỏ sót câu nào trong tài liệu không.</p>
         ${meceView(f, p, g)}
       </div>
-    <div class="unav stick"><span class="hint">${bl.length ? `Còn ${bl.length} việc trước khi lưu được. ${btn("see-check", "Xem", "", "linkbtn")}` : "Sẵn sàng lưu."}</span>${btn("step", `${ic("left")}Xem lại nguồn`, "0", "btn btn-q")}${btn("step", `Tiếp: Lưu ${ic("right")}`, "3", "btn btn-p")}</div>
+    <div class="unav stick"><span class="hint">${bl.length ? `Còn ${bl.length} việc trước khi lưu được. ${btn("see-check", "Xem", "", "linkbtn")}` : "Sẵn sàng lưu."}</span>${btn("step", `Tiếp: Lưu ${ic("right")}`, "3", "btn btn-p")}</div>
   </div></div>`;
 }
 /* Nguồn đã dùng để tạo khung: chỉ để xem, không đổi giữa chừng. Muốn nguồn khác thì tạo khung mới */
@@ -3091,7 +3091,7 @@ function itemView(f, it, i) {
       ${fd[0] === "l" ? verbLine(val, LEVELS[+fd.slice(1)]) : ""}</div></div>`;
   };
   return `<div class="ci ${fl.length || clash || vg.length ? "fl" : ""} ${hlc(it.id)}">
-    <div class="ci-h"><button type="button" class="ci-t" data-act="open" data-a="${it.id}" aria-expanded="${open}">${ic("chev", "chev")}<span><span class="nm">${i + 1}. ${esc(it.name || "(chưa có tên)")}</span><span class="ci-meta">${basisTag(it)}${fl.length ? `<span class="tag t-red" title="${esc(flagTipText(f, it))}">${ic("flag")}${fl.length} cờ</span>` : ""}${clash ? `<span class="tag t-red">Trùng tên</span>` : ""}${vg.length ? `<span class="tag t-red">Từ mơ hồ</span>` : ""}${it.acc && !fl.length ? `<span class="tag t-yellow">Giữ có lý do</span>` : ""}</span></span></button>
+    <div class="ci-h"><button type="button" class="ci-t" data-act="open" data-a="${it.id}" aria-expanded="${open}">${ic("chev", "chev")}<span><span class="nm">${i + 1}. ${esc(it.name || "(chưa có tên)")}</span><span class="ci-meta">${basisTag(it)}${clash ? `<span class="tag t-red">Trùng tên</span>` : ""}${vg.length ? `<span class="tag t-red">Từ mơ hồ</span>` : ""}${it.acc && !fl.length ? `<span class="tag t-yellow">Giữ có lý do</span>` : ""}</span></span></button>
       <span class="ci-a row">${fl.length || clash || vg.length ? flagBtn(f, it, "btn btn-sm") : ""}${(it.hist || []).length > 1 ? btn("hist-open", `${ic("clock")}Lịch sử (${it.hist.length})`, it.id, "btn btn-sm") : ""}${btn("regen-open", `${ic("refresh")}Gen lại`, `${it.id}|all`, "btn btn-sm")}${btn("item-del", ic("trash"), it.id, "icon-btn", `aria-label="Bỏ ${esc(it.name)}"`)}</span></div>
     ${flagPanel(f, it)}${R.regen && R.regen.id === it.id && R.board === "edit" ? regenBox(f, it) : ""}${R.hist && R.hist.id === it.id && R.board === "edit" ? histBox(f, it) : ""}
     ${clash ? `<div class="clash">${note("n-red", "warn", "", `<p>${esc(clash.msg)}</p>${clash.other ? `<div class="row" style="margin-top:8px">${btn("take-other", "Lấy nội dung bên kia", it.id, "btn btn-sm")}${btn("push-other", R.arm === `push:${it.id}` ? "Bấm lần nữa: khung kia sẽ có bản mới" : "Dùng nội dung này cho cả hai", it.id, "btn btn-sm", hasEmpty(it) ? "disabled" : "")}</div>` : ""}`)}</div>` : ""}
@@ -3123,7 +3123,7 @@ function stepSave(f) {
       <div class="saved pop"><span class="stamp">${ic("seal")}Đã lưu phiên bản v${v.v}</span><span class="small muted">${fmtStamp(v.at)}</span></div>
       <div style="margin:14px 0">${dlBar(f, v)}</div><div class="row" style="margin:14px 0">${btn("view", `${ic("clock")}Xem lịch sử`, f.id)}${f.type === "cm" ? btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn khác`) : ""}</div>
       ${tableView(v.snap)}
-      <div class="unav stick">${btn("step", `${ic("left")}Sửa tiếp`, "2")}<span class="hint">Sửa rồi lưu sẽ thành phiên bản mới, bản cũ vẫn còn.</span></div></div></div>`;
+      <p class="small muted">Muốn sửa tiếp thì bấm bước “Soạn &amp; chỉnh” ở trên. Sửa rồi lưu sẽ thành phiên bản mới, bản cũ vẫn còn.</p></div></div>`;
   }
   const snap = snapshotOf(f); snap.items.forEach(i => { i.code = S.codes[`${f.type === "core" ? "core" : "x"}|${nameKey(i.name)}`] || ""; }); snap.dauChi = S.cfg.dauChi;
   return `${backLine(f)}${stepper(STEPS, 3, i => i !== 3)}
@@ -3133,7 +3133,7 @@ function stepSave(f) {
     ${bl.length ? `<div class="reason"><b>Còn ${bl.length} việc trước khi lưu được</b><ul>${bl.map(b => `<li>${esc(b.msg)} ${btn("goto", "Xem", b.id || "", "linkbtn")}</li>`).join("")}</ul>${openGaps(f).length ? `<p class="small" style="margin:10px 0 0"><b>Còn ${openGaps(f).length} ý trong tài liệu chưa có trong khung. Bạn muốn gen tiếp không?</b></p><div class="row" style="margin-top:8px">${btn("gap-gen", `${ic("cpu")}Gen tiếp từ các ý này`, "", "btn btn-sm btn-p")}${btn("gap-skip-all", R.arm === "skipall" ? `Bấm lần nữa: bỏ qua cả ${openGaps(f).length} câu` : `Bỏ qua tất cả ${openGaps(f).length} câu chưa dùng`, "", `btn btn-sm ${R.arm === "skipall" ? "btn-danger" : ""}`)}</div>` : ""}</div>` : note("n-green", "check", "Không còn trùng, sót hay cờ. Lưu được.")}
     ${wn.length ? `<details class="warns"><summary>Nhắc thêm, không chặn lưu (${wn.length})</summary><ul class="qa">${wn.map(x => `<li>${ic("info", "wa")}<span>${esc(x)}</span></li>`).join("")}</ul></details>` : ""}
     <h3 class="h3" style="margin-top:16px">File sẽ trông thế này</h3>${f.items.length ? tableView(snap) : `<p class="small muted">Chưa có năng lực.</p>`}
-    <div class="unav stick">${btn("step", `${ic("left")}Quay lại chỉnh`, "2")}<span class="hint">Mã năng lực được cấp khi lưu.</span>${btn("save", `${ic("check")}Lưu phiên bản v${next}`, "", "btn btn-p", bl.length ? "disabled" : "")}</div></div></div>`;
+    <div class="unav stick"><span class="hint">Mã năng lực được cấp khi lưu.</span>${btn("save", `${ic("check")}Lưu phiên bản v${next}`, "", "btn btn-p", bl.length ? "disabled" : "")}</div></div></div>`;
 }
 
 /* =====================================================================
@@ -3440,7 +3440,6 @@ const ACT = {
   "plan-run"() { const t = S.ui.sec; if (!TYPES[t] || cur()) return; if (!aiActive()) { R.createErr = "Chưa nối AI nên chưa soạn được. Báo quản trị viên kiểm tra khóa AI trên máy chủ."; return render(); } runPlan(t); },
   "plan-use"() { if (TYPES[S.ui.sec] && !cur()) createFromPlan(S.ui.sec); },
   "plan-open"(id) { R.planOpen = R.planOpen || {}; R.planOpen[id] = !R.planOpen[id]; render(); },
-  "plan-all"() { const P = curPlan(form()); if (!P) return; const all = P.items.every(i => (R.planOpen || {})[i.id]); R.planOpen = Object.fromEntries(P.items.map(i => [i.id, !all])); render(); },
   "plan-st"(a) { const [id, k] = split(a), it = planItem(id); if (it) it.st = k; render(); },
   "plan-v"(v) { form().planV = +v; R.planOpen = {}; render(); },
   "plan-add"() { const P = curPlan(form()); if (!P) return; const it = makeItem({ name: "", def: "", l: ["", "", ""] }, [], "manual"); it.st = "in"; P.items.push(it); R.planOpen = { ...(R.planOpen || {}), [it.id]: true }; render(); const el = document.querySelector(`[data-f="plan-item"][data-a="${it.id}|name"]`); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } },
@@ -3646,7 +3645,7 @@ const F = {
   "a-adj": v => { S.cfg.rules.adj = parseFloat(v) || DEFAULT_RULES.adj; }, "a-defp": v => { S.cfg.rules.defPrefix = v; }, "a-sbtext": v => { R.a.sbText = v; },
   "a-gnewterm": v => { R.a.gTerm = v; }, "a-gnewmean": v => { R.a.gMean = v; },
   "a-gterm": (v, id) => { const g = gl(id); if (g) g.term = v; }, "a-gmean": (v, id) => { const g = gl(id); if (g) g.meaning = v; },
-  "sug-mean": (v, k) => { R.a.sugMean = R.a.sugMean || {}; R.a.sugMean[k] = v; }, "ai-on": v => { R.ai.enabled = v; }, "dl-core": v => { R.dlCore = v; }, "ai-provider": v => { R.ai.provider = v || "auto"; }
+  "sug-mean": (v, k) => { R.a.sugMean = R.a.sugMean || {}; R.a.sugMean[k] = v; }, "ai-on": v => { R.ai.enabled = v; }, "dl-core": v => { R.dlCore = v; }, "dl-other": (v, a) => { if (v) { ACT.dl(`${a}|${v}`); render(); } }, "ai-provider": v => { R.ai.provider = v || "auto"; }
 };
 /* Chọn một hoặc nhiều file: đọc ngay trên máy. Khi tải bản mới thì nội dung vào thẳng ô chữ */
 async function readFiles(list) {
