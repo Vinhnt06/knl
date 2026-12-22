@@ -276,5 +276,12 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - Trang **Đề xuất từ nguồn** chia ba tab Động từ, Từ mơ hồ, Thuật ngữ. Phía trên ghi AI đã đọc bao nhiêu tài liệu, có nút đọc nốt phần còn lại và bảng từng tài liệu ra được từ gì.
   - Chỉ nhận từ thật sự có trong tài liệu và chưa có trong quy tắc. Quản trị viên bấm "Đưa vào quy tắc" thì mới có tác dụng.
   - Tài liệu có vị trí thì động từ vào đúng nhóm Quản lý hoặc Nhân viên; tài liệu chung thì vào cả hai.
-  - Kết quả lưu ở `doc.scan` (kèm số bản). Tải bản mới thì AI đọc lại. Máy chủ không gửi phần này cho người dùng (`filter_state`) và không cho họ sửa (`_merge_docs`).
+  - Kết quả lưu ở `doc.scan` (kèm số bản). Đã đọc thì không đọc lại; tải bản mới thì AI chỉ đọc câu chưa từng đọc (`readBefore`), không có câu mới thì không gọi AI. Máy chủ không gửi phần này cho người dùng (`filter_state`) và không cho họ sửa (`_merge_docs`).
   - Tài liệu người dùng tải lên và tài liệu cũ thì không tự đọc: quản trị viên bấm "Nhờ AI đọc … tài liệu". Chưa đọc thì trang Đề xuất từ nguồn tạm dò theo danh sách có sẵn.
+- **Không gọi AI lại khi đã có kết quả (2026-12-22):** xem, đóng mở, đổi trang không bao giờ gọi AI. Kết quả cất ở `S.aiLog` (theo người dùng, trên máy đó, 8 kết quả gần nhất mỗi việc).
+  - **Phân tích ở Bước 2:** đổi nguồn hoặc vị trí rồi đổi lại thì dùng kết quả cũ. Quy tắc AI đổi thì phân tích lại.
+  - **Danh sách dự kiến:** chưa đổi gì mà bấm "Soạn lại danh sách" thì phải bấm lần nữa mới gọi AI.
+  - **Gen thêm:** mở lại thì hiện gợi ý cũ. Muốn gợi ý mới thì bấm "Gợi ý khác", AI không lặp tên đã gợi ý.
+  - **Bản rút gọn:** đã có và đúng bản tài liệu thì không có nút rút gọn lại; xóa hết chữ trong ô thì nút hiện lại.
+  - Tài liệu dài đọc nhiều phần, lỗi giữa chừng thì lần sau chỉ đọc phần còn thiếu (khi chưa tải lại trang).
+- **Nhãn màu (2026-12-22):** chỉ dùng khi có việc cần để ý (chưa đọc, thiếu, lỗi, đang chạy). Thông tin bình thường viết chữ xám.
