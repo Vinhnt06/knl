@@ -301,7 +301,8 @@ def reset_password(username: str) -> str:
     return pw
 
 
-def change_password(username: str, old: str, new: str) -> None:
+def change_password(username: str, old: str, new: str, keep_token: str | None = None) -> None:
+    """Đổi mật khẩu; mọi phiên khác của tài khoản này bị thoát, chỉ giữ phiên đang dùng."""
     with _lock:
         users = _load_users()
         rec = users.get(username)
@@ -313,6 +314,7 @@ def change_password(username: str, old: str, new: str) -> None:
         rec.update(hash_password(new))
         rec["mustChange"] = False
         _save_users(users)
+        drop_sessions(username, keep_token)
 
 
 def bootstrap_admin() -> str | None:
@@ -403,10 +405,11 @@ def logout(token: str | None) -> None:
             _persist_sessions()
 
 
-def drop_sessions(username: str) -> None:
+def drop_sessions(username: str, keep_token: str | None = None) -> None:
     with _lock:
         sessions = _sessions_map()
-        gone = [k for k, v in sessions.items() if v["user"] == username]
+        keep = _token_key(keep_token) if keep_token else None
+        gone = [k for k, v in sessions.items() if v["user"] == username and k != keep]
         for k in gone:
             del sessions[k]
         if gone:
@@ -436,12 +439,31 @@ def write_state(base_version: int, data: Any, is_admin: bool, username: str = ""
             frames=_merge_frames(cur.get("data"), data.get("frames"), is_admin, username),
             docs=_merge_docs(cur.get("data"), data.get("docs"), is_admin, username),
         )
+        data = _merge_shared(cur.get("data"), data, is_admin)
         new = {"version": cur["version"] + 1, "data": data}
         raw = json.dumps(new, ensure_ascii=False)
         if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
             raise AuthError(413, "Dữ liệu quá lớn.")
         _write_json(STATE_FILE, new)
         return new
+
+
+def _merge_shared(cur_data: Any, data: dict[str, Any], is_admin: bool) -> dict[str, Any]:
+    """Mã năng lực đã cấp thì không đổi, không mất; số thứ tự không lùi; kho cất riêng chỉ được thêm."""
+    cur = cur_data if isinstance(cur_data, dict) else {}
+    sent_codes = data.get("codes") if isinstance(data.get("codes"), dict) else {}
+    out = dict(data, codes={**sent_codes, **(cur.get("codes") or {})})
+    seqs = [x for x in (cur.get("seq"), data.get("seq")) if isinstance(x, (int, float))]
+    out["seq"] = max(seqs, default=0)
+    if not is_admin and isinstance(cur.get("parked"), dict):
+        sent = data.get("parked") if isinstance(data.get("parked"), dict) else {}
+        merged = {}
+        for k in ("frames", "docs"):
+            have = [x for x in (cur["parked"].get(k) or []) if isinstance(x, dict)]
+            ids = {x.get("id") for x in have}
+            merged[k] = have + [x for x in (sent.get(k) or []) if isinstance(x, dict) and x.get("id") not in ids]
+        out["parked"] = merged
+    return out
 
 
 def visible_frame(username: str, frame: dict[str, Any]) -> bool:

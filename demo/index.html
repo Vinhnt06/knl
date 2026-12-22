@@ -71,7 +71,7 @@ h1,h2,h3{text-wrap:balance}
 .tag .i{width:12px;height:12px}
 .t-red{background:var(--red-bg);color:var(--red)} .t-blue{background:var(--blue-bg);color:var(--blue)}
 .ubox{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
-.ubox .who{font-weight:600} .ubox .sv{color:var(--muted,#6b7280);font-size:12px}
+.ubox .who{font-weight:600;margin:0} .ubox .sv{color:var(--muted,#6b7280);font-size:12px}
 .docguide{display:block;padding:14px 16px;margin:0 0 12px;background:var(--surface-2)} .gd-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px} .gd{display:flex;gap:10px;align-items:flex-start} .gd-b{min-width:0} .gd-eg{margin:2px 0 6px;padding-left:18px;color:var(--muted)}
 .login{max-width:380px;margin:72px auto;padding:0 16px} .login h1{font-size:22px;margin:0 0 4px} .login .fld{margin-top:12px}
 .t-green{background:var(--green-bg);color:var(--green)} .t-yellow{background:var(--yellow-bg);color:var(--yellow)}
@@ -680,7 +680,7 @@ label.btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
 .kv{display:flex;gap:12px;padding:4px 0;font-size:14px}.kv span{min-width:90px;color:var(--muted)}
 .modalbg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
 .modal{background:var(--surface);border-radius:14px;padding:20px 22px;max-width:560px;width:100%;max-height:88vh;overflow:auto;display:grid;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
-.onb{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px}.qmark{font-weight:700;border:1px solid var(--border-2);border-radius:50%;width:30px;height:30px;background:var(--surface)}
+.onb{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px}.guidebtn{margin-left:auto}.onbtabs{flex-wrap:wrap}.onbfix{border-top:1px solid var(--border);padding-top:10px}.onbfix p{margin:4px 0 0}
 .ovw{margin-bottom:12px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.chip{border:1px solid var(--border-2);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}.chip.bad{border-color:var(--red);background:var(--red-bg)}
 .plan-out .nm{text-decoration:line-through;color:var(--muted)}.planhint{margin:0;padding:0 14px 10px 40px;color:var(--muted)}
 .aiwait{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;background:var(--blue-bg)}
@@ -2720,15 +2720,68 @@ async function runMoreAI(f) {
    ===================================================================== */
 const SEC = { accounts: "Tài khoản", core: "Khung Cốt lõi", cm: "Khung Chuyên môn", mine: "Khung của tôi", suggest: "Đề xuất từ nguồn", sources: "Nguồn", mece: "Không trùng, không sót", quality: "Chất lượng câu chữ", verbs: "Động từ theo Level", ask: "Câu hỏi của AI", prompt: "Lệnh gửi AI", glossary: "Thuật ngữ", template: "Khuôn đầu ra" };
 const AI_SECS = ["suggest", "ask", "mece", "quality", "verbs", "glossary", "template", "prompt"];
-/* Hướng dẫn ban đầu: hiện lần đầu, mở lại bằng dấu ? */
-const onbModal = () => `<div class="modalbg" data-act="onb-close" data-a="bg"><div class="modal pop" role="dialog" aria-modal="true" aria-labelledby="onb-t" data-stop="1">
-  <div class="row between"><h2 class="h2" id="onb-t">Cách tạo một khung năng lực</h2>${btn("onb-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
-  <ol class="onb"><li><b>Chọn nguồn.</b> Nhập vị trí và tích tài liệu muốn AI đọc. Không bắt buộc đủ JD, KPI, chiến lược; AI chỉ đọc tài liệu bạn tích. Tài liệu cũ dạng khung năng lực cũ cũng chọn được để tham khảo.</li>
-  <li><b>Trả lời AI và duyệt danh sách dự kiến.</b> AI hỏi chỗ còn thiếu, rồi đưa ra các năng lực dự kiến. Bạn sửa, thêm, bỏ hoặc đánh dấu Chưa rõ ngay tại đó.</li>
-  <li><b>Soát và chỉnh.</b> Xem từng năng lực, sửa tay hoặc bấm Gen lại từng ô (tên, định nghĩa, từng Level). Cờ đỏ là chỗ cần xem, bấm vào để biết lý do và cách xử lý.</li>
-  <li><b>Lưu.</b> Mỗi lần lưu là một phiên bản, không ghi đè bản cũ. Lịch sử từng năng lực có nút Khôi phục.</li></ol>
-  <p class="small muted">Quay lại các bước trước bất cứ lúc nào bằng thanh bước ở trên, dữ liệu vẫn còn nguyên. Mở lại hướng dẫn này bằng dấu ? ở góc phải tiêu đề.</p>
-  <div class="row">${btn("onb-close", "Đã hiểu", "", "btn btn-p")}</div></div></div>`;
+/* Hướng dẫn từng bước: mỗi bước ghi đúng nút phải bấm. Mở ra là vào bước đang đứng */
+const GUIDE = type => {
+  const core = type === "core";
+  return [
+    { t: "Chọn nguồn", do: [
+      core ? "Ở menu, bấm <b>Khung Cốt lõi</b>." : "Ở menu, bấm <b>Khung Chuyên môn</b>.",
+      ...(core ? [] : ["Gõ tên vị trí vào ô <b>Vị trí</b>, ví dụ “Nhân viên kinh doanh”. Có gợi ý đúng thì bấm chọn.", "Xem mục <b>Cấp bậc</b>: chọn <b>Nhân viên</b> hoặc <b>Cán bộ quản lý</b>."]),
+      "Bấm <b>Tải tài liệu lên</b>, rồi <b>Chọn file</b>. Nhận .docx, .xlsx, .csv, .txt.",
+      core ? "Kiểm tra loại ghi cạnh tên file: Giá trị văn hóa, Chiến lược hoặc Khung cũ." : "Kiểm tra loại ghi cạnh tên file (JD, KPI…) và ô <b>Dùng cho</b>. Sai thì sửa tại chỗ.",
+      "Bấm <b>Lưu tài liệu</b>. File vừa lưu được tích sẵn.",
+      "Tích thêm tài liệu có sẵn nếu cần, bỏ tích cái không dùng.",
+      "Bấm <b>Tiếp tục</b> ở cuối trang."],
+      fix: [["Nút Tiếp tục bị mờ", core ? "Chưa tích tài liệu nào. Dòng chữ cạnh nút ghi rõ còn thiếu gì." : "Chưa gõ vị trí hoặc chưa tích tài liệu. Dòng chữ cạnh nút ghi rõ còn thiếu gì."], ["File PDF không đọc được", "Mở bằng Word, lưu thành .docx rồi tải lại."]] },
+    { t: "Trả lời", do: [
+      "Chờ AI đọc tài liệu, khoảng 5–30 giây.",
+      "Trả lời từng câu bằng một câu ngắn. Không biết thì bỏ trống.",
+      "Bấm <b>Xem năng lực dự kiến</b> và chờ AI soạn, thường dưới một phút.",
+      "Bấm tên từng năng lực để đọc định nghĩa và 3 level.",
+      "Với mỗi năng lực, chọn <b>Đưa vào</b>, <b>Chưa rõ</b> (vào khung nhưng phải xem lại) hoặc <b>Bỏ</b>.",
+      "Bấm <b>Đưa … năng lực vào khung</b>."],
+      fix: [["Báo Gemini đang gặp lỗi", "Chờ một phút rồi bấm Thử lại. Câu trả lời của bạn vẫn còn."], ["Danh sách chưa đúng ý", "Sửa câu trả lời rồi bấm Soạn lại danh sách. Bản trước vẫn xem lại được."]] },
+    { t: "Chỉnh sửa", do: [
+      "Bấm tên một năng lực để mở ra.",
+      "Sửa chữ ngay trong ô. Web tự lưu nháp.",
+      "Muốn AI viết lại: bấm <b>Gen lại</b> dưới ô đó, gõ yêu cầu, rồi bấm nút <b>Gen lại</b> trong khung vừa mở.",
+      "Thấy nút đỏ <b>Cần xem</b>: bấm vào để đọc lý do, rồi sửa theo gợi ý.",
+      "Thiếu năng lực: bấm <b>Gen thêm</b> để AI đề xuất, hoặc <b>Thêm năng lực</b> để tự viết.",
+      "Kéo xuống <b>Kiểm tra trước khi lưu</b>. Với ý chưa dùng, bấm <b>Tạo năng lực</b>, chọn <b>Gán vào…</b> hoặc bấm <b>Bỏ qua</b>.",
+      "Cuối trang ghi “Sẵn sàng lưu” thì bấm <b>Tiếp: Lưu</b>."],
+      fix: [["Gen lại xong lại thích bản cũ", "Bấm Bản trước dưới ô đó, hoặc Lịch sử rồi Khôi phục."], ["Lỡ bỏ một năng lực", "Mở mục Đã bỏ ở dưới danh sách, bấm Khôi phục."]] },
+    { t: "Lưu và tải", do: [
+      "Kiểm tra <b>Tên khung</b>, sửa nếu cần.",
+      "Đọc lướt bảng <b>File sẽ trông thế này</b>.",
+      "Bấm <b>Lưu phiên bản v1</b> (lần sau là v2, v3…).",
+      "Bấm <b>Excel (.xlsx)</b> để tải, hoặc chọn Word, PDF ở <b>Dạng khác…</b>",
+      "Muốn sửa tiếp: bấm <b>Chỉnh sửa</b> trên thanh bước rồi lưu lại. Bản cũ vẫn còn."],
+      fix: [["Nút Lưu bị mờ", "Trang liệt kê việc còn thiếu. Bấm Xem ở từng dòng để tới đúng chỗ."]] },
+    { t: "Dùng khung có sẵn", do: [
+      "Ở menu, bấm <b>Khung của tôi</b>.",
+      "Bấm tab <b>Khung tham khảo chung</b> để thấy khung người khác đã lưu.",
+      "Bấm tên khung để xem nội dung và tải về.",
+      "Bấm <b>Dùng khung này để tạo khung mới</b>. Web đưa bạn về bước Chọn nguồn với khung đó đã tích sẵn.",
+      "Tích thêm JD, KPI của bạn nếu có, rồi bấm <b>Tiếp tục</b>."],
+      fix: [["Không thấy khung của đồng nghiệp", "Khung đó còn là bản nháp. Nhờ người tạo bấm Lưu phiên bản."]] }];
+};
+const guideType = () => TYPES[S.ui.sec] ? S.ui.sec : "cm";
+/* Bước đang đứng */
+function guideStep() {
+  const t = S.ui.sec; if (t === "mine") return 4; if (!TYPES[t]) return 0;
+  if (frameById(S.cur[t])) return R.peek ? R.peek.step : S.step[t] === 3 ? 3 : 2;
+  return S.forms[t].stage === 2 && !formProblems().length ? 1 : 0;
+}
+const guideBtn = (label = "Hướng dẫn") => btn("onb-open", `${ic("info")}${label}`, "", "linkbtn guidebtn");
+const onbModal = () => {
+  const G = GUIDE(guideType()), n = Math.min(G.length - 1, R.onbN ?? guideStep()), g = G[n];
+  return `<div class="modalbg" data-act="onb-close" data-a="bg"><div class="modal pop" role="dialog" aria-modal="true" aria-labelledby="onb-t" data-stop="1">
+  <div class="row between"><h2 class="h2" id="onb-t">${n < 4 ? `Bước ${n + 1}: ` : ""}${g.t}</h2>${btn("onb-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
+  <div class="seg onbtabs" role="group" aria-label="Các bước">${G.map((x, i) => btn("onb-go", i < 4 ? `${i + 1}. ${x.t}` : x.t, i, "", `aria-pressed="${i === n}"`)).join("")}</div>
+  <ol class="onb">${g.do.map(x => `<li>${x}</li>`).join("")}</ol>
+  <div class="onbfix"><b class="small strong">Nếu bị kẹt</b>${g.fix.map(([a, b]) => `<p class="small"><b>${a}:</b> ${b}</p>`).join("")}</div>
+  <div class="row between">${n ? btn("onb-go", `${ic("left")}Trước`, n - 1, "btn") : "<span></span>"}${n < G.length - 1 ? btn("onb-go", `Sau ${ic("right")}`, n + 1, "btn") : ""}${btn("onb-close", "Đóng, làm luôn", "", "btn btn-p")}</div></div></div>`;
+};
 function render(anim) {
   const a = document.activeElement;
   let f = null, aa = null, ss = null, se = null;
@@ -2756,7 +2809,7 @@ function stepper(steps, cur, reach) {
   return `<nav class="stepper" aria-label="Các bước">${steps.map((t, i) => {
     const can = reach(i) && i !== cur, done = i < cur;
     return (i ? '<span class="st-line" aria-hidden="true"></span>' : "") + `<button type="button" class="st ${i === cur ? "cur" : done ? "done" : ""}" ${can ? `data-act="step" data-a="${i}"` : 'tabindex="-1"'} aria-current="${i === cur ? "step" : "false"}"><span class="num">${done ? ic("check") : i + 1}</span><span>${t}</span></button>`;
-  }).join("")}</nav>`;
+  }).join("")}${guideBtn()}</nav>`;
 }
 function shell() {
   const sec = S.ui.sec, isAdmin = sec === "sources" || sec === "accounts" || AI_SECS.includes(sec), open = S.ui.ai || AI_SECS.includes(sec);
@@ -2828,7 +2881,7 @@ const flashView = () => R.flash ? `<div class="flash pop" role="status">${note("
    Mỗi khung đi 3 bước: Chọn nguồn → Soạn & chỉnh → Lưu
    ===================================================================== */
 const STEPS = ["Chọn nguồn", "Trả lời", "Chỉnh sửa", "Lưu"];
-const typeHead = (type, right = "") => `<header class="typehead ${type} rv"><div><h1>Khung ${TYPES[type].label}</h1><p>${TYPES[type].about}</p></div><div class="row">${right}${btn("onb-open", "?", "", "icon-btn qmark", 'aria-label="Hướng dẫn tạo khung" title="Hướng dẫn tạo khung"')}</div></header>`;
+const typeHead = (type, right = "") => `<header class="typehead ${type} rv"><div><h1>Khung ${TYPES[type].label}</h1><p>${TYPES[type].about}</p></div><div class="row">${right}</div></header>`;
 /* Cốt lõi dùng chung: ai cũng sửa được, chỉ người tạo (hoặc quản trị viên) xóa. Khung Chuyên môn: chỉ người tạo và quản trị viên */
 const canEdit = f => !!AUTH.user && (AUTH.user.role === "admin" || f.owner === AUTH.user.username);
 const canDelete = f => !!AUTH.user && (AUTH.user.role === "admin" || f.owner === AUTH.user.username);
@@ -3245,7 +3298,7 @@ function pageMine() {
   const base = S.frames.filter(inTab);
   const list = base.filter(f => R.mineFilter === "all" || f.type === R.mineFilter);
   const count = k => base.filter(f => k === "all" || f.type === k).length;
-  return `${head("Người dùng", "Khung của tôi", "", `<span class="row">${btn("new-core", `${ic("plus")}Tạo khung Cốt lõi`, "", "btn")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}</span>`)}
+  return `${head("Người dùng", "Khung của tôi", "", `<span class="row">${guideBtn()}${btn("new-core", `${ic("plus")}Tạo khung Cốt lõi`, "", "btn")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}</span>`)}
   <div class="seg tabsx" role="tablist" aria-label="Loại khung" style="margin-bottom:10px">${[["mine", "Khung của tôi"], ["ref", "Khung tham khảo chung"]].map(([k, n]) => `<button type="button" role="tab" data-act="mine-tab" data-a="${k}" aria-selected="${tab === k}" aria-pressed="${tab === k}">${n} <span class="mono">${tabCount(k)}</span></button>`).join("")}</div>
   <p class="small muted" style="margin:0 0 10px">${tab === "mine" ? "Chỉ bạn sửa được." : "Của người khác: xem, tải và dùng làm nguồn."}</p>
   <section class="panel">${base.length ? `<div class="filters"><div class="seg">${[["all", "Tất cả"], ["core", "Cốt lõi"], ["cm", "Chuyên môn"]].map(([k, n]) => btn("mine-filter", `${n} <span class="mono">${count(k)}</span>`, k, "", `aria-pressed="${R.mineFilter === k}"`)).join("")}</div></div>
@@ -3497,7 +3550,7 @@ const ACT = {
     leave(); R.open = {}; S.ui.sec = g.type; S.cur[g.type] = null; S.view = null;
     const F0 = S.forms[g.type]; F0.stage = 1; F0.pick = { [`fw:${g.id}`]: true };
     if (g.type === "cm") { F0.senior = ""; F0.groupSet = false; F["f-pos"](g.pos || ""); }
-    F0.plans = []; F0.planV = null; render(true); scrollTop(); toast(`Đã chọn “${g.name}” làm nguồn. Chọn thêm tài liệu nếu cần, rồi bấm Tiếp.`);
+    F0.plans = []; F0.planV = null; render(true); scrollTop(); toast(`Đã chọn “${g.name}” làm nguồn. Chọn thêm tài liệu nếu cần, rồi bấm Tiếp tục.`);
   },
   "new-cm"() { leave(); R.open = {}; S.ui.sec = "cm"; S.cur.cm = null; S.forms.cm.stage = 1; S.view = null; render(true); scrollTop(); },
   "new-core"() { leave(); R.open = {}; S.ui.sec = "core"; S.cur.core = null; S.forms.core.stage = 1; S.view = null; render(true); scrollTop(); },
@@ -3644,7 +3697,8 @@ const ACT = {
   },
   "ask-open"(k) { R.ask = R.ask === k ? null : k; render(); const el = document.querySelector(`[data-f="ask"][data-a="${k}"]`); if (el) el.focus(); },
   "ask-apply"(k) { const [id, fd] = split(k), it = curItem(id); if (!it || !answerLevel(it, +fd.slice(1), R.askText[k])) return; delete R.askText[k]; R.ask = null; render(); },
-  "onb-open"() { R.onb = true; render(); },
+  "onb-open"() { R.onb = true; R.onbN = guideStep(); render(); },
+  "onb-go"(n) { R.onbN = +n; render(); const m = document.querySelector(".modal"); if (m) m.scrollTop = 0; },
   "onb-close"() { R.onb = false; try { localStorage.setItem(ONB_KEY, "1"); } catch (e) { /* bỏ qua */ } render(); },
   "peek-back"() { R.peek = null; render(true); scrollTop(); },
   step(n) { const f = cur(); if (!f) { if (n === "0" && TYPES[S.ui.sec]) { S.forms[S.ui.sec].stage = 1; render(true); scrollTop(); } return; } R.arm = null; R.add = newAdd(); R.srcOpen = false; if (+n < 2) { R.peek = { id: f.id, step: +n }; render(true); scrollTop(); return; } R.peek = null; S.step[f.type] = +n; render(true); scrollTop(); },
@@ -3820,7 +3874,7 @@ async function api(method, url, body) {
     res = await fetch(url, { method, credentials: "same-origin", headers: body !== undefined ? { "Content-Type": "application/json" } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
     j = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
   } catch (e) { return { ok: false, status: 0, body: { error: "Không kết nối được máy chủ." } }; }
-  if (res.status === 401 && AUTH.user) { stopSync(); showLogin("Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."); }
+  if (res.status === 401 && AUTH.user) { stopSync(); if (S) AUTH.keep = { user: AUTH.user.username, S, version: SYNC.version, base: SYNC.base }; showLogin("Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục."); }
   return { ok: res.ok && j.ok !== false, status: res.status, body: j };
 }
 function updateUserBox() {
@@ -3888,6 +3942,9 @@ async function afterLogin(user) {
 async function enter() {
   const r = await api("GET", "/api/state");
   if (!r.ok) { if (r.status !== 401) showLogin(r.body.error || "Không tải được dữ liệu."); return; }
+  /* Hết phiên giữa chừng rồi chính người đó đăng nhập lại: ghép phần chưa kịp gửi, không mất */
+  const kept = AUTH.keep && AUTH.keep.user === AUTH.user.username && r.body.data ? AUTH.keep : null; AUTH.keep = null;
+  if (kept) { S = kept.S; SYNC.base = kept.base; mergeShared(r.body); R = newR(); ACCT.loaded = false; render(true); checkAIServer(); startSync(); save(); return; }
   loadLocal();
   const sd = r.body.data;
   if (sd) SHARED_KEYS.forEach(k => { if (sd[k] !== undefined) S[k] = sd[k]; });
@@ -3913,13 +3970,32 @@ function mergeById(L, Sv, B) {
   });
   return out;
 }
+/* Hai tài khoản cùng lưu một khung (người tạo và quản trị viên): giữ mọi phiên bản của máy chủ, bản mình vừa lưu xếp tiếp sau */
+function keepVersions(l, s, b) {
+  if (!l || !s || l === s) return l;
+  const had = new Set(((b || s).versions || []).map(v => v.v)), mine = (l.versions || []).filter(v => !had.has(v.v)), sv = s.versions || [];
+  return { ...l, versions: [...sv, ...mine.map((v, i) => ({ ...v, v: sv.length + i + 1 }))] };
+}
+/* Mã đã có ở máy chủ luôn thắng. Hai người cùng lúc được cấp một mã cho hai năng lực khác nhau thì bên lưu sau nhận mã mới */
+function mergeCodes(mine, srv) {
+  const out = { ...srv }, used = new Set(Object.values(srv));
+  Object.entries(mine).forEach(([k, c]) => {
+    if (out[k]) return;
+    if (used.has(c)) { const p = c.slice(0, 2); c = p + pad([...used].filter(x => x.startsWith(p)).reduce((m, x) => Math.max(m, parseInt(x.slice(2), 10) || 0), 0) + 1); }
+    out[k] = c; used.add(c);
+  });
+  return out;
+}
 function mergeShared(server) {
   const sd = server.data || {}, base = SYNC.base || {};
   const out = {};
-  out.frames = mergeById(S.frames || [], sd.frames || [], base.frames || []);
+  const at = (list, id) => (list || []).find(x => x.id === id);
+  out.frames = mergeById(S.frames || [], sd.frames || [], base.frames || []).map(f => keepVersions(f, at(sd.frames, f.id), at(base.frames, f.id)));
   out.docs = mergeById(S.docs || [], sd.docs || [], base.docs || []);
   ["cfg", "parked"].forEach(k => { out[k] = jsEq(S[k], base[k]) && sd[k] !== undefined ? sd[k] : S[k]; });
-  out.codes = { ...(sd.codes || {}), ...(S.codes || {}) };
+  out.codes = mergeCodes(S.codes || {}, sd.codes || {});
+  /* Phiên bản chưa lên máy chủ thì ghi lại mã cho khớp */
+  out.frames.forEach(f => { const s = at(sd.frames, f.id), n = s ? s.versions.length : 0; if (f !== s) f.versions.slice(n).forEach(v => v.snap.items.forEach(i => { i.code = out.codes[`${f.type === "core" ? "core" : "x"}|${nameKey(i.name)}`] || i.code; })); });
   out.seq = Math.max(sd.seq || 0, S.seq || 0);
   Object.assign(S, out);
   Object.keys(S.cur || {}).forEach(t => { if (S.cur[t] && !frameById(S.cur[t])) S.cur[t] = null; });
@@ -4014,7 +4090,8 @@ async function acctCall(method, url, body) {
 Object.assign(ACT, {
   pw() { showChangePassword(false); },
   async logout() {
-    if (SYNC.timer || SYNC.pushing) { clearTimeout(SYNC.timer); await pushState(); }
+    for (let i = 0; SYNC.pushing && i < 100; i++) await new Promise(r => setTimeout(r, 100));
+    clearTimeout(SYNC.timer); await pushState();
     stopSync(); await api("POST", "/api/logout", {}); S = null; ACCT.users = []; ACCT.temp = null; showLogin();
   },
   async "acct-create"() {

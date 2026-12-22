@@ -853,7 +853,7 @@ class KNLHandler(SimpleHTTPRequestHandler):
         if method == "POST" and path == "/api/password":
             user = self._need_user()
             body = self._read_body()
-            auth.change_password(user["username"], str(body.get("old", "")), str(body.get("new", "")))
+            auth.change_password(user["username"], str(body.get("old", "")), str(body.get("new", "")), self._token())
             self._send_json(HTTPStatus.OK, {"ok": True})
             return
         if method == "PUT" and path == "/api/state":
