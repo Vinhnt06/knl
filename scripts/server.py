@@ -33,7 +33,9 @@ from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 512 * 1024
-ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit"}
+ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief"}
+# Việc được máy chủ tự kèm tài liệu nền (người dùng không thấy, không gửi lên)
+BACKGROUND_TASKS = {"draft", "regen", "more"}
 
 DEFAULT_MODELS = {
     "gemini": [
@@ -321,7 +323,7 @@ def _schema_instruction(system_text: str, schema: dict[str, Any] | None) -> str:
 
 
 # Nhiệt độ lấy mẫu theo việc: soạn khung giữ thấp để ổn định, gen lại phải đủ cao để ra bản khác
-_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2}
+_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2, "brief": 0.2}
 _CTX = threading.local()
 
 
@@ -476,6 +478,8 @@ def log_ai_sources(task: str, user_input: Any, username: str) -> None:
         if not isinstance(user_input, dict):
             return
         parts = []
+        for src in user_input.get("companyContext") or []:
+            parts.append(f"nền:{src.get('id')}({len(src.get('lines') or [])} ý)")
         for key in ("sources", "referenceFrameworks"):
             for src in user_input.get(key) or []:
                 items = src.get("lines") or src.get("competencies") or []
@@ -484,6 +488,30 @@ def log_ai_sources(task: str, user_input: Any, username: str) -> None:
         print(f"[AI] {task} bởi {username}: " + ("; ".join(parts) or "không có nguồn"), flush=True)
     except Exception:  # noqa: BLE001 - log không được làm hỏng việc gọi AI
         pass
+
+
+def attach_background(task: str, user_input: Any, data: Any) -> tuple[Any, list[str]]:
+    """Kèm tài liệu nền vào dữ liệu gửi AI. Phần companyContext do trình duyệt gửi lên (nếu có) luôn bị bỏ."""
+    if not isinstance(user_input, dict):
+        return user_input, []
+    out = {k: v for k, v in user_input.items() if k != "companyContext"}
+    if task not in BACKGROUND_TASKS:
+        return out, []
+    found = auth.background_for(data, str(out.get("frameType") or ""), str(out.get("position") or ""))
+    if found:
+        out["companyContext"] = found
+    return out, [x["id"] for x in found]
+
+
+def check_company_refs(data: dict[str, Any], ids: list[str]) -> None:
+    """AI chỉ được dẫn tài liệu nền đã thật sự gửi kèm; dẫn sai mã thì ghi "?", không có tài liệu nào thì bỏ nhãn."""
+    for item in (data.get("competencies") or []) + (data.get("candidates") or []):
+        if not isinstance(item, dict):
+            continue
+        ref = str(item.get("companyRef") or "").strip()
+        if item.get("basis") != "company" and not ref:
+            continue
+        item["companyRef"] = (ref if ref in ids else "?") if ids else ""
 
 
 def run_ai_task(
@@ -913,15 +941,19 @@ class KNLHandler(SimpleHTTPRequestHandler):
             if not system_text:
                 raise AuthError(400, "Missing system prompt")
             schema = body.get("schema")
-            log_ai_sources(task, body.get("input"), user["username"])
+            state = auth.read_state().get("data") if task in BACKGROUND_TASKS else None
+            user_input, bg_ids = attach_background(task, body.get("input", {}), state)
+            log_ai_sources(task, user_input, user["username"])
             data, meta = run_ai_task(
                 task=task,
                 system_text=system_text,
-                user_input=body.get("input", {}),
+                user_input=user_input,
                 schema=schema if isinstance(schema, dict) else None,
                 preferred_provider=str(body.get("provider", "auto")),
                 strict=bool(body.get("strict", False)),
             )
+            if isinstance(data, dict):
+                check_company_refs(data, bg_ids)
             self._send_json(HTTPStatus.OK, {"ok": True, "data": data, "meta": meta})
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
