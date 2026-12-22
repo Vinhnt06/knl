@@ -533,7 +533,8 @@ def filter_state(state: dict[str, Any], username: str, is_admin: bool) -> dict[s
     docs = data.get("docs") or []
     back = [d for d in docs if is_background(d)]
     hidden = {d.get("id") for d in back}
-    data["docs"] = [d for d in docs if not is_background(d)]
+    # Từ AI tìm được (scan) chỉ để quản trị viên sửa quy tắc, không gửi cho người dùng
+    data["docs"] = [{k: v for k, v in d.items() if k != "scan"} for d in docs if not is_background(d)]
     frames = [f for f in (data.get("frames") or []) if visible_frame(username, f)]
     data["frames"] = [f if f.get("owner") == username or not hidden else _hide_refs(f, hidden) for f in frames]
     # Chỉ báo mã tài liệu (để khung cũ không báo "đã xóa") và khung Cốt lõi có sẵn định hướng hay chưa

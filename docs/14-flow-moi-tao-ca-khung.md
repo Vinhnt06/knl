@@ -254,7 +254,8 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - **Chất lượng câu chữ:** bật tắt chặn từ mơ hồ (`rules.vagueBlock`) và dấu chấm cuối câu (`rules.period`).
   - **Động từ theo Level:** danh sách chức danh tính là cán bộ quản lý (`rules.managers`). **Câu hỏi của AI:** tối đa 0–20 câu.
   - Vẫn giữ cố định vì là khung xương của web và file: đủ 6 cột, 3 level, 2 nhóm cấp bậc, khuôn JSON AI trả về, không lưu khi trùng tên hoặc còn ô trống.
-- **Nơi đặt tài liệu (2026-12-22):** quản trị viên tải lên ở trang Nguồn thì web bắt buộc hỏi "Đặt tài liệu này ở đâu?" (`doc.place`). Nhiều file thì chọn một lần cho tất cả hoặc chỉnh từng file. Trang Nguồn có bốn tab tương ứng, đổi nơi đặt lúc nào cũng được.
+- **Nơi đặt tài liệu (2026-12-22):** quản trị viên tải lên ở trang Nguồn thì web bắt buộc hỏi "Đặt tài liệu này ở đâu?" (`doc.place`). Trang Nguồn có bốn tab tương ứng, đổi nơi đặt lúc nào cũng được.
+  - **Tải nhiều file một lần (tối đa 20):** mỗi file có Loại, Đặt ở đâu, Vị trí, Năm riêng, web điền sẵn theo tên và nội dung file (`fillFile`): JD, KPI vào Chuyên môn; Văn hóa vào Cốt lõi; loại khác để trống cho người tải chọn. Ô chưa đoán được hiện màu vàng. Thiếu nơi đặt hoặc năm thì không lưu và báo đúng tên file. Có hàng "Đặt tất cả vào cùng một nơi". Ở phía người dùng, vị trí mặc định là vị trí của khung đang tạo.
 
   | Nơi đặt | `place` | Ai thấy | AI dùng thế nào |
   |---|---|---|---|
@@ -264,15 +265,16 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   | Để sau (tab Chưa phân loại) | `later` | Chỉ quản trị viên | Chưa dùng |
 
   - **Tài liệu cũ** chưa có `place` thì theo loại như trước. "Tài liệu khác" của quản trị viên chưa bật Mặc định, hoặc từng bật nhưng giới hạn phạm vi, thì vào Chưa phân loại. Từng bật cho mọi khung thì thành Mặc định.
-  - **Tài liệu người dùng tải** theo loại như trước, không bị hỏi. Quản trị viên chỉ chép được một bản sang Mặc định, bản của họ giữ nguyên.
+  - **Tài liệu người dùng tải** theo loại như trước, không bị hỏi. Quản trị viên bấm "Thêm vào Mặc định" thì web chép một bản để AI dùng cho mọi khung, bản của họ giữ nguyên (`copyOf`, chỉ chép một lần).
   - **Ẩn ở máy chủ** (`filter_state`, `place_of` trong `scripts/knl_auth.py`): trình duyệt người dùng chỉ nhận mã tài liệu Mặc định và Chưa phân loại, không có tên hay nội dung. Khung của người khác từng trích các tài liệu này thì bị che câu trích. `placeOf` ở `demo/index.html` phải khớp với máy chủ.
   - **Tự kèm ở máy chủ** (`attach_background` trong `scripts/server.py`): thêm `companyContext` khi soạn khung, gen lại, gen thêm. Không kèm lúc AI đặt câu hỏi và khi sửa cả khung. Tên tài liệu không gửi cho AI.
   - Mặc định chỉ là định hướng: không tính ý bị sót. Đã có tài liệu Mặc định thì khung Cốt lõi không bắt chọn thêm tài liệu.
   - Mặc định dài hơn 150 ý (đổi được ở Khuôn đầu ra) thì AI tự rút gọn (`doc.brief`), quản trị viên sửa được. Chưa rút gọn xong thì AI chưa dùng, tab Mặc định hiện cảnh báo.
   - Năng lực rút từ đây mang nhãn **Theo định hướng công ty** (`origin: "comp"`, `item.comp` là mã tài liệu); quản trị viên thấy thêm tên tài liệu.
   - Giới hạn: câu lệnh do trình duyệt gửi lên, nên người rành kỹ thuật vẫn có thể gài lệnh để AI kể lại nội dung tài liệu Mặc định. Tài liệu tuyệt mật thì không đưa vào.
-- **AI đọc tài liệu để gợi ý quy tắc (2026-12-22):** quản trị viên tải tài liệu lên ở trang Nguồn thì AI tự đọc (`AI_TASKS.scan`, `runScans`), rồi hiện ngay dưới tài liệu: đã đọc bao nhiêu ý, gợi ý động từ theo level, từ mơ hồ, từ viết tắt, kèm câu gốc.
+- **AI đọc tài liệu để gợi ý quy tắc (2026-12-22):** quản trị viên tải tài liệu lên ở trang Nguồn thì AI tự đọc (`AI_TASKS.scan`, `runScans`), rồi hiện ngay dưới tài liệu: đã đọc bao nhiêu ý và **mọi từ tìm thấy** (`docWords`): động từ từng level, từ mơ hồ, thuật ngữ. Từ đã có trong quy tắc cũng hiện (dấu tích), từ mới tô xanh, từ đã bỏ qua gạch ngang. Mục nào không có thì ghi "Không thấy".
+  - Trang **Đề xuất từ nguồn** chia ba tab Động từ, Từ mơ hồ, Thuật ngữ. Phía trên ghi AI đã đọc bao nhiêu tài liệu, có nút đọc nốt phần còn lại và bảng từng tài liệu ra được từ gì.
   - Chỉ nhận từ thật sự có trong tài liệu và chưa có trong quy tắc. Quản trị viên bấm "Đưa vào quy tắc" thì mới có tác dụng.
   - Tài liệu có vị trí thì động từ vào đúng nhóm Quản lý hoặc Nhân viên; tài liệu chung thì vào cả hai.
-  - Kết quả lưu ở `doc.scan` (kèm số bản). Tải bản mới thì AI đọc lại. Người dùng không thấy và không sửa được phần này (`_merge_docs`).
+  - Kết quả lưu ở `doc.scan` (kèm số bản). Tải bản mới thì AI đọc lại. Máy chủ không gửi phần này cho người dùng (`filter_state`) và không cho họ sửa (`_merge_docs`).
   - Tài liệu người dùng tải lên và tài liệu cũ thì không tự đọc: quản trị viên bấm "Nhờ AI đọc … tài liệu". Chưa đọc thì trang Đề xuất từ nguồn tạm dò theo danh sách có sẵn.

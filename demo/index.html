@@ -587,6 +587,16 @@ label.btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
 .flist{display:grid;border:1px solid var(--border);border-radius:10px;margin-bottom:12px}
 .frow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 12px;border-top:1px solid var(--border)}
 .frow:first-child{border-top:0}
+.fgrid{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 84px;gap:8px 10px}
+.fgrid.p4{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr) minmax(0,1.4fr) 84px}
+.fcell select.in-t{padding-left:9px;text-overflow:ellipsis}
+@media (max-width:560px){.fgrid,.fgrid.p4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fcell{display:grid;gap:3px;min-width:0;align-content:start}
+.fcell span{font-size:12.5px;color:var(--muted)}
+.fcell .in-t,.fcell select.in-t{width:100%}
+.in-t.need{border-color:#c98a00;background:var(--yellow-bg)}
+.frow > small{flex:1 1 100%}
+.frow > .sugs{flex:1 1 100%}
 .frow .two-l{flex:1 1 200px;min-width:0}
 .frow .two-l b{display:block;font-weight:600;overflow-wrap:anywhere}
 .frow small{display:block;font-size:12.5px;color:var(--muted)}
@@ -720,6 +730,22 @@ tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{
 .bgrow{gap:14px;flex-wrap:wrap;align-items:center}
 .bgbrief{padding-top:10px;border-top:1px dashed var(--border)}
 .scanv .tag{white-space:normal}
+.wtab{border:1px solid var(--border);border-radius:8px;padding:4px 12px 8px;justify-self:stretch;min-width:0}
+.wrow{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.wlab{font-size:13px;color:var(--muted);padding-top:2px}
+.wchips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.wchip{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;padding:2px 9px;border-radius:99px;border:1px solid var(--border);color:var(--text)}
+.wchip small{color:var(--muted);font-size:11.5px}
+.wchip svg{width:12px;height:12px;color:var(--green)}
+.wchip.new{background:var(--blue-bg);color:var(--blue);border-color:transparent;font-weight:600}
+.wchip.new small{color:inherit}
+.wchip.skip{color:var(--muted);text-decoration:line-through}
+.wnote{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 2px}
+.wsec{margin:14px 0 0}
+.wsec:first-child{margin-top:0}
+.docread{display:grid;gap:10px;margin-bottom:14px}
+.docread .dr{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--border);min-width:0}
+@media (max-width:560px){.wrow{grid-template-columns:minmax(0,1fr);gap:5px}}
 .scanv{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:4px 0}
 .scanl{border:1px solid var(--border);border-radius:8px;padding:2px 12px;justify-self:stretch;min-width:0}
 .scanl .todo{gap:6px 8px}
@@ -883,7 +909,7 @@ const DEFAULT_RULES = {
   dup: 0.55, dupAct: 0.7, cover: true
 };
 /* Các con số quản trị viên đổi được ở Khuôn đầu ra: [ít nhất, nhiều nhất]; chưa đổi thì dùng bản mặc định */
-const DEFAULT_SIZE = { core: [5, 8], cm: [4, 8], plat: [1, 3], more: [5], name: [12], bg: [150], brief: [40], scan: [12] };
+const DEFAULT_SIZE = { core: [5, 8], cm: [4, 8], plat: [1, 3], more: [5], name: [12], bg: [150], brief: [40], scan: [20] };
 const SIZE_MAX = { bg: 2000, brief: 200 };
 const rangeOf = k => { const v = (S.cfg.rules.size || {})[k] || DEFAULT_SIZE[k]; return [...v].sort((a, b) => a - b); };
 const rangeText = k => [...new Set(rangeOf(k))].join("–");
@@ -1097,6 +1123,7 @@ const placeOf = d => {
 const isBg = d => ["all", "later"].includes(placeOf(d));
 /* Tên chuẩn của các tài liệu này hay giống nhau, nên gọi theo tên file */
 const bgName = d => d.file || d.name;
+const docTitle = d => isBg(d) ? bgName(d) : d.name;
 const briefLines = d => String((d.brief || {}).text || "").split("\n").map(x => x.trim()).filter(Boolean);
 const BG_CHARS = 40000;
 const bgTooLong = d => !briefLines(d).length && (d.lines.length > rangeOf("bg")[0] || d.lines.reduce((n, l) => n + l.t.length, 0) > BG_CHARS);
@@ -1225,12 +1252,17 @@ function uniqueName(std, hint) {
 }
 function saveSource() {
   const A = R.add, core = S.ui.sec === "core";
-  const sc = core ? { dept: "", pos: "" } : splitScope(A.pos), dept = sc.dept, pos = sc.pos;
+  const scOf = t => core ? { dept: "", pos: "" } : splitScope(t), sc = scOf(A.pos), dept = sc.dept, pos = sc.pos;
   const pasted = A.text.trim() || A.replace || !A.files.length;
   const done = [], skipped = [], year = cleanYear(A.year);
-  if (!year) { A.err = "Nhập năm hoặc phiên bản của tài liệu (ví dụ 2026 hoặc v2)."; return null; }
-  if (askPlace() && [...(pasted && (A.text.trim() || !A.files.length) ? [A.place] : []), ...A.files.map(f => f.place)].some(x => !PLACES[x])) { A.err = "Chọn nơi đặt tài liệu. Chưa biết thì chọn Để sau."; return null; }
-  const scopeOf = company => company ? "Toàn công ty" : (pos || dept || "Toàn công ty");
+  if (pasted && !year) { A.err = "Nhập năm hoặc phiên bản của tài liệu (ví dụ 2026 hoặc v2)."; return null; }
+  const files = A.replace ? [] : A.files.filter(f => f.text.trim()), names = list => list.slice(0, 3).map(f => `“${f.name}”`).join(", ") + (list.length > 3 ? ` và ${list.length - 3} file nữa` : "");
+  if (askPlace()) {
+    if (pasted && !PLACES[A.place]) { A.err = "Chọn nơi đặt tài liệu. Chưa biết thì chọn Để sau."; return null; }
+    const lack = files.filter(f => !PLACES[f.place]); if (lack.length) { A.err = `Chọn nơi đặt cho ${names(lack)}. Chưa biết thì chọn Để sau.`; return null; }
+  }
+  const noYear = files.filter(f => !cleanYear(f.year)); if (noYear.length) { A.err = `Nhập năm hoặc phiên bản cho ${names(noYear)}.`; return null; }
+  const scopeOf = (company, x = sc) => company ? "Toàn công ty" : (x.pos || x.dept || "Toàn công ty");
   if (pasted) {
     const company0 = wholeCo(A.type, addPlace()), all = addPreview(), lines = all.filter(x => x.keep).map(x => x.t);
     const name = A.replace ? A.name.replace(/\s+/g, " ").trim() : uniqueName(stdName(A.type, scopeOf(company0), year), baseName(A.desc));
@@ -1243,12 +1275,12 @@ function saveSource() {
   if (!A.replace) A.files.forEach(f => {
     if (core && !TYPES.core.sources.includes(f.type)) return skipped.push(`“${f.name}”: ${DOC_TYPES[f.type]} thuộc khung Chuyên môn`);
     if (!f.text.trim()) return skipped.push(`“${f.name}”: ${f.why || "không có nội dung"}`);
-    const company = wholeCo(f.type, f.place);
-    const read = dedupeLines(splitLines(f.text), null, company ? { dept: "", pos: "" } : { dept, pos }, f.type, askPlace() ? f.place : ""), lines = read.filter(x => !x.dup).map(x => x.t), same = read.length - lines.length;
+    const company = wholeCo(f.type, f.place), fs = company ? { dept: "", pos: "" } : scOf(f.pos), fy = cleanYear(f.year);
+    const read = dedupeLines(splitLines(f.text), null, fs, f.type, askPlace() ? f.place : ""), lines = read.filter(x => !x.dup).map(x => x.t), same = read.length - lines.length;
     if (!lines.length || (same && !skipMap(lines, f.type).some(x => !x))) return skipped.push(`“${f.name}”: nội dung đã có`);
     if (same) skipped.push(`${same} ý của “${f.name}” đã có sẵn`);
-    const name = uniqueName(stdName(f.type, scopeOf(company), year), baseName(f.name));
-    done.push(putDoc({ replace: null, name, type: f.type, dept: company ? "" : dept, pos: company ? "" : pos, lines, year, file: f.name, place: f.place }));
+    const name = uniqueName(stdName(f.type, scopeOf(company, fs), fy), baseName(f.name));
+    done.push(putDoc({ replace: null, name, type: f.type, dept: fs.dept, pos: fs.pos, lines, year: fy, file: f.name, place: f.place }));
   });
   const why = skipped.length ? ` Bỏ qua ${skipped.join("; ")}.` : "";
   if (!done.length) { A.err = `Chưa lưu được tài liệu nào.${why}`; return null; }
@@ -1285,8 +1317,9 @@ function deptFromPos(pos) {
   let w = clean.split(" "), again = true;
   while (again && w.length) {
     again = false;
-    const low = w.join(" ").toLocaleLowerCase("vi");
-    for (const r of ROLE_WORDS) {
+    const low = w.join(" ").toLocaleLowerCase("vi"), bare = !marksOf(low);
+    for (const r0 of ROLE_WORDS) {
+      const r = bare && r0.includes(" ") ? plain(r0).trim() : r0;
       const n = r.split(" ").length;
       if (low === r || low.startsWith(`${r} `)) { w = w.slice(n); again = true; break; }
       if (low.endsWith(` ${r}`)) { w = w.slice(0, -n); again = true; break; }
@@ -1303,10 +1336,10 @@ function posOptions(dept) {
 }
 /* Nút gợi ý ngay dưới ô: khớp cả khi gõ không dấu; bấm là điền */
 const plain = s => String(s || "").trim() ? ` ${slug(s).replace(/-/g, " ")}` : "";
-function sugList(field, value, options) {
+function sugList(field, value, options, at = "") {
   const k = nameKey(value), q = plain(value).trim();
   const list = options.filter(o => nameKey(o) !== k && (!q || plain(o).includes(` ${q}`))).slice(0, 6);
-  return list.length ? `<div class="sugs" aria-label="Gợi ý"><span class="small muted">Gợi ý:</span>${list.map(o => btn("pick-sug", esc(o), `${field}|${o}`, "sugb")).join("")}</div>` : "";
+  return list.length ? `<div class="sugs" aria-label="Gợi ý"><span class="small muted">Gợi ý:</span>${list.map(o => btn("pick-sug", esc(o), `${field}${at !== "" ? `#${at}` : ""}|${o}`, "sugb")).join("")}</div>` : "";
 }
 /* Một ô “Dùng cho”: gõ vị trí thì là tài liệu của vị trí; gõ đúng tên nhóm (không có chữ chỉ cấp bậc) thì dùng chung cả nhóm */
 function splitScope(text) {
@@ -1330,7 +1363,9 @@ function guessScope(name, text, type) {
   /* Dòng “Vị trí: …” trong tài liệu đáng tin hơn tên file */
   const stated = ((splitLines(text).map(l => l.match(/^(?:vị trí|chức danh)(?: công việc| tuyển dụng)?\s*:\s*(.+?)\.?$/i)).find(Boolean)) || [])[1];
   const tries = [stated, clean(name), clean(first)].filter(Boolean).filter(x => words(x).length >= 1 && words(x).length <= 7);
-  const title = tries.find(x => looksLikeTitle(x) && deptFromPos(x));
+  /* Tên file thường không dấu: lấy cách viết có dấu nếu trong tài liệu có đúng cụm đó */
+  const marked0 = t => { if (marksOf(t)) return t; const n = t.split(" ").length, k = plain(t); for (const l of splitLines(text)) { const w = l.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean); for (let i = 0; i + n <= w.length; i++) { const x = w.slice(i, i + n).join(" "); if (marksOf(x) && plain(x) === k) return x.toLocaleLowerCase("vi"); } } return t; };
+  const found = tries.find(x => looksLikeTitle(x) && deptFromPos(x)), title = found && marked0(found);
   /* Đã có vị trí này (kể cả khi tên file không dấu) thì dùng đúng cách viết đang có */
   const same = title && posOptions("").find(p => plain(p) === plain(title));
   if (title) return type === "jd" ? { pos: same || cap(title), dept: deptFromPos(same || title) } : { pos: "", dept: deptFromPos(same || title) };
@@ -2207,7 +2242,7 @@ const AI_TASKS = {
     task: "Rút gọn tài liệu trong lines thành tối đa maxPoints ý, dùng làm định hướng khi soạn khung năng lực. Giữ: giá trị, hành vi mong đợi, định hướng, kỹ năng, phương pháp và cách làm việc, tiêu chuẩn đo được. Bỏ: lời chào, tên riêng, mục lục, tiêu đề, số liệu của một thời điểm, chuyện kể, ý lặp. Mỗi ý là một câu đủ nghĩa, đọc riêng vẫn hiểu, giữ thuật ngữ gốc. Không thêm điều tài liệu không nói. Ít ý đáng giữ thì trả ít.",
     schema: { type: "object", required: ["points"], properties: { points: { type: "array", items: { type: "string" } } } } },
   scan: { label: "Tìm động từ và từ mơ hồ trong tài liệu", when: "Tải tài liệu lên ở trang Nguồn",
-    task: "Đọc lines và đề xuất từ để quản trị viên bổ sung vào quy tắc. verbs: động từ hoặc cụm động từ (1–4 từ) chỉ hành vi làm việc quan sát được, dùng được khi viết biểu hiện hành vi; xếp vào Level hợp nhất theo định nghĩa 3 level ở trên. vague: từ hoặc cụm từ (1–4 từ) nói chung chung, khen ngợi hoặc không đo được, khiến câu không kiểm chứng được. Mỗi loại nhiều nhất maxItems từ, chọn từ có ích nhất trước, ít từ đáng lấy thì trả ít. Chép đúng chữ xuất hiện trong lines, viết thường. Không lấy từ đã có trong knownVerbs, knownVague; không lấy tên riêng, danh từ, tên sản phẩm. Một từ không nằm ở cả hai loại.",
+    task: "Rà hết từng dòng trong lines rồi đề xuất từ để quản trị viên bổ sung vào quy tắc. verbs: động từ hoặc cụm động từ (1–4 từ) chỉ hành vi làm việc quan sát được, dùng được khi viết biểu hiện hành vi; xếp vào Level hợp nhất theo định nghĩa 3 level ở trên. vague: từ hoặc cụm từ (1–4 từ) nói chung chung, khen ngợi hoặc không đo được, khiến câu không kiểm chứng được. Mỗi loại nhiều nhất maxItems từ, chọn từ có ích nhất trước, ít từ đáng lấy thì trả ít. Chép đúng chữ xuất hiện trong lines, viết thường. Không lấy từ đã có trong knownVerbs, knownVague; không lấy tên riêng, danh từ, tên sản phẩm. Một từ không nằm ở cả hai loại.",
     schema: { type: "object", required: ["verbs", "vague"], properties: { verbs: { type: "array", items: { type: "object", required: ["word", "level"], properties: { word: { type: "string" }, level: { type: "string", enum: ["Level 1", "Level 2", "Level 3"] } } } }, vague: { type: "array", items: { type: "string" } } } } }
 };
 /* Luật bắt buộc, dựng từ cấu hình quản trị: đổi ở Quy tắc AI là lệnh đổi theo */
@@ -2820,7 +2855,7 @@ function addForm() {
   const A = R.add, ctx = TYPES[S.ui.sec] ? S.ui.sec : null, list = addPreview(), keep = list.filter(x => x.keep).length, dups = list.filter(x => x.dup).length;
   const field = (label, html, help = "") => `<div class="fld"><span class="lbl">${label}</span>${html}${help ? `<span class="help">${help}</span>` : ""}</div>`;
   const kinds = Object.entries(DOC_TYPES).filter(([k]) => !ctx || TYPES[ctx].sources.includes(k));
-  const asking = askPlace(), company = A.files.length && !A.text.trim() ? A.files.every(f => wholeCo(f.type, f.place)) : wholeCo(A.type, addPlace());
+  const asking = askPlace(), manual = !!A.replace || !!A.text.trim() || !A.files.length, rowPlace = asking && (manual || A.files.length > 1), company = wholeCo(A.type, addPlace());
   /* Báo ngay AI đọc được bao nhiêu, để sửa trước khi lưu */
   const asType = ctx || (A.type === "jd" || A.type === "kpi" ? "cm" : "core");
   const kept = list.filter(x => x.keep).map(x => x.t), why = skipMap(kept, A.type), cut = why.filter(Boolean).length;
@@ -2829,28 +2864,35 @@ function addForm() {
     const rawAll = splitLinesAll(f.text).length, raw = splitLines(f.text), why = skipMap(raw, f.type), all = raw.filter((t, i) => !why[i]), ok = all.filter(t => readLine(t, f.type, ctx || "cm").clear).length, cut = raw.length - all.length;
     const rawN = String(f.text || "").split(/\r?\n/).filter(x => x.trim()).length, lost = Math.max(0, rawN - raw.length), weak = rawN > 3 && raw.length / rawN < 0.6, isPdf = /\.pdf$/i.test(f.file || "") || /pdf/i.test(f.why || "");
     /* File ghi rõ một vị trí khác với ô Dùng cho: nhắc, không tự đổi */
-    const g = !company && A.pos.trim() && (f.type === "jd" || f.type === "kpi") ? guessScope(f.name, f.text, f.type) : null, other = g && g.pos && !posMatch(g.pos, A.pos) ? g.pos : "";
+    const whole = wholeCo(f.type, f.place), pos = String(f.pos || "").trim(), g = !whole && pos && isJob(f) ? guessScope(f.name, f.text, f.type) : null, other = g && g.pos && !posMatch(g.pos, pos) ? g.pos : "", lost0 = !whole && !pos && isJob(f);
+    const cell = (label, html) => `<label class="fcell"><span>${label}</span>${html}</label>`;
     return `<div class="frow">${ic("file")}<span class="two-l"><b>${esc(f.name)}</b>${unfitNote(f.name)}<small class="${all.length ? "" : "no"}">${all.length ? `Đọc được ${ok}/${all.length} ý${cut ? `, tự lọc ${cut} dòng không phải nội dung khung` : ""}${ctx === "core" && !TYPES.core.sources.includes(f.type) ? ". Loại này thuộc khung Chuyên môn, sẽ không lưu ở đây" : ""}` : `Không lấy được nội dung: ${esc(f.why || "file trống")}`}</small>
       ${all.length && weak ? `<small class="parsewarn">${ic("warn")} File có ${rawN} dòng có chữ, ${lost} dòng bị bỏ (quá ngắn). Bấm Xem trước để kiểm tra có sót phần quan trọng không.</small>` : ""}
-      ${other ? `<small class="parsewarn">${ic("warn")} File này có vẻ của vị trí “${esc(other)}”, nhưng ô Dùng cho đang là “${esc(A.pos.trim())}”. Sửa ô Dùng cho nếu cần.</small>` : ""}
+      ${other ? `<small class="parsewarn">${ic("warn")} File này có vẻ của vị trí “${esc(other)}”, nhưng ô Vị trí đang là “${esc(pos)}”. Sửa nếu cần.</small>` : ""}
       ${asking && f.place === "core" && (f.type === "jd" || f.type === "kpi") ? `<small class="parsewarn">${ic("warn")} ${DOC_TYPES[f.type]} thường để ở khung Chuyên môn.</small>` : ""}
       ${rawAll > LINE_MAX ? `<small class="parsewarn">${ic("warn")} File có ${rawAll} ý, chỉ đọc ${LINE_MAX} ý đầu. Tách file ra hoặc bỏ bớt phần không cần.</small>` : ""}
       ${isPdf ? `<small class="parsewarn">${ic("warn")} File PDF chưa đọc được. Hãy chuyển sang .docx hoặc .txt rồi tải lại.</small>` : ""}
       <span class="row">${f.text.trim() ? btn("file-see", `${ic("search")}${A.prev && A.prev[i] ? "Ẩn xem trước" : "Xem trước"}`, i, "linkbtn") : ""}</span>
       ${A.prev && A.prev[i] ? `<div class="docprev"><ol>${splitLines(f.text).map(t => `<li>${esc(t)}</li>`).join("") || "<li>Không có dòng nào đọc được.</li>"}</ol></div>` : ""}</span>
-      <select class="in-t" data-f="add-ftype" data-a="${i}" aria-label="Loại của ${esc(f.name)}">${Object.entries(DOC_TYPES).map(([k, n]) => `<option value="${k}" ${f.type === k ? "selected" : ""}>${n}</option>`).join("")}</select>${asking && A.files.length > 1 ? `<select class="in-t" data-f="add-fplace" data-a="${i}" aria-label="Nơi đặt của ${esc(f.name)}">${f.place ? "" : `<option value="" selected>Đặt ở đâu?</option>`}${Object.entries(PLACES).map(([k, n]) => `<option value="${k}" ${f.place === k ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}${btn("add-fdel", ic("x"), i, "icon-btn", `aria-label="Bỏ ${esc(f.name)}"`)}</div>`;
+      ${btn("add-fdel", ic("x"), i, "icon-btn", `aria-label="Bỏ ${esc(f.name)}"`)}
+      ${f.text.trim() ? `<div class="fgrid ${rowPlace ? "p4" : ""}">${cell("Loại", `<select class="in-t" data-f="add-ftype" data-a="${i}">${Object.entries(DOC_TYPES).map(([k, n]) => `<option value="${k}" ${f.type === k ? "selected" : ""}>${k === "khac" ? n : TYPE_SHORT[k]}</option>`).join("")}</select>`)}
+        ${rowPlace ? cell("Đặt ở đâu", `<select class="in-t ${f.place ? "" : "need"}" data-f="add-fplace" data-a="${i}">${f.place ? "" : `<option value="" selected>Chọn nơi đặt</option>`}${Object.entries(PLACES).map(([k, n]) => `<option value="${k}" ${f.place === k ? "selected" : ""}>${n}</option>`).join("")}</select>`) : ""}
+        ${cell("Vị trí", whole ? `<input class="in-t" type="text" value="${f.place === "all" ? "Mọi khung" : "Toàn công ty"}" readonly>` : `<input class="in-t ${lost0 ? "need" : ""}" type="text" data-f="add-fpos" data-a="${i}" value="${esc(f.pos)}" placeholder="${isJob(f) ? "Gõ vị trí" : "Để trống: dùng chung"}">`)}
+        ${cell("Năm", `<input class="in-t ${cleanYear(f.year) ? "" : "need"}" type="text" data-f="add-fyear" data-a="${i}" value="${esc(f.year)}" maxlength="12" placeholder="2026 hoặc v2">`)}</div>
+        ${lost0 ? `<small class="parsewarn">${ic("warn")} Chưa nhận ra vị trí. Gõ vào ô Vị trí; để trống là dùng chung cho mọi vị trí.</small>` : ""}${!whole && f.set.pos ? sugList("add-fpos", f.pos, pos ? [...posOptions(""), ...networks()] : [], i) : ""}` : ""}</div>`;
   };
   const total = A.files.filter(f => f.text.trim()).length + (A.text.trim() ? 1 : 0);
   return `<section class="box addbox pop"><div class="row between"><h3 class="h3">${A.replace ? "Tải bản mới" : "Thêm tài liệu"}</h3>${btn("add-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
-    <div class="grid3">
-      ${company ? field("Phạm vi", `<input class="in-t" type="text" value="Toàn công ty" readonly aria-label="Phạm vi của nguồn">`) : field("Dùng cho", `<input class="in-t" type="text" data-f="add-pos" value="${esc(A.pos)}" placeholder="Ví dụ: Nhân viên kinh doanh" aria-label="Tài liệu dùng cho vị trí nào">${sugList("add-pos", A.pos, [...posOptions(""), ...networks()])}`, A.guessed ? "Tự nhận từ tài liệu vừa chọn. Sửa nếu sai." : !A.pos.trim() && !A.replace && A.files.some(f => f.type === "jd" || f.type === "kpi") ? `<span class="wa">Chưa nhận ra vị trí từ file. Gõ vị trí hoặc tên nhóm; để trống là dùng chung toàn công ty.</span>` : "Gõ vị trí. Dùng chung nhiều vị trí thì gõ tên nhóm, ví dụ “Kinh doanh”. Để trống: toàn công ty.")}
-      ${A.replace ? "" : field("Năm / phiên bản", `<input class="in-t" type="text" data-f="add-year" value="${esc(A.year)}" maxlength="12" placeholder="2026 hoặc v2" aria-label="Năm hoặc phiên bản">`, "Bắt buộc. Tên hiển thị tự ghép: " + esc(stdName(A.type, company ? "Toàn công ty" : (A.pos.trim() || "Toàn công ty"), A.year || "…")))}
-    </div>
     <div class="drop"><label class="btn btn-p">${ic("upload")}${A.replace ? "Chọn file mới" : "Chọn file (nhiều file được)"}<input class="vh" type="file" data-f="add-file" ${A.replace ? "" : "multiple"} accept=".txt,.md,.csv,.docx,.xlsx,.pdf"></label>
       <span class="small muted">Đọc được .docx, .xlsx, .txt, .md, .csv. Chưa đọc được PDF.</span></div>
     ${A.reading ? `<p class="small muted" role="status">Đang đọc ${A.reading} file…</p>` : ""}
     ${A.files.length ? `<div class="flist">${A.files.map(fileRow).join("")}</div>` : ""}
-    ${A.files.length && !A.text.trim() ? "" : `<div class="fld"><span class="lbl">Loại tài liệu</span><div class="seg">${kinds.map(([k, n]) => btn("add-type", n, k, "", `aria-pressed="${A.type === k}"`)).join("")}</div></div>`}
+    ${rowPlace && A.files.length > 1 ? `<div class="fld"><span class="lbl">Đặt tất cả vào cùng một nơi</span><div class="seg">${Object.entries(PLACES).map(([k, n]) => btn("add-placeall", n, k, "", `aria-pressed="${A.files.every(f => f.place === k)}"`)).join("")}</div><span class="help">Khung Cốt lõi, Chuyên môn: mọi người thấy và chọn được. Mặc định: AI tự dùng cho mọi khung, người dùng không thấy. Để sau: cất ở Chưa phân loại.</span></div>` : ""}
+    ${manual ? `<div class="grid3">
+      ${company ? field("Phạm vi", `<input class="in-t" type="text" value="Toàn công ty" readonly aria-label="Phạm vi của nguồn">`) : field("Dùng cho", `<input class="in-t" type="text" data-f="add-pos" value="${esc(A.pos)}" placeholder="Ví dụ: Nhân viên kinh doanh" aria-label="Tài liệu dùng cho vị trí nào">${sugList("add-pos", A.pos, [...posOptions(""), ...networks()])}`, "Gõ vị trí. Dùng chung nhiều vị trí thì gõ tên nhóm, ví dụ “Kinh doanh”. Để trống: toàn công ty.")}
+      ${A.replace ? "" : field("Năm / phiên bản", `<input class="in-t" type="text" data-f="add-year" value="${esc(A.year)}" maxlength="12" placeholder="2026 hoặc v2" aria-label="Năm hoặc phiên bản">`, "Bắt buộc. Tên hiển thị tự ghép: " + esc(stdName(A.type, company ? "Toàn công ty" : (A.pos.trim() || "Toàn công ty"), A.year || "…")))}
+    </div>` : ""}
+    ${!manual ? "" : `<div class="fld"><span class="lbl">Loại tài liệu</span><div class="seg">${kinds.map(([k, n]) => btn("add-type", n, k, "", `aria-pressed="${A.type === k}"`)).join("")}</div></div>`}
     <details class="paste" ${A.text || A.replace || A.name || !A.files.length ? "open" : ""}><summary>Hoặc dán nội dung</summary>
       ${A.replace ? field("Tên tài liệu", `<input class="in-t" type="text" data-f="add-name" value="${esc(A.name)}" aria-label="Tên nguồn">`) : field("Ghi chú ngắn (không bắt buộc)", `<input class="in-t" type="text" data-f="add-desc" value="${esc(A.desc || "")}" placeholder="Ví dụ: bản chi nhánh miền Nam" aria-label="Ghi chú ngắn">`, "Tên tài liệu do hệ thống tự ghép từ loại, vị trí và năm.")}
       <textarea class="in-t" data-f="add-text" style="min-height:96px" placeholder="Mỗi ý một dòng" aria-label="Nội dung nguồn">${esc(A.text)}</textarea></details>
@@ -2858,7 +2900,7 @@ function addForm() {
     ${A.note ? note("n-yellow", "warn", "", esc(A.note)) : ""}
     ${ctx === "core" && looksLikeJD([A.name, ...A.files.map(f => f.name)].join(" "), A.text + " " + A.files.map(f => f.text).join(" ")) ? note("n-yellow", "warn", "Có vẻ đây là tài liệu của một vị trí", "<p>JD hoặc mô tả công việc của một chức danh (ví dụ Giám đốc chi nhánh) thuộc khung <b>Chuyên môn</b>. Khung Cốt lõi chỉ dùng Giá trị văn hóa và Chiến lược của cả công ty. Bạn nên tải tài liệu này ở khung Chuyên môn.</p>") : ""}
     ${dups ? `<div class="dups">${note("n-yellow", "warn", `${dups} ý đã có, mặc định không lưu lại`)}<ul class="qa">${list.map((x, i) => x.dup ? `<li><label class="chk"><input type="checkbox" data-f="add-keep" data-a="${i}" ${x.keep ? "checked" : ""}><span>${esc(x.t)}<span class="small muted"> · trùng với ${esc(x.dup.where)}</span></span></label></li>` : "").join("")}</ul></div>` : ""}
-    ${asking ? `<div class="fld placeq"><span class="lbl">${A.files.length > 1 ? "Đặt các tài liệu này ở đâu?" : "Đặt tài liệu này ở đâu?"}</span><div class="places" role="group" aria-label="Nơi đặt tài liệu">${Object.entries(PLACES).map(([k, n]) => btn("add-place", `<b>${n}</b><small>${PLACE_HELP[k]}</small>`, k, "", `aria-pressed="${A.place === k && A.files.every(f => f.place === k)}"`)).join("")}</div>${A.files.length > 1 ? `<span class="help">Chọn một lần cho tất cả, hoặc chỉnh riêng ở từng file phía trên.</span>` : ""}</div>` : ""}
+    ${asking && (manual || A.files.length === 1) ? `<div class="fld placeq"><span class="lbl">Đặt tài liệu này ở đâu?</span><div class="places" role="group" aria-label="Nơi đặt tài liệu">${Object.entries(PLACES).map(([k, n]) => btn("add-place", `<b>${n}</b><small>${PLACE_HELP[k]}</small>`, k, "", `aria-pressed="${(manual ? A.place : A.files[0].place) === k}"`)).join("")}</div></div>` : ""}
     ${A.err ? `<div class="errt">${ic("warn")}${esc(A.err)}</div>` : ""}
     <div class="row">${btn("add-save", `${ic("check")}${A.files.length && !A.replace ? `Lưu ${total} tài liệu` : `Lưu tài liệu${list.length ? ` (${keep} ý)` : ""}`}`, "", "btn btn-p", A.reading ? "disabled" : "")}</div></section>`;
 }
@@ -3322,14 +3364,15 @@ const knownVague = w => S.cfg.rules.vague.some(x => key(x) === key(w));
 const scanned = d => !!d.scan && d.scan.ver === d.ver;
 /* Gợi ý quy tắc từ một hoặc nhiều tài liệu. Tài liệu AI chưa đọc thì tạm dò theo danh sách có sẵn. Từ viết tắt luôn dò theo chữ in hoa */
 function ruleSuggestions(docs = S.docs) {
-  const out = [], caps = new Map();
+  const out = [], caps = new Map(); let at = null;
   const push = (kind, word, extra, where, groups = null) => {
     const k = kind === "verb" ? `verb|${extra}|${nameKey(word)}` : `${kind}|${nameKey(word)}`, had = out.find(x => x.k === k);
     if (had) { if (groups) had.groups = [...new Set([...had.groups, ...groups])]; return; }
-    if (!S.dismiss[k]) out.push({ k, kind, word, extra, where, groups });
+    if (!S.dismiss[k]) out.push({ k, kind, word, extra, where, groups, doc: at ? docTitle(at) : "" });
   };
   const verb = (d, w, l, t) => { const need = docGroups(d).filter(g => !hasVerb(g, w)); if (need.length) push("verb", w, l, t, need); };
   docs.forEach(d => {
+    at = d;
     if (d.scan) {
       d.scan.vague.forEach(x => { if (!knownVague(x.word)) push("vague", x.word, "", x.line); });
       d.scan.verbs.forEach(x => verb(d, x.word, x.level, x.line));
@@ -3342,10 +3385,10 @@ function ruleSuggestions(docs = S.docs) {
       /* Thuật ngữ = từ viết tắt in hoa 2–6 chữ cái KHÔNG dấu. Bỏ qua dòng viết hoa toàn bộ (tiêu đề, nhấn mạnh): ở đó chữ thường như GIỮ KẾT NỐI chỉ là viết hoa */
       const letters = t.match(/\p{L}/gu) || [], upper = t.match(/\p{Lu}/gu) || [];
       if (letters.length >= 10 && upper.length / letters.length > 0.6) return;
-      (t.match(/(?<![\p{L}\p{N}])[A-Z]{2,6}(?![\p{L}\p{N}])/gu) || []).forEach(w => { const c = caps.get(w) || { n: 0, where: t }; c.n++; caps.set(w, c); });
+      (t.match(/(?<![\p{L}\p{N}])[A-Z]{2,6}(?![\p{L}\p{N}])/gu) || []).forEach(w => { const c = caps.get(w) || { n: 0, where: t, d }; c.n++; caps.set(w, c); });
     });
   });
-  [...caps].sort((a, b) => b[1].n - a[1].n).forEach(([w, c]) => { if (!["AI", "KPI", "JD"].includes(w) && !S.cfg.glossary.some(g => sameName(g.term, w))) push("term", w, c.n, c.where); });
+  [...caps].sort((a, b) => b[1].n - a[1].n).forEach(([w, c]) => { if (!["AI", "KPI", "JD"].includes(w) && !S.cfg.glossary.some(g => sameName(g.term, w))) { at = c.d; push("term", w, c.n, c.where); } });
   return out;
 }
 /* AI đọc lần lượt từng tài liệu. Chỉ nhận từ thật sự có trong tài liệu, kèm câu chứa nó */
@@ -3420,7 +3463,7 @@ const historyView = d => `<ol class="hlist">${d.history.slice().reverse().map(h 
 /* Chuyển nơi đặt. Tài liệu của người dùng thì không chuyển đi được, chỉ chép một bản sang Mặc định */
 const movable = d => isAdminDoc(d) || isMine(d);
 function placeTool(d) {
-  if (!movable(d)) return btn("place-copy", "Chép sang Mặc định", d.id, "btn btn-sm", `title="Bản của ${esc(uploader(d))} giữ nguyên"`);
+  if (!movable(d)) return S.docs.some(x => x.copyOf === d.id) ? `<span class="tag">Đã thêm vào Mặc định</span>` : btn("place-copy", "Thêm vào Mặc định", d.id, "btn btn-sm", `title="Dùng cho mọi khung. Bản của ${esc(uploader(d))} giữ nguyên"`);
   const p = placeOf(d), at = p || (["core", "cm"].every(t => allowed(d, t)) ? "both" : allowed(d, "core") ? "core" : "cm");
   return `<select class="in-t placesel" data-f="place" data-a="${d.id}" aria-label="Nơi đặt ${esc(d.name)}" title="Nơi đặt">${at === "both" ? `<option value="" selected>Cả hai khung</option>` : ""}${Object.entries(PLACE_TAB).map(([k, n]) => `<option value="${k}" ${at === k ? "selected" : ""}>${n}</option>`).join("")}</select>`;
 }
@@ -3435,20 +3478,49 @@ function usedBy(d) {
     return [{ f, state, ver, stale: saved ? d.mark > v.mark : !!ver && ver < d.ver }];
   });
 }
+/* Một từ có ở bao nhiêu câu của tài liệu. Nhớ lại theo nội dung, vì màn hình vẽ lại liên tục */
+const HITS = new WeakMap();
+function wordHit(d, w) {
+  let m = HITS.get(d.lines); if (!m) HITS.set(d.lines, m = new Map());
+  const k = key(w);
+  if (!m.has(k)) { const at = d.lines.filter(l => hasTerm(l.t, w)); m.set(k, { n: at.length, line: at.length ? at[0].t : "" }); }
+  return m.get(k);
+}
+/* Mọi từ tìm thấy trong một tài liệu, kể cả từ đã có trong quy tắc, để biết tài liệu được đọc ra sao.
+   st: known (đã có trong quy tắc), new (AI vừa tìm, chưa quyết), skip (quản trị viên đã bỏ qua) */
+function docWords(d) {
+  const out = { ...Object.fromEntries(LEVELS.map(l => [l, []])), vague: [], term: [] }, seen = new Set();
+  const put = (at, w, st) => { const k = key(w), h = seen.has(k) ? null : wordHit(d, w); if (!h || !h.n) return; seen.add(k); out[at].push({ w, st, ...h }); };
+  S.cfg.rules.vague.forEach(w => put("vague", w, "known"));
+  docGroups(d).forEach(g => LEVELS.forEach(l => verbSet(g)[l].forEach(w => put(l, w, "known"))));
+  S.cfg.glossary.forEach(g => put("term", g.term, "known"));
+  if (d.scan) {
+    d.scan.vague.forEach(x => put("vague", x.word, S.dismiss[`vague|${nameKey(x.word)}`] ? "skip" : "new"));
+    d.scan.verbs.forEach(x => put(x.level, x.word, S.dismiss[`verb|${x.level}|${nameKey(x.word)}`] ? "skip" : "new"));
+  }
+  ruleSuggestions([d]).forEach(x => put(x.kind === "verb" ? x.extra : x.kind, x.word, "new"));
+  return out;
+}
+const wordCount = W => ({ verb: LEVELS.reduce((n, l) => n + W[l].length, 0), vague: W.vague.length, term: W.term.length });
+function wordTable(d, W) {
+  const chip = x => `<span class="wchip ${x.st}" title="${esc(x.line)}">${x.st === "known" ? ic("check") : ""}${esc(x.w)}${x.n > 1 ? `<small>${x.n}</small>` : ""}</span>`;
+  const row = (label, list, none) => `<div class="wrow"><span class="wlab">${label}</span><div class="wchips">${list.length ? list.slice(0, 40).map(chip).join("") + (list.length > 40 ? `<span class="small muted">và ${list.length - 40} từ nữa</span>` : "") : `<span class="small muted">${none}</span>`}</div></div>`;
+  return `<div class="wtab">${LEVELS.map(l => row(`Động từ ${l}`, W[l], "Không thấy")).join("")}${row("Từ mơ hồ", W.vague, scanned(d) ? "Không thấy từ nào" : "Chưa thấy. Nhờ AI đọc để tìm kỹ hơn")}${row("Thuật ngữ", W.term, "Không thấy")}
+    <p class="small muted wnote"><span class="wchip known">${ic("check")}đã có trong quy tắc</span><span class="wchip new">từ mới</span><span class="wchip skip">đã bỏ qua</span> Số nhỏ là số câu có từ đó.</p></div>`;
+}
 /* Web đã đọc được gì từ tài liệu, và AI gợi ý thêm gì cho quy tắc */
 function scanView(d) {
   if (!d.lines.length) return "";
   const good = contentLines(d).length, cut = d.lines.length - good, read = `Đã đọc ${d.lines.length} ý${cut ? `, dùng ${good}, lọc ${cut} dòng tiêu đề hoặc thông tin chung` : ""}`;
   const job = R.scanning && R.scanning.id === d.id ? R.scanning : null, wait = (R.scanQ || []).includes(d.id), err = (R.scanErr || {})[d.id], again = label => btn("doc-scan", label, d.id, "btn btn-sm", aiActive() ? "" : "disabled");
   if (job || wait) return `<div class="scanv"><span class="tag t-green">${read}</span><span class="tag t-blue">${job ? `AI đang tìm động từ, từ mơ hồ${job.of > 1 ? ` (phần ${job.at}/${job.of})` : ""}…` : "Chờ AI đọc"}</span></div>`;
-  const sug = d.scan ? ruleSuggestions([d]) : [], n = k => sug.filter(x => x.kind === k).length;
-  const sum = [["verb", "động từ"], ["vague", "từ mơ hồ"], ["term", "từ viết tắt"]].filter(([k]) => n(k)).map(([k, t]) => `${n(k)} ${t}`).join(", "), open = !!R.open[`scan-${d.id}`];
-  return `<div class="scanv"><span class="tag t-green">${read}</span>${d.scan ? (sug.length ? toggle(`scan-${d.id}`, `Gợi ý quy tắc: ${sum}`) : `<span class="small muted">AI đã đọc, không còn gợi ý mới.</span>`) : ""}${!scanned(d) ? again(err ? "Thử lại" : d.scan ? "Đọc lại bản mới" : "Nhờ AI tìm động từ, từ mơ hồ") : ""}</div>${err ? `<div class="errt">${ic("warn")}${esc(err)}</div>` : ""}${sug.length && open ? `<div class="scanl">${["verb", "vague", "term"].flatMap(k => sug.filter(x => x.kind === k)).map(sugRow).join("")}</div>` : ""}`;
+  const W = docWords(d), c = wordCount(W), sug = ruleSuggestions([d]), rows = sug.filter(x => x.kind !== "term"), terms = sug.filter(x => x.kind === "term"), open = !!R.open[`scan-${d.id}`];
+  return `<div class="scanv"><span class="tag t-green">${read}</span>${toggle(`scan-${d.id}`, `Tìm thấy ${c.verb} động từ, ${c.vague} từ mơ hồ, ${c.term} thuật ngữ`)}${sug.length ? `<span class="tag t-blue">${sug.length} từ mới</span>` : ""}${!scanned(d) ? again(err ? "Thử lại" : d.scan ? "Đọc lại bản mới" : "Nhờ AI tìm thêm") : ""}</div>${err ? `<div class="errt">${ic("warn")}${esc(err)}</div>` : ""}${open ? `${wordTable(d, W)}${rows.length ? `<div class="scanl"><p class="small strong" style="margin:8px 0 0"><b>Từ mới: chọn từ nào đưa vào quy tắc</b></p>${rows.map(sugRow).join("")}</div>` : ""}${terms.length ? `<div>${toggle(`scant-${d.id}`, `${terms.length} thuật ngữ mới, cần điền nghĩa`)}</div>${R.open[`scant-${d.id}`] ? `<div class="scanl">${terms.map(sugRow).join("")}</div>` : ""}` : ""}` : ""}`;
 }
 /* Còn tài liệu AI chưa đọc (ví dụ người dùng tải lên): một nút đọc hết */
 function scanBar(list) {
   const left = list.filter(d => d.lines.length && !scanned(d)); if (!left.length || R.scanning || !aiActive()) return "";
-  return `<div class="row between scanbar"><span class="small">${left.length} tài liệu AI chưa đọc để gợi ý động từ, từ mơ hồ.</span>${btn("scan-all", `Nhờ AI đọc ${left.length} tài liệu`, srcTab(), "btn btn-sm")}</div>`;
+  return `<div class="row between scanbar"><span class="small">${left.length} tài liệu AI chưa đọc, nên còn ít động từ và từ mơ hồ.</span>${btn("scan-all", `Nhờ AI đọc ${left.length} tài liệu`, srcTab(), "btn btn-sm")}</div>`;
 }
 function usedView(d) {
   const list = usedBy(d);
@@ -3534,12 +3606,26 @@ function pageSources() {
   ${scanBar(list)}
   ${!list.length ? `<section class="panel">${empty("file", t, sub)}</section>` : !own ? bgPage(list, tab) : tab === "core" ? sourceTable(list) : `<section class="panel pad">${netManage()}</section>`}`;
 }
-const sugLabel = x => x.kind === "vague" ? "Từ mơ hồ cần tránh" : x.kind === "verb" ? `Động từ ${x.extra}${x.groups.length === 1 ? ` · ${GROUPS[x.groups[0]]}` : ""}` : "Từ viết tắt";
-const sugRow = x => `<div class="todo"><span class="t"><b class="strong">${esc(x.word)}</b> <span class="tag t-blue">${sugLabel(x)}</span>${x.kind === "term" ? ` <span class="tag">Thấy ${x.extra} lần</span>` : ""}<br><span class="small muted">Thấy trong: “${esc(x.where)}”</span>${x.kind === "term" ? `<br><input class="in-t" style="margin-top:6px;max-width:460px" type="text" data-f="sug-mean" data-a="${esc(x.k)}" data-enter="sug-add" value="${esc((R.a.sugMean || {})[x.k] || "")}" placeholder="Nghĩa trong công ty của ${esc(x.word)} (bắt buộc, ít nhất 2 từ)" aria-label="Nghĩa của ${esc(x.word)}"> ${btn("sug-meaning", R.a.sugLoad[x.k] ? "Đang hỏi…" : `${ic("search")}Gợi ý nghĩa`, x.k, "btn btn-sm", R.a.sugLoad[x.k] ? "disabled" : "")}${R.a.sugSrc[x.k] ? `<br><span class="small muted">${esc(R.a.sugSrc[x.k])}</span>` : ""}` : ""}</span>${btn("sug-add", `${ic("plus")}Đưa vào quy tắc`, x.k, "btn btn-sm", x.kind === "term" && words((R.a.sugMean || {})[x.k] || "").length < 2 ? "disabled" : "")}${btn("sug-skip", "Bỏ qua", x.k, "btn btn-sm btn-q")}</div>`;
+const sugLabel = x => x.kind === "vague" ? "Từ mơ hồ cần tránh" : x.kind === "verb" ? `Động từ ${x.extra}${x.groups.length === 1 ? ` · ${GROUPS[x.groups[0]]}` : ""}` : "Thuật ngữ";
+const sugRow = x => `<div class="todo"><span class="t"><b class="strong">${esc(x.word)}</b> <span class="tag t-blue">${sugLabel(x)}</span>${x.kind === "term" ? ` <span class="tag">Thấy ${x.extra} lần</span>` : ""}<br><span class="small muted">${x.doc ? `${esc(x.doc)}: ` : "Thấy trong: "}“${esc(x.where)}”</span>${x.kind === "term" ? `<br><input class="in-t" style="margin-top:6px;max-width:460px" type="text" data-f="sug-mean" data-a="${esc(x.k)}" data-enter="sug-add" value="${esc((R.a.sugMean || {})[x.k] || "")}" placeholder="Nghĩa trong công ty của ${esc(x.word)} (bắt buộc, ít nhất 2 từ)" aria-label="Nghĩa của ${esc(x.word)}"> ${btn("sug-meaning", R.a.sugLoad[x.k] ? "Đang hỏi…" : `${ic("search")}Gợi ý nghĩa`, x.k, "btn btn-sm", R.a.sugLoad[x.k] ? "disabled" : "")}${R.a.sugSrc[x.k] ? `<br><span class="small muted">${esc(R.a.sugSrc[x.k])}</span>` : ""}` : ""}</span>${btn("sug-add", `${ic("plus")}Đưa vào quy tắc`, x.k, "btn btn-sm", x.kind === "term" && words((R.a.sugMean || {})[x.k] || "").length < 2 ? "disabled" : "")}${btn("sug-skip", "Bỏ qua", x.k, "btn btn-sm btn-q")}</div>`;
+const SUG_TABS = { verb: "Động từ", vague: "Từ mơ hồ", term: "Thuật ngữ" };
+/* Tình trạng đọc: bao nhiêu tài liệu AI đã đọc, từng tài liệu ra được từ gì */
+function readStatus() {
+  const docs = S.docs.filter(d => d.lines.length), left = docs.filter(d => !scanned(d)), job = R.scanning, errs = docs.filter(d => (R.scanErr || {})[d.id]); if (!docs.length) return "";
+  const now = job && docById(job.id);
+  return `<section class="panel pad docread"><div class="row between" style="flex-wrap:wrap"><b class="strong">AI đã đọc ${docs.length - left.length}/${docs.length} tài liệu</b>${now ? `<span class="tag t-blue">Đang đọc ${esc(docTitle(now))}${(R.scanQ || []).length ? `, còn ${R.scanQ.length} tài liệu` : ""}…</span>` : left.length ? btn("scan-all", `Nhờ AI đọc ${left.length} tài liệu còn lại`, "docs", "btn btn-sm", aiActive() ? "" : "disabled") : ""}</div>
+    ${left.length && !now ? `<p class="small muted" style="margin:0">Tài liệu AI chưa đọc thì mới chỉ thấy thuật ngữ và các từ có sẵn trong danh sách, nên ra ít động từ và từ mơ hồ.</p>` : ""}
+    ${errs.length ? `<div class="errt">${ic("warn")}${esc(docTitle(errs[0]))}: ${esc(R.scanErr[errs[0].id])}</div>` : ""}
+    <div>${toggle("docread", "Xem từng tài liệu ra được từ gì")}</div>
+    ${R.open.docread ? `<div>${docs.map(d => { const W = docWords(d), c = wordCount(W), k = `dr-${d.id}`; return `<div class="dr"><div class="row" style="flex-wrap:wrap;gap:6px 10px">${toggle(k, esc(docTitle(d)))}<span class="tag ${scanned(d) ? "t-green" : "t-yellow"}">${scanned(d) ? "AI đã đọc" : "AI chưa đọc"}</span><span class="small muted">${d.lines.length} ý · ${c.verb} động từ, ${c.vague} từ mơ hồ, ${c.term} thuật ngữ</span></div>${R.open[k] ? wordTable(d, W) : ""}</div>`; }).join("")}</div>` : ""}</section>`;
+}
 function pageSuggest() {
-  const sug = ruleSuggestions();
-  return `${head("Quy tắc AI", "Đề xuất từ nguồn", "Gom gợi ý từ mọi tài liệu ở trang Nguồn. Tài liệu AI đã đọc thì lấy theo AI, chưa đọc thì tạm dò theo danh sách từ có sẵn. Bạn đồng ý thì mới đưa vào. Thuật ngữ phải điền nghĩa mới đưa vào được.")}${emptyTermNote() ? `<div style="margin-bottom:12px">${emptyTermNote()}</div>` : ""}
-  <section class="panel pad">${sug.length ? sug.map(sugRow).join("") : empty("search", "Chưa có đề xuất mới", "Tải thêm tài liệu ở mục Nguồn, đề xuất sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources"))}</section>`;
+  const sug = ruleSuggestions(), tab = SUG_TABS[R.a.sugTab] ? R.a.sugTab : "verb", list = sug.filter(x => x.kind === tab), n = k => sug.filter(x => x.kind === k).length;
+  const none = { verb: "Không có động từ mới", vague: "Không có từ mơ hồ mới", term: "Không có thuật ngữ mới" }[tab];
+  return `${head("Quy tắc AI", "Đề xuất từ nguồn", "Từ mới tìm thấy trong tài liệu ở trang Nguồn. Bạn đồng ý thì mới đưa vào quy tắc.")}${emptyTermNote() ? `<div style="margin-bottom:12px">${emptyTermNote()}</div>` : ""}
+  ${readStatus()}
+  <div class="seg tabs">${Object.entries(SUG_TABS).map(([k, t]) => btn("sug-tab", `${t} <span class="mono">${n(k)}</span>`, k, "", `aria-pressed="${tab === k}"`)).join("")}</div>
+  <section class="panel pad">${!S.docs.length ? empty("search", "Chưa có tài liệu", "Tải tài liệu ở mục Nguồn, từ tìm thấy sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources")) : !list.length ? empty("search", none, "Từ đã có trong quy tắc thì không đề xuất lại. Mở “Xem từng tài liệu ra được từ gì” ở trên để thấy đủ.") : tab === "verb" ? LEVELS.map(l => [l, list.filter(x => x.extra === l)]).filter(x => x[1].length).map(([l, xs]) => `<div class="wsec"><h2 class="h3">${l} <span class="tag">${xs.length}</span></h2>${xs.map(sugRow).join("")}</div>`).join("") : `${tab === "term" ? `<p class="small muted" style="margin:0 0 8px">Thuật ngữ phải điền nghĩa mới đưa vào được.</p>` : ""}${list.map(sugRow).join("")}`}</section>`;
 }
 const chipList = (arr, kind, lv = "") => `<div class="chips">${arr.map((w, i) => `<span class="chip">${esc(w)}${btn("a-chipdel", ic("x"), `${kind}|${lv}|${i}`, "", `aria-label="Bỏ ${esc(w)}"`)}</span>`).join("") || `<span class="small muted">Chưa có.</span>`}</div>`;
 const addRow = (f, act, val, label, a = "") => `<div class="addrow" style="margin-top:10px"><input class="in-t" type="text" data-f="${f}" data-a="${a}" data-enter="${act}" value="${esc(val)}" placeholder="${label}" aria-label="${label} ${a}">${btn(act, `${ic("plus")}Thêm`, a, "btn btn-sm")}</div>`;
@@ -3682,7 +3768,7 @@ const ACT = {
   "mine-tab"(k) { R.mineTab = k === "ref" ? "ref" : "mine"; R.mineFilter = "all"; render(); },
   board(v) { R.board = v; render(); },
   toggle(k) { R.open[k] = !R.open[k]; render(); },
-  "pick-sug"(a) { const i = a.indexOf("|"), f = a.slice(0, i), v = a.slice(i + 1); if (F[f]) { F[f](v); render(); } },
+  "pick-sug"(a) { const i = a.indexOf("|"), [f, at] = a.slice(0, i).split("#"), v = a.slice(i + 1); if (F[f]) { F[f](v, at); render(); } },
   menu() { R.menu = !R.menu; render(); },
   "nav-ai"() { S.ui.ai = !(S.ui.ai || AI_SECS.includes(S.ui.sec)); if (!S.ui.ai && AI_SECS.includes(S.ui.sec)) S.ui.sec = "sources"; render(); },
   "add-open"() {
@@ -3694,7 +3780,8 @@ const ACT = {
     const el = document.querySelector(".addbox"); if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   },
   "add-close"() { R.add = newAdd(); render(); },
-  "add-place"(k) { R.add.place = k; R.add.files.forEach(f => { f.place = k; }); R.add.err = ""; render(); },
+  "add-place"(k) { const A = R.add; if (!A.files.length || A.text.trim()) A.place = k; else Object.assign(A.files[0], { place: k, set: { ...A.files[0].set, place: true } }); A.err = ""; render(); },
+  "add-placeall"(k) { R.add.files.forEach(f => { f.place = k; f.set.place = true; }); R.add.err = ""; render(); },
   "add-type"(k) { R.add.type = k; render(); },
   "add-fdel"(i) { R.add.files.splice(+i, 1); R.add.prev = {}; render(); },
   "add-save"() {
@@ -3706,9 +3793,9 @@ const ACT = {
   filter(k) { R.filter = k; render(); },
   "place-set"(a) { const [id, k] = split(a); setPlace(docById(id), k); render(); },
   "place-copy"(id) {
-    const d = docById(id); if (!d || AUTH.user.role !== "admin") return;
-    const c = { ...clone(d), id: uid(), owner: AUTH.user.username, byAdmin: true, name: uniqueName(d.name, "bản Mặc định") }; delete c.bg; S.docs.push(c); setPlace(c, "all");
-    R.flash = `Đã chép “${d.name}” sang Mặc định. Bản của ${uploader(d)} giữ nguyên.`; render();
+    const d = docById(id); if (!d || AUTH.user.role !== "admin" || S.docs.some(x => x.copyOf === id)) return;
+    const c = { ...clone(d), id: uid(), owner: AUTH.user.username, byAdmin: true, copyOf: d.id, name: uniqueName(d.name, "bản Mặc định") }; delete c.bg; S.docs.push(c); setPlace(c, "all");
+    R.flash = `Đã thêm “${d.name}” vào Mặc định, AI sẽ dùng cho mọi khung. Bản của ${uploader(d)} giữ nguyên.`; render();
   },
   "bg-brief"(id) { const d = docById(id); if (d && AUTH.user.role === "admin") runBrief(d); },
   "doc-open"(id) { R.docOpen[id] = !R.docOpen[id]; render(); },
@@ -3720,7 +3807,8 @@ const ACT = {
   "doc-new"(id) { const d = docById(id); if (!d || !canEditDoc(d)) return; R.flash = ""; R.add = { ...newAdd(), open: true, replace: id, type: d.type, name: d.name, pos: d.pos || d.dept, text: d.lines.map(l => l.t).join("\n") }; render(true); scrollTop(); },
   "doc-del"(id) { const dd = docById(id); if (!dd || !canDelDoc(dd) || !armed(`doc:${id}`)) return; S.docs = S.docs.filter(d => d.id !== id); Object.values(S.forms).forEach(x => delete x.pick[id]); if (R.add.replace === id) R.add = newAdd(); render(); },
   "doc-scan"(id) { if (docById(id) && AUTH.user.role === "admin") queueScan([id]); },
-  "scan-all"(tab) { if (AUTH.user.role === "admin") queueScan(tabDocs(tab).filter(d => d.lines.length && !scanned(d)).map(d => d.id)); },
+  "scan-all"(tab) { if (AUTH.user.role === "admin") queueScan((tab === "docs" ? S.docs : tabDocs(tab)).filter(d => d.lines.length && !scanned(d)).map(d => d.id)); },
+  "sug-tab"(k) { R.a.sugTab = k; render(); },
   "sug-add"(k) { takeSuggestion(k); render(); },
   "sug-skip"(k) { S.dismiss[k] = true; render(); },
   "f-dupok"() { form().dupOk = !form().dupOk; render(); },
@@ -3907,8 +3995,10 @@ const F = {
   pick: (v, id) => { form().pick[id] = v; },
   "add-name": v => { R.add.name = v; R.add.err = ""; },
   "add-year": v => { R.add.year = v; R.add.err = ""; }, "add-desc": v => { R.add.desc = v; },
-  "add-pos": v => { R.add.pos = v; R.add.guessed = false; },
-  "add-ftype": (v, i) => { const f = R.add.files[+i]; if (f && DOC_TYPES[v]) f.type = v; },
+  "add-pos": v => { R.add.pos = v; },
+  "add-ftype": (v, i) => { const f = R.add.files[+i]; if (f && DOC_TYPES[v]) { f.type = v; fillFile(f); } },
+  "add-fpos": (v, i) => { const f = R.add.files[+i]; if (f) { f.pos = v; f.set.pos = true; } },
+  "add-fyear": (v, i) => { const f = R.add.files[+i]; if (f) { f.year = v; f.set.year = true; R.add.err = ""; } },
   "add-text": v => { R.add.text = v; R.add.keepDup = {}; R.add.err = ""; }, "add-keep": (v, i) => { R.add.keepDup[i] = v; R.add.err = ""; },
   "rg-text": v => { if (R.regen) { R.regen.text = v; R.regen.err = ""; } },
   "plan-item": (v, a) => { const [id, fd] = split(a), it = planItem(id); if (it) setField(it, fd, v); },
@@ -3922,7 +4012,7 @@ const F = {
   "a-dup": v => { S.cfg.rules.dup = parseFloat(v) || DEFAULT_RULES.dup; }, "a-dupact": v => { S.cfg.rules.dupAct = parseFloat(v) || DEFAULT_RULES.dupAct; }, "a-cover": v => { S.cfg.rules.cover = v; },
   "a-lvtext": (v, a) => { const [k, l] = split(a), o = vset(); o[k] = { ...(lvSaved(vg(), k) || lvText(vg(), k)), [l]: v }; },
   place: (v, id) => { setPlace(docById(id), v); },
-  "add-fplace": (v, i) => { const f = R.add.files[+i]; if (f && PLACES[v]) { f.place = v; R.add.err = ""; } },
+  "add-fplace": (v, i) => { const f = R.add.files[+i]; if (f && PLACES[v]) { f.place = v; f.set.place = true; R.add.err = ""; } },
   "bg-text": (v, id) => { const d = docById(id); if (d) d.brief = { ...d.brief, text: v }; },
   "a-mgrin": v => { R.a.mgrIn = v; },
   "a-rule": (v, k) => { S.cfg.rules[k] = !!v; },
@@ -3945,6 +4035,15 @@ const F = {
   "sug-mean": (v, k) => { R.a.sugMean = R.a.sugMean || {}; R.a.sugMean[k] = v; }, "dl-core": v => { R.dlCore = v; }, "dl-other": (v, a) => { if (v) { ACT.dl(`${a}|${v}`); render(); } }
 };
 /* Chọn một hoặc nhiều file: đọc ngay trên máy. Khi tải bản mới thì nội dung vào thẳng ô chữ */
+/* Điền sẵn cho từng file: nơi đặt theo loại, vị trí theo tên và nội dung, năm theo tên. Ô nào người tải đã sửa thì giữ */
+const PLACE_OF_TYPE = { jd: "cm", kpi: "cm", vanhoa: "core" };
+const isJob = f => f.type === "jd" || f.type === "kpi";
+function fillFile(f) {
+  const A = R.add, g = S.ui.sec !== "core" && isJob(f) ? guessScope(f.name, f.text, f.type) : null;
+  if (!f.set.place) f.place = askPlace() ? A.place || PLACE_OF_TYPE[f.type] || "" : "";
+  if (!f.set.pos) f.pos = A.pos.trim() || (g ? g.pos || g.dept : "");
+  if (!f.set.year) f.year = (f.name.match(/(?<!\d)20\d{2}(?!\d)/) || [])[0] || A.year;
+}
 async function readFiles(list) {
   const A = R.add, files = list.slice(0, 20);
   A.err = ""; A.note = list.length > 20 ? "Mỗi lần nhận tối đa 20 file." : ""; A.reading = files.length; render();
@@ -3955,10 +4054,8 @@ async function readFiles(list) {
     if (A.replace) { if (got.text.trim()) { A.text = got.text; A.keepDup = {}; } else A.note = `“${file.name}”: ${got.why || "file trống"}.`; }
     else {
       const type = guessType(name);
-      A.files.push({ name, file: file.name, type, place: A.place, text: got.text, why: got.why || "" });
-      /* Ô vị trí, phòng ban còn trống thì tự điền theo tài liệu đầu tiên đoán được */
-      const g = S.ui.sec !== "core" && !A.pos.trim() && (type === "jd" || type === "kpi") ? guessScope(name, got.text, type) : null;
-      if (g) { A.pos = g.pos || g.dept; A.guessed = true; }
+      const f = { name, file: file.name, type, text: got.text, why: got.why || "", set: {} };
+      fillFile(f); A.files.push(f);
     }
     render();
   }
