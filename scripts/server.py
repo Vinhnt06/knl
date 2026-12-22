@@ -33,7 +33,7 @@ from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 512 * 1024
-ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief"}
+ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief", "scan"}
 # Việc được máy chủ tự kèm tài liệu nền (người dùng không thấy, không gửi lên)
 BACKGROUND_TASKS = {"draft", "regen", "more"}
 
@@ -323,7 +323,7 @@ def _schema_instruction(system_text: str, schema: dict[str, Any] | None) -> str:
 
 
 # Nhiệt độ lấy mẫu theo việc: soạn khung giữ thấp để ổn định, gen lại phải đủ cao để ra bản khác
-_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2, "brief": 0.2}
+_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2, "brief": 0.2, "scan": 0.2}
 _CTX = threading.local()
 
 
@@ -491,13 +491,13 @@ def log_ai_sources(task: str, user_input: Any, username: str) -> None:
 
 
 def attach_background(task: str, user_input: Any, data: Any) -> tuple[Any, list[str]]:
-    """Kèm tài liệu nền vào dữ liệu gửi AI. Phần companyContext do trình duyệt gửi lên (nếu có) luôn bị bỏ."""
+    """Kèm tài liệu Mặc định vào dữ liệu gửi AI. Phần companyContext do trình duyệt gửi lên (nếu có) luôn bị bỏ."""
     if not isinstance(user_input, dict):
         return user_input, []
     out = {k: v for k, v in user_input.items() if k != "companyContext"}
     if task not in BACKGROUND_TASKS:
         return out, []
-    found = auth.background_for(data, str(out.get("frameType") or ""), str(out.get("position") or ""))
+    found = auth.background_for(data)
     if found:
         out["companyContext"] = found
     return out, [x["id"] for x in found]

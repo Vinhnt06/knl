@@ -16,7 +16,6 @@ import re
 import secrets
 import threading
 import time
-import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -479,15 +478,26 @@ BG_LINES = 150          # tài liệu nền dài hơn số ý này thì phải c
 BG_CHARS = 40000        # chặn trên về độ dài mỗi tài liệu nền gửi nguyên văn
 
 
-def is_background(doc: Any) -> bool:
-    """Tài liệu nền: chỉ quản trị viên thấy, AI tự dùng khi bật Mặc định. Phải khớp isBg() ở demo/index.html.
-    Chưa đánh dấu gì thì "Tài liệu khác" do quản trị viên tải được coi là tài liệu nền."""
+def place_of(doc: Any) -> str:
+    """Quản trị viên đặt tài liệu ở đâu: core, cm, all (Mặc định: khung nào cũng kèm), later (Chưa phân loại).
+    Rỗng là theo loại tài liệu như trước. Phải khớp placeOf() ở demo/index.html."""
     if not isinstance(doc, dict):
-        return False
+        return ""
+    if doc.get("place") in ("core", "cm", "all", "later"):
+        return doc["place"]
+    # Dữ liệu cũ: công tắc Mặc định từng có phạm vi riêng. Có giới hạn thì không tự mở rộng ra mọi khung
     bg = doc.get("bg")
     if isinstance(bg, dict):
-        return True
-    return bg is not False and doc.get("type") == "khac" and (doc.get("byAdmin") is True or doc.get("owner") in (None, "", "admin"))
+        wide = bg.get("on") and bg.get("core") is not False and bg.get("cm") is not False and not str(bg.get("only") or "").strip()
+        return "all" if wide else "later"
+    if bg is not False and doc.get("type") == "khac" and (doc.get("byAdmin") is True or doc.get("owner") in (None, "", "admin")):
+        return "later"
+    return ""
+
+
+def is_background(doc: Any) -> bool:
+    """Tài liệu người dùng thường không được thấy: Mặc định và Chưa phân loại."""
+    return place_of(doc) in ("all", "later")
 
 
 def _hide_refs(frame: dict[str, Any], hidden: set[Any]) -> dict[str, Any]:
@@ -527,26 +537,17 @@ def filter_state(state: dict[str, Any], username: str, is_admin: bool) -> dict[s
     frames = [f for f in (data.get("frames") or []) if visible_frame(username, f)]
     data["frames"] = [f if f.get("owner") == username or not hidden else _hide_refs(f, hidden) for f in frames]
     # Chỉ báo mã tài liệu (để khung cũ không báo "đã xóa") và khung Cốt lõi có sẵn định hướng hay chưa
-    return {**state, "data": data, "background": {"ids": sorted(str(i) for i in hidden), "core": bool(background_for(state["data"], "Cốt lõi", ""))}}
+    return {**state, "data": data, "background": {"ids": sorted(str(i) for i in hidden), "core": bool(background_for(state["data"]))}}
 
 
-def _plain(text: Any) -> str:
-    t = unicodedata.normalize("NFD", str(text or "").lower().replace("đ", "d"))
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", "".join(c for c in t if not unicodedata.combining(c))).split())
-
-
-def background_for(data: Any, frame_type: str, position: str) -> list[dict[str, Any]]:
-    """Tài liệu nền đang bật Mặc định và hợp với khung đang soạn. Không trả tên tài liệu."""
+def background_for(data: Any) -> list[dict[str, Any]]:
+    """Tài liệu Mặc định: khung nào cũng kèm. Không trả tên tài liệu."""
     data = data if isinstance(data, dict) else {}
     size = (((data.get("cfg") or {}).get("rules") or {}).get("size") or {}).get("bg")
     limit = size[0] if isinstance(size, list) and size and isinstance(size[0], (int, float)) else BG_LINES
-    core, pos, out = frame_type == "Cốt lõi", f" {_plain(position)} ", []
+    out: list[dict[str, Any]] = []
     for d in data.get("docs") or []:
-        if not is_background(d) or not isinstance(d.get("bg"), dict) or not d["bg"].get("on"):
-            continue
-        bg = d["bg"]
-        only = [k for k in (_plain(x) for x in re.split(r"[,;\n]", str(bg.get("only") or ""))) if k]
-        if bg.get("core" if core else "cm") is False or (only and (core or not any(f" {k} " in pos for k in only))):
+        if place_of(d) != "all":
             continue
         brief = [x.strip() for x in str((d.get("brief") or {}).get("text") or "").split("\n") if x.strip()]
         lines = brief or [str(x.get("t") if isinstance(x, dict) else x) for x in d.get("lines") or []]
@@ -615,9 +616,9 @@ def _merge_docs(cur_data: Any, sent: Any, is_admin: bool, username: str) -> list
             if _doc_key(old) != _doc_key(d):
                 raise AuthError(403, "Bạn không sửa hoặc xóa được tài liệu của người khác.")
             continue  # không đổi: giữ bản của máy chủ
-        # Chỉ quản trị viên mới đặt được tài liệu nền
-        mine = {k: v for k, v in d.items() if k not in ("bg", "brief", "byAdmin")}
-        keep = {k: old[k] for k in ("bg", "brief", "byAdmin") if old is not None and k in old}
+        # Nơi đặt tài liệu, bản rút gọn và gợi ý quy tắc: chỉ quản trị viên đặt được
+        mine = {k: v for k, v in d.items() if k not in ("place", "bg", "brief", "scan", "byAdmin")}
+        keep = {k: old[k] for k in ("place", "bg", "brief", "scan", "byAdmin") if old is not None and k in old}
         out.append({**mine, "byAdmin": False, **keep, "owner": username})
     others = [d for d in cur_docs if d.get("owner") != username or is_background(d)]
     return out + others
