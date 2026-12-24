@@ -29,11 +29,12 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import knl_auth as auth  # noqa: E402
+import knl_link  # noqa: E402
 from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 512 * 1024
-ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief", "scan"}
+ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief", "scan", "link", "verbs"}
 # Việc được máy chủ tự kèm tài liệu nền (người dùng không thấy, không gửi lên)
 BACKGROUND_TASKS = {"draft", "regen", "more"}
 
@@ -323,7 +324,7 @@ def _schema_instruction(system_text: str, schema: dict[str, Any] | None) -> str:
 
 
 # Nhiệt độ lấy mẫu theo việc: soạn khung giữ thấp để ổn định, gen lại phải đủ cao để ra bản khác
-_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2, "brief": 0.2, "scan": 0.2}
+_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2, "brief": 0.2, "scan": 0.2, "link": 0.1, "verbs": 0.2}
 _CTX = threading.local()
 
 
@@ -929,6 +930,17 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 auth.delete_user(name)
                 self._send_json(HTTPStatus.OK, {"ok": True})
                 return
+        if method == "POST" and path == "/api/link":
+            user = self._need_user()
+            if user["mustChange"]:
+                raise AuthError(403, "Cần đổi mật khẩu trước.")
+            body = self._read_body()
+            url = body.get("url") if isinstance(body, dict) else None
+            if not isinstance(url, str) or not url.strip():
+                raise AuthError(400, "Chưa có đường link.")
+            knl_link.check_rate(user["username"])
+            self._send_json(HTTPStatus.OK, {"ok": True, **knl_link.read_link(url)})
+            return
         if method == "POST" and path == "/api/ai":
             user = self._need_user()
             if user["mustChange"]:
