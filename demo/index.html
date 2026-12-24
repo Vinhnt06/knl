@@ -510,7 +510,6 @@ label.btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
 .gap > div > span{display:block}
 .gap select.in-t{padding:5px 28px 5px 8px;font-size:13px;min-width:0}
 .gap .why-f{margin-top:0}
-.ftools{gap:14px;margin-top:4px}
 .clash{padding:0 14px 12px}
 .ci-meta .tag{white-space:normal}
 
@@ -2028,14 +2027,6 @@ function setFrameItems(f, list) {
   f.items = clone(list).map(i => ({ ...i, prev: {}, n: {}, hist: (old.get(i.id) || {}).hist || [] }));
 }
 const REV_FIELDS = [["name", "Tên năng lực"], ["def", "Định nghĩa"], ["l0", "Level 1"], ["l1", "Level 2"], ["l2", "Level 3"]];
-function undoField(it, field) {
-  if (it.prev[field] === undefined) return;
-  const gone = getField(it, field);
-  syncRev(it);
-  setField(it, field, it.prev[field]); delete it.prev[field];
-  it.from = it.from.filter(x => !(x.doc === "qa" && x.text === gone));
-  pushRev(it, "Quay lại bản trước");
-}
 function removeItem(f, id) { const i = f.items.findIndex(x => x.id === id); if (i < 0) return null; const [it] = f.items.splice(i, 1); f.removed.push(it); return it; }
 function restoreItem(f, id) { const i = f.removed.findIndex(x => x.id === id); if (i < 0) return; f.items.push(f.removed.splice(i, 1)[0]); }
 /* Giữ một cái trong cặp trùng: nguồn của cái bị bỏ chuyển sang cái được giữ */
@@ -2663,7 +2654,7 @@ async function redraftFrame(f) {
 function frameHistBox(f) {
   const h = f.fhist || [], sel = h.find(x => x.v === R.fhist.v) || h[h.length - 1], prev = h[h.indexOf(sel) - 1] || null, last = h[h.length - 1];
   const same = fhKey(last.items) === fhKey(fhSnap(f));
-  const rows = [...h].reverse().map(x => `<div class="rv ${x === sel ? "on" : ""}"><b>Ver ${x.v}</b>${x === last && same ? '<span class="tag t-green">Hiện tại</span>' : ""}<span class="small muted">${esc(x.at)}${x.by ? ` · ${esc(x.by)}` : ""} · ${esc(x.note)} · ${x.items.length} năng lực${x.prompt ? ` · “${esc(x.prompt)}”` : ""}</span><span class="grow"></span>${btn("fh-pick", x === sel ? "Đang xem" : "Xem", x.v, "btn btn-sm", x === sel ? "disabled" : "")}${x === last && same ? "" : btn("fh-restore", `${ic("left")}Khôi phục`, x.v, "btn btn-sm")}</div>`).join("");
+  const rows = [...h].reverse().map(x => `<div class="rv ${x === sel ? "on" : ""}"><b>Ver ${x.v}</b>${x === last && same ? '<span class="tag t-green">Hiện tại</span>' : ""}<span class="small muted">${esc(x.at)}${x.by ? ` · ${esc(x.by)}` : ""} · ${esc(x.note)} · ${x.items.length} năng lực${x.prompt ? ` · “${esc(x.prompt)}”` : ""}</span><span class="grow"></span>${x === sel ? '<span class="small muted">Đang xem</span>' : btn("fh-pick", "Xem", x.v, "btn btn-sm")}${x === last && same ? "" : btn("fh-restore", `${ic("left")}Khôi phục`, x.v, "btn btn-sm")}</div>`).join("");
   const mate = i => prev && (prev.items.find(o => o.id === i.id) || prev.items.find(o => sameName(o.name, i.name)));
   const used = new Set(sel.items.map(mate).filter(Boolean));
   const dif = sel.items.map(i => { const o = mate(i); if (!prev) return `<p>${esc(i.name)}</p>`; if (!o) return `<p><span class="tag t-green">Thêm</span> <b>${esc(i.name)}</b></p>`;
@@ -2813,7 +2804,7 @@ const GUIDE = type => {
       "Thiếu năng lực: bấm <b>Gen thêm</b> để AI đề xuất, hoặc <b>Thêm năng lực</b> để tự viết.",
       "Kéo xuống <b>Kiểm tra trước khi lưu</b>. Với ý chưa dùng, bấm <b>Tạo năng lực</b>, chọn <b>Gán vào…</b> hoặc bấm <b>Bỏ qua</b>.",
       "Cuối trang ghi “Sẵn sàng lưu” thì bấm <b>Tiếp: Lưu</b>."],
-      fix: [["Gen lại xong lại thích bản cũ", "Bấm Bản trước dưới ô đó, hoặc Lịch sử rồi Khôi phục."], ["Lỡ bỏ một năng lực", "Mở mục Đã bỏ ở dưới danh sách, bấm Khôi phục."]] },
+      fix: [["Gen lại xong lại thích bản cũ", "Bấm Lịch sử ở năng lực đó, rồi Khôi phục."], ["Lỡ bỏ một năng lực", "Mở mục Đã bỏ ở dưới danh sách, bấm Khôi phục."]] },
     { t: "Lưu và tải", do: [
       "Kiểm tra <b>Tên khung</b>, sửa nếu cần.",
       "Đọc lướt bảng <b>File sẽ trông thế này</b>.",
@@ -2843,8 +2834,7 @@ const onbModal = () => {
   <div class="row between"><h2 class="h2" id="onb-t">${n < 4 ? `Bước ${n + 1}: ` : ""}${g.t}</h2>${btn("onb-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
   <div class="seg onbtabs" role="group" aria-label="Các bước">${G.map((x, i) => btn("onb-go", i < 4 ? `${i + 1}. ${x.t}` : x.t, i, "", `aria-pressed="${i === n}"`)).join("")}</div>
   <ol class="onb">${g.do.map(x => `<li>${x}</li>`).join("")}</ol>
-  <div class="onbfix"><b class="small strong">Nếu bị kẹt</b>${g.fix.map(([a, b]) => `<p class="small"><b>${a}:</b> ${b}</p>`).join("")}</div>
-  <div class="row" style="justify-content:flex-end">${btn("onb-close", "Đóng, làm luôn", "", "btn btn-p")}</div></div></div>`;
+  <div class="onbfix"><b class="small strong">Nếu bị kẹt</b>${g.fix.map(([a, b]) => `<p class="small"><b>${a}:</b> ${b}</p>`).join("")}</div></div></div>`;
 };
 function render(anim) {
   const a = document.activeElement;
@@ -3198,7 +3188,7 @@ function peekView(f) {
        ${canEdit(f) ? `<div class="box" style="margin-top:12px;padding:12px 14px"><b class="small strong">Muốn AI soạn lại từ đầu?</b><p class="small muted" style="margin:4px 0 8px">AI soạn lại cả khung từ nguồn và câu trả lời trên. Bản đang có được giữ trong “Lịch sử cả khung”, khôi phục được.</p>${btn("frame-redraft", R.planning ? "Đang soạn lại…" : `${ic("refresh")}Soạn lại cả khung`, "", "btn btn-sm", R.planning ? "disabled" : "")}${R.redraftErr ? `<div class="errt">${ic("warn")}${esc(R.redraftErr)}</div>` : ""}</div>` : ""}`;
   return `${backLine(f)}${stepper(STEPS, n, i => i !== n)}
   <div class="fw" style="margin-top:10px">${frameHead(f)}<div class="fw-b"><div class="bd">${body}</div>
-    <div class="unav stick">${btn("peek-back", `${ic("left")}Quay lại khung đang soạn`, "", "btn btn-p")}${btn(`new-${f.type}`, `${ic("plus")}Tạo khung mới với nguồn khác`, "", "btn")}<span class="hint">Mọi chỉnh sửa của bạn vẫn còn nguyên.</span></div></div></div>`;
+    <div class="unav stick">${btn("peek-back", `${ic("left")}Quay lại khung đang soạn`, "", "btn btn-p")}${n === 0 ? btn(`new-${f.type}`, `${ic("plus")}Tạo khung mới với nguồn khác`, "", "btn") : ""}<span class="hint">Mọi chỉnh sửa của bạn vẫn còn nguyên.</span></div></div></div>`;
 }
 function stepEdit(f) {
   const bl = blockers(f), p = openPairs(f), g = openGaps(f), v = latest(f);
@@ -3216,7 +3206,7 @@ function stepEdit(f) {
         ${R.fe ? frameEditBox(f) : ""}
         ${f.items.length ? (R.board === "table" ? boardTable(f) : `<div class="clist">${f.items.map((it, i) => itemView(f, it, i)).join("")}</div>`) : empty("file", "Khung đang trống", "Bấm Gen thêm hoặc Thêm năng lực.")}
         ${f.removed.length ? `<details class="removed"><summary>Đã bỏ (${f.removed.length})</summary>${f.removed.map(i => `<div class="todo"><span class="t">${esc(i.name || "(chưa có tên)")}</span>${btn("item-restore", "Khôi phục", i.id, "btn btn-sm")}</div>`).join("")}</details>` : ""}
-        <h2 class="h3" id="check-area" style="margin:28px 0 10px">Kiểm tra trước khi lưu</h2>
+        <h2 class="h3" id="check-area" style="margin:28px 0 10px;scroll-margin-top:70px">Kiểm tra trước khi lưu</h2>
         ${meceView(f, p, g)}
       </div>
     <div class="unav stick"><span class="hint">${bl.length ? `Còn ${bl.length} việc trước khi lưu được. ${btn("see-check", "Xem", "", "linkbtn")}` : "Sẵn sàng lưu."}</span>${btn("step", `Tiếp: Lưu ${ic("right")}`, "3", "btn btn-p")}</div>
@@ -3279,7 +3269,7 @@ function regenWith(f, it, part, raw) {
     if (short) { const x = getField(it, fd), cut = `${x.split(/,\s*/)[0].replace(/[.]+$/, "")}.`; if (cut !== x && words(cut).length >= S.cfg.rules.min) setField(it, fd, cut); }
   });
   pushRev(it, `Gen lại ${partName(part)} (khuôn câu)`, t);
-  f.chat.push({ me: false, text: `Đã gen lại ${partName(part)} của “${it.name}” theo yêu cầu: “${t}”. Chưa nối AI nên bản này viết theo khuôn câu; khi nối AI, yêu cầu này được gửi kèm lệnh. Không ưng thì bấm “Bản trước” ở từng ô.` });
+  f.chat.push({ me: false, text: `Đã gen lại ${partName(part)} của “${it.name}” theo yêu cầu: “${t}”. Chưa nối AI nên bản này viết theo khuôn câu; khi nối AI, yêu cầu này được gửi kèm lệnh. Không ưng thì bấm Lịch sử ở năng lực đó rồi Khôi phục.` });
   return null;
 }
 function regenBox(f, it) {
@@ -3296,7 +3286,7 @@ function histBox(f, it) {
   const h = it.hist || [], H = R.hist, sel = h.find(x => x.v === H.v) || h[h.length - 1], prev = h.indexOf(sel) > 0 ? h[h.indexOf(sel) - 1] : null;
   const latest = h[h.length - 1];
   const tagFor = x => x === latest ? (/^Gen lại|^Sửa cả khung/.test(x.note) ? "Vừa gen" : "Hiện tại") : "";
-  const rows = [...h].reverse().map(x => `<div class="rv ${x.v === sel.v ? "on" : ""}"><b>Ver ${x.v}</b>${tagFor(x) ? `<span class="tag t-green">${tagFor(x)}</span>` : ""}<span class="small muted">${esc(x.at)}${x.by ? ` · ${esc(x.by)}` : ""} · ${esc(x.note)}${x.prompt ? ` · “${esc(x.prompt)}”` : ""}</span><span class="grow"></span>${btn("hist-pick", x.v === sel.v ? "Đang xem" : "Xem", `${it.id}|${x.v}`, "btn btn-sm", x.v === sel.v ? "disabled" : "")}${x !== latest ? btn("hist-restore", `${ic("left")}Khôi phục`, `${it.id}|${x.v}`, "btn btn-sm") : ""}</div>`).join("");
+  const rows = [...h].reverse().map(x => `<div class="rv ${x.v === sel.v ? "on" : ""}"><b>Ver ${x.v}</b>${tagFor(x) ? `<span class="tag t-green">${tagFor(x)}</span>` : ""}<span class="small muted">${esc(x.at)}${x.by ? ` · ${esc(x.by)}` : ""} · ${esc(x.note)}${x.prompt ? ` · “${esc(x.prompt)}”` : ""}</span><span class="grow"></span>${x.v === sel.v ? '<span class="small muted">Đang xem</span>' : btn("hist-pick", "Xem", `${it.id}|${x.v}`, "btn btn-sm")}${x !== latest ? btn("hist-restore", `${ic("left")}Khôi phục`, `${it.id}|${x.v}`, "btn btn-sm") : ""}</div>`).join("");
   const dif = REV_FIELDS.map(([k, n]) => {
     const get = r => k === "name" ? r.snap.name : k === "def" ? r.snap.def : r.snap.l[+k.slice(1)];
     const a = prev ? get(prev) : "", b = get(sel);
@@ -3326,7 +3316,6 @@ function itemView(f, it, i) {
   const field = (fd, label, small) => {
     const val = getField(it, fd);
     return `<div class="lvf"><div class="lab">${label}${small ? `<small>${small}</small>` : ""}</div><div><textarea class="in-t" data-f="item" data-a="${it.id}|${fd}" aria-label="${label} của ${esc(it.name)}">${esc(val)}</textarea>
-      ${it.prev[fd] !== undefined ? `<div class="row ftools">${btn("undo", `${ic("left")}Bản trước`, `${it.id}|${fd}`, "linkbtn")}</div>` : ""}
       ${fd[0] === "l" ? verbLine(val, LEVELS[+fd.slice(1)]) : ""}</div></div>`;
   };
   return `<div class="ci ${fl.length || clash || vg.length ? "fl" : ""} ${hlc(it.id)}">
@@ -3335,8 +3324,7 @@ function itemView(f, it, i) {
     ${flagPanel(f, it)}${R.regen && R.regen.id === it.id && R.board === "edit" ? regenBox(f, it) : ""}${R.hist && R.hist.id === it.id && R.board === "edit" ? histBox(f, it) : ""}
     ${clash ? `<div class="clash">${note("n-red", "warn", "", `<p>${esc(clash.msg)}</p>${clash.other ? `<div class="row" style="margin-top:8px">${btn("take-other", "Lấy nội dung bên kia", it.id, "btn btn-sm")}${btn("push-other", R.arm === `push:${it.id}` ? "Bấm lần nữa: khung kia sẽ có bản mới" : "Dùng nội dung này cho cả hai", it.id, "btn btn-sm", hasEmpty(it) ? "disabled" : "")}</div>` : ""}`)}</div>` : ""}
     ${open ? `<div class="ci-b">
-      <div class="lvf"><div class="lab">Tên</div><div><input class="in-t" type="text" data-f="item" data-a="${it.id}|name" value="${esc(it.name)}" aria-label="Tên năng lực">
-        ${it.prev.name !== undefined ? `<div class="row ftools">${btn("undo", `${ic("left")}Bản trước`, `${it.id}|name`, "linkbtn")}</div>` : ""}</div></div>
+      <div class="lvf"><div class="lab">Tên</div><div><input class="in-t" type="text" data-f="item" data-a="${it.id}|name" value="${esc(it.name)}" aria-label="Tên năng lực"></div></div>
       ${field("def", "Định nghĩa", "")}
       ${LEVELS.map((l, j) => field(`l${j}`, l, `${esc(lvShort(l))}${judged && thin.includes(l) ? `<span class="tag t-yellow" title="Tài liệu chưa nói tới mức này">AI suy ra</span>` : ""}`)).join("")}
       ${it.unsure ? `<div class="row" style="margin:6px 0">${btn("clear", `${ic("check")}Đã rõ, bỏ đánh dấu`, it.id, "btn btn-sm")}</div>` : ""}${hasWhy(it) && (it.why || compDoc(it)) ? `<div class="lvf"><div class="lab">Vì sao có</div><p class="small muted">${esc([it.why, compDoc(it)].filter(Boolean).join(" "))}</p></div>` : ""}
@@ -3360,7 +3348,7 @@ function stepSave(f) {
     return `${backLine(f)}${stepper(STEPS, 3, i => i !== 3)}
     <div class="fw" style="margin-top:10px">${frameHead(f, `<span class="tag t-green">v${v.v}</span>`)}<div class="fw-b">
       <div class="saved pop"><span class="stamp">${ic("seal")}Đã lưu phiên bản v${v.v}</span><span class="small muted">${fmtStamp(v.at)}</span></div>
-      <div style="margin:14px 0">${dlBar(f, v)}</div><div class="row" style="margin:14px 0">${btn("view", `${ic("clock")}Xem lịch sử`, f.id)}${btn(`new-${f.type}`, `${ic("plus")}Tạo khung ${TYPES[f.type].label} khác`)}</div>
+      <div style="margin:14px 0">${dlBar(f, v)}</div><div class="row" style="margin:14px 0">${f.versions.length > 1 ? btn("view", `${ic("clock")}Xem lịch sử (${f.versions.length})`, f.id) : ""}${btn(`new-${f.type}`, `${ic("plus")}Tạo khung ${TYPES[f.type].label} khác`)}</div>
       ${tableView(v.snap)}
       <p class="small muted">Muốn sửa tiếp thì bấm bước “Chỉnh sửa” ở trên. Sửa rồi lưu sẽ thành phiên bản mới, bản cũ vẫn còn.</p></div></div>`;
   }
@@ -3369,7 +3357,7 @@ function stepSave(f) {
   <div class="fw" style="margin-top:10px">${frameHead(f)}<div class="fw-b">
     <div class="grid2"><div class="fld"><label class="lbl" for="fw-name">Tên khung</label><input class="in-t" id="fw-name" type="text" data-f="fw-name" value="${esc(f.name)}"></div>
       <div class="fld"><label class="lbl" for="fw-note">Ghi chú cho phiên bản v${next} (không bắt buộc)</label><input class="in-t" id="fw-note" type="text" data-f="fw-note" value="${esc(R.note)}" placeholder="Ví dụ: thêm năng lực theo KPI mới"></div></div>
-    ${bl.length ? `<div class="reason"><b>Còn ${bl.length} việc trước khi lưu được</b><ul>${bl.map(b => `<li>${esc(b.msg)} ${btn("goto", "Xem", b.id || "", "linkbtn")}</li>`).join("")}</ul>${openGaps(f).length ? `<p class="small" style="margin:10px 0 0"><b>Còn ${openGaps(f).length} ý trong tài liệu chưa có trong khung. Bạn muốn gen tiếp không?</b></p><div class="row" style="margin-top:8px">${btn("gap-gen", `${ic("cpu")}Gen tiếp từ các ý này`, "", "btn btn-sm btn-p")}${btn("gap-skip-all", R.arm === "skipall" ? `Bấm lần nữa: bỏ qua cả ${openGaps(f).length} câu` : `Bỏ qua tất cả ${openGaps(f).length} câu chưa dùng`, "", `btn btn-sm ${R.arm === "skipall" ? "btn-danger" : ""}`)}</div>` : ""}</div>` : note("n-green", "check", "Không còn trùng, sót hay cờ. Lưu được.")}
+    ${bl.length ? `<div class="reason"><b>Còn ${bl.length} việc trước khi lưu được</b><ul>${bl.map(b => `<li>${esc(b.msg)} ${btn("goto", "Xem", b.id || "", "linkbtn")}</li>`).join("")}</ul>${openGaps(f).length ? `<p class="small" style="margin:10px 0 0"><b>Còn ${openGaps(f).length} ý trong tài liệu chưa có trong khung. Bạn muốn gen tiếp không?</b></p><div class="row" style="margin-top:8px">${btn("gap-gen", `${ic("cpu")}Gen tiếp từ các ý này`, "", "btn btn-sm btn-p")}</div>` : ""}</div>` : note("n-green", "check", "Không còn trùng, sót hay cờ. Lưu được.")}
     ${wn.length ? `<details class="warns"><summary>Nhắc thêm, không chặn lưu (${wn.length})</summary><ul class="qa">${wn.map(x => `<li>${ic("info", "wa")}<span>${esc(x)}</span></li>`).join("")}</ul></details>` : ""}
     <h3 class="h3" style="margin-top:16px">File sẽ trông thế này</h3>${f.items.length ? tableView(snap) : `<p class="small muted">Chưa có năng lực.</p>`}
     <div class="unav stick"><span class="hint">Mã năng lực được cấp khi lưu.</span>${btn("save", `${ic("check")}Lưu phiên bản v${next}`, "", "btn btn-p", bl.length ? "disabled" : "")}</div></div></div>`;
@@ -3393,7 +3381,7 @@ function pageMine() {
   const base = S.frames.filter(inTab);
   const list = base.filter(f => R.mineFilter === "all" || f.type === R.mineFilter);
   const count = k => base.filter(f => k === "all" || f.type === k).length;
-  return `${head("Người dùng", "Khung của tôi", "", `<span class="row">${guideBtn()}${tab === "mine" && !base.length ? "" : `${btn("new-core", `${ic("plus")}Tạo khung Cốt lõi`, "", "btn")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`}</span>`)}
+  return `${head("Người dùng", "Khung của tôi", "", `<span class="row">${guideBtn()}${tab === "ref" || !base.length ? "" : `${btn("new-core", `${ic("plus")}Tạo khung Cốt lõi`, "", "btn")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`}</span>`)}
   <div class="seg tabsx" role="tablist" aria-label="Loại khung" style="margin-bottom:10px">${[["mine", "Khung của tôi"], ["ref", "Khung tham khảo chung"]].map(([k, n]) => `<button type="button" role="tab" data-act="mine-tab" data-a="${k}" aria-selected="${tab === k}" aria-pressed="${tab === k}">${n} <span class="mono">${tabCount(k)}</span></button>`).join("")}</div>
   <p class="small muted" style="margin:0 0 10px">${tab === "mine" ? "Chỉ bạn sửa được." : "Của người khác: xem, tải và dùng làm nguồn."}</p>
   <section class="panel">${base.length ? `<div class="filters"><div class="seg">${[["all", "Tất cả"], ["core", "Cốt lõi"], ["cm", "Chuyên môn"]].map(([k, n]) => btn("mine-filter", `${n} <span class="mono">${count(k)}</span>`, k, "", `aria-pressed="${R.mineFilter === k}"`)).join("")}</div></div>
@@ -3611,7 +3599,7 @@ function scanView(d) {
 }
 /* Còn tài liệu AI chưa đọc (ví dụ người dùng tải lên): một nút đọc hết */
 function scanBar(list) {
-  const left = list.filter(d => d.lines.length && !scanned(d)); if (!left.length || R.scanning || !aiActive()) return "";
+  const left = list.filter(d => d.lines.length && !scanned(d)); if (left.length < 2 || R.scanning || !aiActive()) return "";
   return `<div class="row between scanbar"><span class="small">${left.length} tài liệu AI chưa đọc, nên còn ít động từ và từ mơ hồ.</span>${btn("scan-all", `Nhờ AI đọc ${left.length} tài liệu`, srcTab(), "btn btn-sm")}</div>`;
 }
 function usedView(d) {
@@ -3627,7 +3615,7 @@ function sourceTable(list) {
 /* Khung Chuyên môn: mạng từ khoá, mỗi tài liệu có lịch sử và nút bản mới, xóa */
 function netManage() {
   const tree = netTree(S.docs.filter(d => allowed(d, "cm")), reusable("cm"));
-  const card = d => { const o = R.docOpen[d.id], st = docState(d); return `<div class="dcard"><div class="row between"><span class="two-l"><b>${esc(d.name)}</b><small>${DOC_TYPES[d.type]} · v${d.ver} · ${d.lines.length} ý · người tải: ${esc(uploader(d))} · tải lên ${fmtDate(d.at)}${st.usable ? "" : ` · ${st.label}`}</small></span>${docTools(d)}</div>${scanView(d)}${usedView(d)}${btn("doc-open", `${ic("chev", o ? "turn" : "")}Lịch sử`, d.id, "linkbtn", `aria-expanded="${!!o}"`)}${o ? historyView(d) : ""}</div>`; };
+  const card = d => { const o = R.docOpen[d.id], st = docState(d); return `<div class="dcard"><div class="row between"><span class="two-l"><b>${esc(d.name)}</b><small>${DOC_TYPES[d.type]} · v${d.ver} · ${d.lines.length} ý · người tải: ${esc(uploader(d))} · tải lên ${fmtDate(d.at)}${st.usable ? "" : ` · ${st.label}`}</small></span>${docTools(d)}</div>${scanView(d)}${usedView(d)}${btn("doc-open", `${ic("chev", o ? "turn" : "")}${d.history.length > 1 ? `Lịch sử (${d.history.length})` : "Xem nội dung"}`, d.id, "linkbtn", `aria-expanded="${!!o}"`)}${o ? historyView(d) : ""}</div>`; };
   const leaf = x => x.docs.map(card).join("");
   const seen = new Set(), frames = tree.nets.flatMap(n => [n.common, ...n.positions.values()]).flatMap(x => x.frames).filter(f => !seen.has(f.id) && seen.add(f.id));
   const framesBox = frames.length ? `<div class="shared"><b class="small strong">Khung đã lưu (${frames.length})</b><p class="small muted" style="margin:2px 0 8px">Đây là khung năng lực đã tạo xong trong công cụ, <b>không phải tài liệu tải lên</b>. Người dùng có thể chọn lại làm nguồn tham khảo khi soạn khung mới.</p>${frames.map(f => `<div class="dcard frame">${ic("seal")}${btn("view", esc(f.name), f.id, "linkbtn")}<span class="small muted">khung đã lưu v${latest(f).v} · ${latest(f).snap.items.length} năng lực</span></div>`).join("")}</div>` : "";
@@ -3645,7 +3633,7 @@ function bgCard(d) {
     ${def && (n || long || busy) ? `<div class="bgbrief"><div class="row between">${n ? toggle(`brief-${d.id}`, `Bản rút gọn (${n} ý)`) : `<span class="small muted">Dài ${d.lines.length} ý. AI rút gọn một lần, bạn đọc và sửa lại được.</span>`}${n && !stale && !busy ? "" : btn("bg-brief", busy ? "Đang rút gọn…" : n ? "Rút gọn lại" : "Nhờ AI rút gọn", d.id, "btn btn-sm", R.briefing || !aiActive() ? "disabled" : "")}</div>
       ${stale ? `<div class="errt">${ic("warn")}Bản rút gọn làm từ v${d.brief.ver}, tài liệu đã lên v${d.ver}. Nên rút gọn lại.</div>` : ""}${err ? `<div class="errt">${ic("warn")}${esc(err)}</div>` : ""}
       ${n && R.open[`brief-${d.id}`] ? `<textarea class="in-t prompt-t" data-f="bg-text" data-a="${d.id}" aria-label="Bản rút gọn của ${esc(d.name)}">${esc(d.brief.text)}</textarea><p class="small muted" style="margin:6px 0 0">Mỗi dòng một ý. AI chỉ đọc bản này, không đọc bản dài. Muốn AI rút gọn lại thì xóa hết chữ trong ô.</p>` : ""}</div>` : ""}
-    ${scanView(d)}${usedBy(d).length ? usedView(d) : ""}<div class="row">${btn("doc-open", `${ic("chev", o ? "turn" : "")}Lịch sử`, d.id, "linkbtn", `aria-expanded="${!!o}"`)}</div>${o ? historyView(d) : ""}</div>`;
+    ${scanView(d)}${usedBy(d).length ? usedView(d) : ""}<div class="row">${btn("doc-open", `${ic("chev", o ? "turn" : "")}${d.history.length > 1 ? `Lịch sử (${d.history.length})` : "Xem nội dung"}`, d.id, "linkbtn", `aria-expanded="${!!o}"`)}</div>${o ? historyView(d) : ""}</div>`;
 }
 /* Tài liệu dài thì chia phần, mỗi phần một lần gọi, để không sót ý và không quá giờ */
 const DOC_CHUNK = 60000;
@@ -3825,7 +3813,7 @@ const PAGES = {
       ? note("n-green", "check", `Đang nối AI thật (${esc(aiProviderLabel())})`, `<p>Đã phát hiện ${cfg.length} provider trong máy chủ nội bộ: ${cfg.map(p => `<b>${esc(p.label)}</b>`).join(", ")}. Khi hết lượt miễn phí, máy chủ tự chuyển sang model dự phòng tiếp theo.</p>`)
       : note("n-yellow", "warn", "Chưa nối được AI", "<p>Mở terminal tại thư mục dự án, dán khóa API miễn phí vào file <code>.env</code> (không gửi khóa lên trình duyệt) rồi chạy <code>python3 scripts/server.py</code> và truy cập <code>http://127.0.0.1:8000</code>.</p>");
     const connPanel = `<section class="panel pad" style="margin-bottom:16px">
-      <div class="row between"><h2 class="h3" style="margin:0">Kết nối AI (Máy chủ nội bộ)</h2>${btn("ai-check", `${ic("refresh")}Kiểm tra lại kết nối`, "", "btn btn-sm")}</div>
+      <div class="row between"><h2 class="h3" style="margin:0">Kết nối AI (Máy chủ nội bộ)</h2>${active && !R.ai.lastErr ? "" : btn("ai-check", `${ic("refresh")}Kiểm tra lại kết nối`, "", "btn btn-sm")}</div>
       <div style="margin-top:10px">${statusNote}</div>
       ${R.ai.lastMeta ? `<p class="small muted" style="margin:10px 0 0">Lần gọi gần nhất: <b>${esc(R.ai.lastMeta.providerLabel || R.ai.lastMeta.provider)}</b> · <span class="mono">${esc(R.ai.lastMeta.model)}</span>${R.ai.lastMeta.fallbackUsed ? ` <span class="tag t-yellow">Đã dùng dự phòng</span>` : ""}</p>` : ""}
       ${R.ai.lastErr ? `<div class="errt" style="margin-top:8px">${ic("warn")}${esc(R.ai.lastErr)}</div>` : ""}
@@ -4014,7 +4002,7 @@ const ACT = {
       flashCell(it.id);
       toast(`Đã cập nhật xong “${it.name}”: ${partName(targetPart)}.`);
       const noteMsg = data.note ? ` Lưu ý của AI: ${data.note}` : "";
-      f.chat.push({ me: false, text: `AI (${meta.providerLabel || "AI"} · ${meta.model || ""}) đã gen lại ${partName(targetPart)} của “${it.name}” theo yêu cầu: “${t}”.${noteMsg} Không ưng thì bấm “Bản trước” ở từng ô.` });
+      f.chat.push({ me: false, text: `AI (${meta.providerLabel || "AI"} · ${meta.model || ""}) đã gen lại ${partName(targetPart)} của “${it.name}” theo yêu cầu: “${t}”.${noteMsg} Không ưng thì bấm Lịch sử ở năng lực đó rồi Khôi phục.` });
       R.regen = null;
       if (targetPart !== "all") R.open[targetItemId] = true;
       save(); render();
@@ -4057,7 +4045,6 @@ const ACT = {
   "item-new"() { const f = cur(); if (!f) return; const it = makeItem({ name: "", def: "", l: ["", "", ""] }, [], "manual"); f.items.push(it); R.board = "edit"; R.open[it.id] = true; render(); const el = document.querySelector(`[data-a="${it.id}|name"]`); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } },
   "item-del"(id) { removeItem(cur(), id); render(); },
   "item-restore"(id) { restoreItem(cur(), id); render(); },
-  undo(a) { const [id, fd] = split(a), it = curItem(id); if (it) undoField(it, fd); render(); },
   accept(id) { const it = curItem(id); if (!it || hasEmpty(it)) return; if (!it.accWhy.trim()) { R.whyErr = id; return render(); } it.accFlags = [...new Set([...(it.acc ? it.accFlags : []), ...flagsOf(it)])]; it.acc = true; it.accWhy = it.accWhy.trim(); R.whyErr = null; render(); },
   "take-other"(id) { takeOther(cur(), id); render(); },
   "push-other"(id) { if (!armed(`push:${id}`)) return; pushOther(cur(), id); render(); },
@@ -4095,7 +4082,7 @@ const ACT = {
   "gap-reopen-all"() { const f = cur(); if (f) { f.skip = {}; render(); } },
   "gap-skip"(k) { cur().skip[k] = "Không đưa vào khung"; render(); },
   "gap-reopen"(k) { delete cur().skip[k]; render(); },
-  goto(id) { const f = cur(); if (!f) return; S.step[f.type] = 2; if (id) { R.board = "edit"; R.open[id] = true; } render(true); const el = id && document.querySelector(`[data-act="open"][data-a="${id}"]`); if (el) el.scrollIntoView({ block: "center" }); else scrollTop(); },
+  goto(id) { const f = cur(); if (!f) return; S.step[f.type] = 2; if (id) { R.board = "edit"; R.open[id] = true; } render(true); const el = id && document.querySelector(`[data-act="open"][data-a="${id}"]`); if (el) el.scrollIntoView({ block: "center" }); else if (!id) ACT["see-check"](); else scrollTop(); },
   save() { const f = cur(); if (f && saveFrame(f, R.note)) R.note = ""; render(true); scrollTop(); },
   dl(a) { const [id, v, fmt] = split(a), f = frameById(id); if (f) download(f, +v, !!R.dlCore, fmt || "xlsx"); },
   view(id) { const f = frameById(id); if (!f) return; leave(); if (S.cur[f.type] === id) S.cur[f.type] = null; S.ui.sec = "mine"; S.view = id; R.ver = null; render(true); scrollTop(); },
