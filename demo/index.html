@@ -1020,7 +1020,7 @@ const FILL_ALT = { "vị trí": "này", "giá trị": "của công ty" };
 const fillAsk = (tpl, vars) => tpl.replace(/“?\{([^}]+)\}”?/g, (m, k) => vars[k] ? m.replace(`{${k}}`, vars[k]) : FILL_ALT[k] || "");
 const STORE = "knl-v1";
 const clone = x => JSON.parse(JSON.stringify(x));
-const newForm = type => ({ type, group: "nv", groupSet: false, dept: "", pos: "", senior: "", pick: {}, dupOk: false, stage: 1, levels: {}, answers: {} });
+const newForm = type => ({ type, group: "nv", groupSet: false, dept: "", pos: "", senior: "", pick: {}, stage: 1, levels: {}, answers: {} });
 const newAdd = () => ({ open: false, replace: null, type: "jd", place: "", year: String(new Date().getFullYear()), name: "", pos: "", text: "", keepDup: {}, files: [], reading: 0, note: "", err: "", link: "", linkBusy: "", linkErr: "", linkRaw: null });
 const AI_STATE = { checked: false, ready: false, enabled: true, configured: [], provider: "auto", lastMeta: null, lastErr: "", loading: {} };
 const ONB_KEY = "knl_onb_v1";
@@ -1557,11 +1557,6 @@ const savedFrames = exceptId => S.frames.filter(f => f.versions.length && f.id !
 /* Chỉ khung Chuyên môn dùng lại được làm nguồn, và chỉ cho khung Chuyên môn */
 const reusable = type => savedFrames().filter(f => f.type === type);
 const selection = () => [...S.docs.map(d => d.id).filter(picked), ...reusable(form().type).map(f => `fw:${f.id}`).filter(picked)];
-function sameFrame(F0) {
-  if (F0.type === "core") return null;
-  if (!akey(F0.pos)) return null;
-  return S.frames.find(f => ownFrame(f) && f.type === F0.type && akey(f.pos) === akey(F0.pos) && akey(f.senior) === akey(F0.senior)) || null;
-}
 /* Thiếu loại tài liệu nên có thì chỉ nhắc một câu, không chặn */
 const WANT = { core: ["vanhoa", "chienluoc"], cm: ["jd", "kpi"] };
 function missingNote(type, sel) {
@@ -1572,11 +1567,10 @@ function missingNote(type, sel) {
   return miss.length ? `Chưa chọn ${miss.map(t => DOC_TYPES[t]).join(" và ")}. Vẫn soạn được, nhưng nội dung sẽ chung chung hơn.` : "";
 }
 function formProblems() {
-  const F0 = form(), out = [], dup = sameFrame(F0), sel = selection(), cm = F0.type === "cm", need = realNeed(), n = evidence(F0.type, sel).lines;
+  const F0 = form(), out = [], sel = selection(), cm = F0.type === "cm", need = realNeed(), n = evidence(F0.type, sel).lines;
   if (cm && nameKey(F0.pos).length < 2) out.push("Nhập vị trí công việc.");
   /* Chuyên môn thiếu tài liệu vẫn sang bước 2 được để trả lời câu hỏi, miễn là số câu được hỏi đủ bù. Tài liệu Mặc định không thay cho nguồn */
   if (n < need && !(cm && n + S.cfg.ask.max >= need)) out.push(!sel.length ? "Chọn ít nhất một tài liệu, hoặc bấm Tải tài liệu lên để thêm." : `Cần ít nhất ${need} ý rõ ràng trong tài liệu, hiện có ${n}. Câu chung chung hoặc quá ngắn không tính.`);
-  if (dup && !F0.dupOk) out.push("Đã có khung giống hệt: chọn sửa khung đó hay tạo khung riêng.");
   return out;
 }
 
@@ -3203,7 +3197,7 @@ function adminBgNote() {
   return `<p class="small muted" style="margin:0 0 10px">${ic("info")} Chỉ quản trị viên thấy dòng này: AI tự kèm ${list.length} tài liệu Mặc định (${list.map(d => esc(bgName(d))).join("; ")}).</p>`;
 }
 function stepChoose(type) {
-  const F0 = S.forms[type], core = type === "core", dup = sameFrame(F0), probs = formProblems(), sel = selection(), lack = missingNote(type, sel);
+  const F0 = S.forms[type], core = type === "core", probs = formProblems(), sel = selection(), lack = missingNote(type, sel);
   const rank = d => (TYPES[type].sources.indexOf(d.type) + 99) % 99;
   const docs = S.docs.filter(d => allowed(d, type)).sort((a, b) => (docState(b).usable - docState(a).usable) || (rank(a) - rank(b)));
   const input = (f, label, ph, help = "", list = null) => `<div class="fld"><label class="lbl" for="${f}">${label}</label><input class="in-t" id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" autocomplete="off">${list ? sugList(f, F0[f.slice(2)], list) : ""}${help ? `<span class="help">${help}</span>` : ""}</div>`;
@@ -3222,7 +3216,6 @@ function stepChoose(type) {
     ${!docs.length && !reusable(type).length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", "Bấm “Tải tài liệu lên” ở trên (.docx, .xlsx, .pdf, .txt, .csv).") : ""}
     ${adminBgNote()}
     ${core ? (docs.length || reusable("core").length ? `<div class="row" style="margin-bottom:8px">${pickAllBtn([...docs.map(d => d.id), ...reusable("core").map(g => `fw:${g.id}`)])}</div><div class="slist">${docs.map(d => docRow(d)).join("")}${reusable("core").map(g => frameSrcRow(g, `<span class="tag t-blue">Từ lịch sử</span>`)).join("")}</div>` : "") : (docs.length || F0.pos.trim() ? netPick(F0) : "")}
-    ${dup ? `<div style="margin-top:12px">${note("n-yellow", "warn", "Đã có khung cùng vị trí và thâm niên", `<p>“${esc(dup.name)}”. Sửa khung đó sẽ lưu thành phiên bản mới.</p><div class="row" style="margin-top:8px">${btn("edit", `${ic("edit")}Sửa khung đó`, dup.id, "btn btn-sm")}${core ? "" : btn("f-dupok", F0.dupOk ? `${ic("check")}Sẽ tạo khung riêng` : "Vẫn tạo khung riêng", "", `btn btn-sm ${F0.dupOk ? "on" : ""}`)}</div>`)}</div>` : ""}
     <div class="unav stick">${probs.length ? `<span class="hint">${esc(probs[0])}</span>` : lack ? `<span class="hint wa">${ic("warn")} ${esc(lack)}</span>` : `<span class="hint">${aiActive() ? "" : "Chưa nối AI thật."}</span>`}${btn("analyze", `Tiếp tục ${ic("right")}`, "", "btn btn-p", probs.length ? "disabled" : "")}</div>
   </section>`;
 }
@@ -4004,7 +3997,6 @@ const ACT = {
   "sug-tab"(k) { R.a.sugTab = k; render(); },
   "sug-add"(k) { takeSuggestion(k); render(); },
   "sug-skip"(k) { S.dismiss[k] = true; render(); },
-  "f-dupok"() { form().dupOk = !form().dupOk; render(); },
   "plan-run"() { const t = S.ui.sec; if (!TYPES[t] || cur()) return; if (!aiActive()) { R.createErr = "Chưa nối AI nên chưa soạn được. Báo quản trị viên kiểm tra khóa AI trên máy chủ."; return render(); } runPlan(t); },
   "plan-use"() { if (TYPES[S.ui.sec] && !cur()) createFromPlan(S.ui.sec); },
   "plan-open"(id) { R.planOpen = R.planOpen || {}; R.planOpen[id] = !R.planOpen[id]; render(); },
@@ -4190,8 +4182,8 @@ const setShort = (k, v) => { const n = parseInt(v, 10); if (!Number.isNaN(n)) S.
 const F = {
   /* Gõ vị trí thì tự nhận phòng ban; đổi sang mạng khác thì chọn lại tài liệu theo mặc định */
   /* Gõ vị trí: tự nhận nhóm để tìm tài liệu liên quan; đổi sang nhóm khác thì chọn lại tài liệu theo mặc định */
-  "f-pos": v => { R.unpicked = {}; const F0 = form(), d = deptFromPos(v); F0.pos = v; F0.dupOk = false; F0.dept = d; if (!F0.groupSet) F0.group = guessGroup(v); },
-  "f-senior": v => { form().senior = v; form().dupOk = false; },
+  "f-pos": v => { R.unpicked = {}; const F0 = form(), d = deptFromPos(v); F0.pos = v; F0.dept = d; if (!F0.groupSet) F0.group = guessGroup(v); },
+  "f-senior": v => { form().senior = v; },
   pick: (v, id) => { form().pick[id] = v; if (!v) R.unpicked[id] = true; },
   "add-link": v => { R.add.link = v; R.add.linkErr = ""; R.add.linkRaw = null; },
   "add-name": v => { R.add.name = v; R.add.err = ""; },

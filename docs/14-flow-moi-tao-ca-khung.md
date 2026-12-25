@@ -147,7 +147,7 @@ So trong khung, và **giữa Cốt lõi với Chuyên môn** (kể cả khi khá
 
 ## 8. Quy tắc khác
 
-- Cả công ty chỉ một khung Cốt lõi. Cùng phòng, vị trí, thâm niên: hỏi sửa khung cũ hay tạo khung riêng.
+- Cả công ty chỉ một khung Cốt lõi. Cùng vị trí, thâm niên: không hỏi nữa (bỏ 2026-12-25), cứ tạo khung mới, tên tự đánh số.
 - Thâm niên quyết định bộ năng lực.
 - Mã cấp khi lưu; cùng tên thì cùng mã.
 - **Khung Lãnh đạo: tạm gỡ** (2026-11-27).
