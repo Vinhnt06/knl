@@ -4,6 +4,7 @@ Dữ liệu nằm trong thư mục data/ (không commit):
   users.json     tài khoản (mật khẩu đã băm bằng scrypt, không lưu mật khẩu gốc)
   sessions.json  phiên đăng nhập đang còn hạn
   state.json     dữ liệu chung: nguồn, khung, quy tắc (mọi người cùng thấy)
+Có Supabase thì tài khoản và phiên là hai dòng, còn dữ liệu chung tách nhiều dòng (xem knl_state.py).
 """
 
 from __future__ import annotations
@@ -14,10 +15,13 @@ import json
 import os
 import re
 import secrets
+import sys
 import threading
 import time
 from pathlib import Path
 from typing import Any
+
+import knl_state
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("KNL_DATA_DIR") or (ROOT_DIR / "data"))
@@ -29,7 +33,10 @@ ROLES = ("admin", "user")
 SESSION_TTL = 7 * 24 * 3600
 MIN_PASSWORD = 10
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,40}$")
-MAX_STATE_BYTES = 20 * 1024 * 1024
+MAX_STATE_BYTES = 20 * 1024 * 1024      # mỗi lần gửi lên
+# Tổng dữ liệu chung. Máy chủ giữ cả bộ trong bộ nhớ nên giới hạn theo RAM (gói free 512 MB), không theo ổ đĩa
+MAX_TOTAL_MB = int(os.environ.get("KNL_MAX_MB") or 50)
+STATE_RECHECK = 10                      # giây: hỏi lại cơ sở dữ liệu xem máy khác có vừa ghi không
 
 # Sai mật khẩu 5 lần trong 10 phút thì khoá 10 phút (theo tên đăng nhập + địa chỉ máy)
 MAX_FAILS = 5
@@ -67,19 +74,22 @@ def _supabase() -> tuple[str, str] | None:
 _cache: dict[str, str] = {}  # bản nhớ tạm theo khóa (chỉ một máy chủ ghi), giảm số lần gọi ra ngoài
 
 
-def _sb_request(method: str, query: str, body: Any = None, prefer: str = "") -> Any:
+def _sb_request(method: str, query: str, body: Any = None, prefer: str = "", timeout: int = 15) -> Any:
+    import gzip
     import urllib.error
     import urllib.request
 
     url, key = _supabase() or ("", "")
-    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept-Encoding": "gzip"}
     if prefer:
         headers["Prefer"] = prefer
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
     req = urllib.request.Request(f"{url}/rest/v1/knl_store{query}", data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            raw = resp.read().decode("utf-8")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+            if resp.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:200]
@@ -417,22 +427,117 @@ def drop_sessions(username: str, keep_token: str | None = None) -> None:
 
 
 # ----------------------------------------------------------------- shared state
-def read_state() -> dict[str, Any]:
+_state: dict[str, Any] | None = None   # bản đang giữ trong bộ nhớ, không sửa tại chỗ
+_state_at = 0.0                        # lần cuối đối chiếu với cơ sở dữ liệu
+_state_stamp: Any = None               # dấu của file state.json lúc đọc
+_one_row = False                       # tách dòng chưa được: tạm lưu một dòng như trước
+
+
+def _hidden_ids(data: Any) -> set[Any]:
+    return {d.get("id") for d in (data or {}).get("docs") or [] if is_background(d)}
+
+
+def _file_stamp() -> Any:
+    try:
+        st = STATE_FILE.stat()
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return None
+
+
+def _load_split() -> dict[str, Any]:
+    """Đọc dữ liệu đã tách dòng; lần đầu thì tách từ dòng "state" cũ. Tách không được thì vẫn chạy kiểu cũ."""
+    global _one_row
+    try:
+        found = knl_state.load(_sb_request)
+    except knl_state.BadState as exc:
+        raise AuthError(503, str(exc)) from exc
+    if found is not None:
+        return found
+    _cache.pop("state", None)
+    old = _read_json(STATE_FILE, {"version": 0, "data": None})
+    _cache.pop("state", None)
+    if old.get("data") is None:
+        return {"version": 0, "data": None, "rev": None}
+    try:
+        return knl_state.migrate(_sb_request, old, _hidden_ids)
+    except (knl_state.BadState, AuthError) as exc:
+        print(f"KNL: chưa tách được dữ liệu, tạm lưu kiểu cũ: {getattr(exc, 'message', exc)}", file=sys.stderr)
+        try:
+            split = knl_state.remote_version(_sb_request) is not None
+        except AuthError:
+            raise AuthError(503, "Không kết nối được cơ sở dữ liệu.") from exc
+        if split:      # mục lục đã ghi rồi thì không được quay về dòng cũ
+            raise AuthError(503, "Chưa đọc được dữ liệu. Thử lại sau ít phút.") from exc
+        _one_row = True
+        return knl_state.with_rev(old, _hidden_ids)
+
+
+def read_state(strict: bool = False) -> dict[str, Any]:
+    """`strict` (trước khi ghi): luôn hỏi cơ sở dữ liệu xem có máy khác vừa ghi không."""
+    global _state, _state_at, _state_stamp
     with _lock:
-        return _read_json(STATE_FILE, {"version": 0, "data": None})
+        if not _supabase():
+            stamp = _file_stamp()
+            if _state is None or stamp != _state_stamp:
+                _state = knl_state.with_rev(_read_json(STATE_FILE, {"version": 0, "data": None}), _hidden_ids)
+                _state_stamp = stamp
+            return _state
+        if _state is None:
+            _state = _load_split()
+            _state_at = time.monotonic()
+        elif not _one_row and (strict or time.monotonic() - _state_at > STATE_RECHECK):
+            try:
+                if (knl_state.remote_version(_sb_request) or 0) != _state["version"]:
+                    _state = _load_split()
+                _state_at = time.monotonic()
+            except AuthError:
+                if strict:
+                    raise
+        return _state
 
 
-def write_state(base_version: int, data: Any, is_admin: bool, username: str = "") -> dict[str, Any]:
-    """Lưu dữ liệu chung nếu người gửi đang giữ bản mới nhất; sai phiên bản thì báo xung đột."""
-    if not isinstance(data, dict):
+def _store_state(new: dict[str, Any], write: list[str], drop: list[str]) -> None:
+    global _state, _state_at, _state_stamp
+    if not _supabase():
+        _write_json(STATE_FILE, new)
+        _state_stamp = _file_stamp()
+    elif _one_row:
+        _write_json(STATE_FILE, {"version": new["version"], "data": new["data"]})
+        _cache.pop("state", None)
+    else:
+        knl_state.save(_sb_request, new, write, drop)
+        _state_at = time.monotonic()
+    _state = new
+
+
+def state_for(username: str, is_admin: bool, since: int = 0, state: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Dữ liệu người này được xem. Có `since` thì chỉ gồm phần đổi sau phiên bản đó."""
+    state = state or read_state()
+    if since and since == state["version"]:
+        return {"version": state["version"], "same": True}
+    view = filter_state({"version": state["version"], "data": state["data"]}, username, is_admin)
+    return knl_state.delta(state, view, since, is_admin) if since else view
+
+
+def write_state(base_version: int, data: Any, is_admin: bool, username: str = "", patch: Any = None) -> dict[str, Any]:
+    """Lưu dữ liệu chung nếu người gửi đang giữ bản mới nhất; sai phiên bản thì báo xung đột.
+    `patch` là phần vừa đổi (trình duyệt mới); `data` là cả bộ (trang mở từ trước, hoặc lần lưu đầu tiên)."""
+    if not isinstance(data if patch is None else patch, dict):
         raise AuthError(400, "Dữ liệu không hợp lệ.")
     with _lock:
-        cur = read_state()
+        cur = read_state(strict=True)
         if base_version != cur["version"]:
             raise StateConflict(cur)
+        if patch is not None:
+            view = filter_state({"version": cur["version"], "data": cur["data"]}, username, is_admin)
+            try:
+                data = knl_state.apply_patch(cur, view, patch)
+            except knl_state.BadState as exc:
+                raise AuthError(400, str(exc)) from exc
         if not is_admin and cur.get("data") is not None:
             # Quy tắc AI do quản trị viên đặt; người dùng thường không được đổi
-            if json.dumps(data.get("cfg"), sort_keys=True) != json.dumps(cur["data"].get("cfg"), sort_keys=True):
+            if data.get("cfg") is not cur["data"].get("cfg") and json.dumps(data.get("cfg"), sort_keys=True) != json.dumps(cur["data"].get("cfg"), sort_keys=True):
                 raise AuthError(403, "Chỉ quản trị viên được đổi quy tắc AI.")
         data = dict(
             data,
@@ -440,11 +545,15 @@ def write_state(base_version: int, data: Any, is_admin: bool, username: str = ""
             docs=_merge_docs(cur.get("data"), data.get("docs"), is_admin, username),
         )
         data = _merge_shared(cur.get("data"), data, is_admin)
-        new = {"version": cur["version"] + 1, "data": data}
-        raw = json.dumps(new, ensure_ascii=False)
-        if len(raw.encode("utf-8")) > MAX_STATE_BYTES:
-            raise AuthError(413, "Dữ liệu quá lớn.")
-        _write_json(STATE_FILE, new)
+        try:
+            new, write, drop = knl_state.advance(cur, data, _hidden_ids)
+        except knl_state.BadState as exc:
+            raise AuthError(400, str(exc)) from exc
+        size = knl_state.total_bytes(new)
+        # Đã đầy thì vẫn cho xóa bớt
+        if size > MAX_TOTAL_MB * 1024 * 1024 and size > knl_state.total_bytes(cur):
+            raise AuthError(413, f"Kho dữ liệu chung đã đầy ({MAX_TOTAL_MB} MB). Báo quản trị viên xóa bớt tài liệu cũ.")
+        _store_state(new, write, drop)
         return new
 
 
@@ -564,7 +673,7 @@ def _vkey(v: dict[str, Any]) -> str:
 
 def _check_versions(old: dict[str, Any] | None, new: dict[str, Any]) -> None:
     """Phiên bản đã lưu là bản chốt: chỉ được thêm bản mới, không sửa hay xóa bản cũ."""
-    if not old:
+    if not old or old is new:
         return
     new_by_v = {v.get("v"): v for v in (new.get("versions") or []) if isinstance(v, dict)}
     for ov in old.get("versions") or []:
@@ -588,6 +697,9 @@ def _merge_frames(cur_data: Any, sent: Any, is_admin: bool, username: str) -> li
         old = cur_by_id.get(fid)
         if old is not None and old.get("owner") != username:
             # Khung của người khác chỉ để xem: bản gửi lên bị bỏ, giữ nguyên bản đang có ở máy chủ
+            continue
+        if f is old:
+            out.append(f)
             continue
         _check_versions(old, f)
         out.append(dict(f, owner=username))
@@ -614,9 +726,12 @@ def _merge_docs(cur_data: Any, sent: Any, is_admin: bool, username: str) -> list
         if is_background(old):
             continue  # tài liệu nền: người dùng thường không thấy, không sửa được; máy chủ giữ bản của mình
         if old is not None and old.get("owner") != username:
-            if _doc_key(old) != _doc_key(d):
+            if d is not old and _doc_key(old) != _doc_key(d):
                 raise AuthError(403, "Bạn không sửa hoặc xóa được tài liệu của người khác.")
             continue  # không đổi: giữ bản của máy chủ
+        if d is old:
+            out.append(d)
+            continue
         # Nơi đặt tài liệu, bản rút gọn và gợi ý quy tắc: chỉ quản trị viên đặt được
         mine = {k: v for k, v in d.items() if k not in ("place", "bg", "brief", "scan", "byAdmin")}
         keep = {k: old[k] for k in ("place", "bg", "brief", "scan", "byAdmin") if old is not None and k in old}

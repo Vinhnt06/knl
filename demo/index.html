@@ -4475,7 +4475,7 @@ async function enter() {
   if (sd) SHARED_KEYS.forEach(k => { if (sd[k] !== undefined) S[k] = sd[k]; });
   S.v = 3; parkRemoved(); migrate(); unifyLabels();
   if (AUTH.user.role !== "admin" && (S.ui.sec === "sources" || S.ui.sec === "accounts" || AI_SECS.includes(S.ui.sec))) S.ui.sec = "core";
-  Object.assign(SYNC, { version: r.body.version, base: sd ? clone(sd) : null, lastJson: sd ? JSON.stringify(sd) : "" });
+  Object.assign(SYNC, { version: r.body.version, base: sd ? clone(sd) : null, lastJson: sd ? JSON.stringify(sd) : "", reload: false });
   R = newR(); ACCT.loaded = false;
   render(true); checkAIServer(); startSync(); save();
 }
@@ -4525,7 +4525,43 @@ function mergeShared(server) {
   Object.assign(S, out);
   Object.keys(S.cur || {}).forEach(t => { if (S.cur[t] && !frameById(S.cur[t])) S.cur[t] = null; });
   if (S.view && !frameById(S.view)) S.view = null;
-  Object.assign(SYNC, { version: server.version, base: clone(sd), lastJson: JSON.stringify(sd), background: server.background || null });
+  Object.assign(SYNC, { version: server.version, base: clone(sd), lastJson: JSON.stringify(sd), background: server.background || null, reload: false });
+}
+/* Máy chủ chỉ gửi phần đổi sau phiên bản mình đang giữ: ghép vào bản gốc (SYNC.base) thành cả bộ. Ghép không đủ thì trả null để tải lại cả */
+function fullOf(body) {
+  if (!body.changes) return body;
+  const base = SYNC.base; if (!base || body.since !== SYNC.version) return null;
+  const data = { ...base, ...body.parts };
+  for (const k of ["docs", "frames"]) {
+    const m = new Map([...(base[k] || []), ...body.changes[k]].map(x => [x.id, x]));
+    if (body.order[k].some(id => !m.has(id))) return null;
+    data[k] = body.order[k].map(id => m.get(id));
+  }
+  return { version: body.version, background: body.background, data };
+}
+/* Lấy bản mới của máy chủ. Trả về null khi chưa có gì mới hoặc chưa lấy được */
+async function pullState(body) {
+  if (!body) {
+    const r = await api("GET", `/api/state${SYNC.version && SYNC.base && !SYNC.reload ? `?since=${SYNC.version}` : ""}`);
+    if (!r.ok || r.body.same) return null;
+    body = r.body;
+  }
+  const full = fullOf(body);
+  if (full) return full;
+  const r = await api("GET", "/api/state");
+  return r.ok ? r.body : null;
+}
+/* Phần mình vừa đổi so với bản gốc. Chưa có bản gốc thì trả null (gửi cả bộ) */
+function patchOf(data) {
+  const base = SYNC.base; if (!base) return null;
+  const p = { parts: {} };
+  Object.keys(data).filter(k => k !== "docs" && k !== "frames").forEach(k => { if (!jsEq(data[k], base[k])) p.parts[k] = data[k]; });
+  ["docs", "frames"].forEach(k => {
+    const now = data[k] || [], old = base[k] || [], was = new Map(old.map(x => [x.id, JSON.stringify(x)])), ids = new Set(now.map(x => x.id));
+    p[k] = { set: now.filter(x => was.get(x.id) !== JSON.stringify(x)), del: old.filter(x => !ids.has(x.id)).map(x => x.id) };
+    if (!jsEq(now.map(x => x.id), old.map(x => x.id))) p[k].order = now.map(x => x.id);
+  });
+  return p;
 }
 function dataToPush() {
   const d = sharedOf(S);
@@ -4545,8 +4581,9 @@ async function pushState() {
     for (let i = 0; i < 4; i++) {
       const data = dataToPush(), js = JSON.stringify(data);
       if (js === SYNC.lastJson) { setStatus("saved"); return; }
-      const r = await api("PUT", "/api/state", { baseVersion: SYNC.version, data });
-      if (r.status === 409) { mergeShared(r.body); merged = true; continue; }
+      const patch = patchOf(data), r = await api("PUT", "/api/state", patch ? { baseVersion: SYNC.version, patch } : { baseVersion: SYNC.version, data });
+      if (r.status === 409) { const sv = await pullState(r.body); if (!sv) break; mergeShared(sv); merged = true; continue; }
+      if (r.status === 413) { AUTH.msg = r.body.error || "Dữ liệu quá lớn nên chưa lưu được."; setStatus("error"); return; }   /* giữ nguyên phần đang sửa, chờ người dùng bớt lại */
       if (r.status === 403 || r.status === 422) {      /* máy chủ từ chối hẳn: báo rõ, lấy lại bản chung, không thử lại mãi */
         AUTH.msg = r.body.error || "Không lưu được thay đổi này.";
         const g = await api("GET", "/api/state");
@@ -4555,12 +4592,12 @@ async function pushState() {
           SHARED_KEYS.forEach(k => { if (sd[k] !== undefined) S[k] = sd[k]; });
           Object.keys(S.cur || {}).forEach(t => { if (S.cur[t] && !frameById(S.cur[t])) S.cur[t] = null; });
           if (S.view && !frameById(S.view)) S.view = null;
-          Object.assign(SYNC, { background: g.body.background || null, version: g.body.version, base: clone(sd), lastJson: JSON.stringify(sd) });
+          Object.assign(SYNC, { background: g.body.background || null, version: g.body.version, base: clone(sd), lastJson: JSON.stringify(sd), reload: false });
         }
         merged = true; setStatus("error"); return;
       }
       if (!r.ok) { setStatus("offline"); SYNC.timer = setTimeout(pushState, 5000); return; }
-      Object.assign(SYNC, { version: r.body.version, lastJson: js, base: clone(data) });
+      Object.assign(SYNC, { version: r.body.version, lastJson: js, base: JSON.parse(js), reload: !!r.body.reload || SYNC.reload });
       setStatus("saved"); return;
     }
     setStatus("offline"); SYNC.timer = setTimeout(pushState, 5000);
@@ -4572,9 +4609,9 @@ function startSync() {
     if (!AUTH.user || SYNC.pushing || SYNC.timer && AUTH.status === "saving" || document.hidden) return;
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;            /* đang gõ thì chưa làm mới */
-    const r = await api("GET", "/api/state");
-    if (!r.ok || r.body.version <= SYNC.version) return;
-    mergeShared(r.body); render(); scheduleSync();
+    const was = SYNC.version, sv = await pullState();
+    if (!sv || SYNC.version !== was || SYNC.pushing || !AUTH.user) return;    /* đang chờ mà mình vừa lưu: bỏ, lượt sau hỏi lại */
+    mergeShared(sv); render(); scheduleSync();
   }, 15000);
 }
 function stopSync() { clearInterval(SYNC.poll); clearTimeout(SYNC.timer); SYNC.poll = null; SYNC.timer = null; }

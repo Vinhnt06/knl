@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import knl_auth as auth  # noqa: E402
 import knl_link  # noqa: E402
 import knl_pdf  # noqa: E402
+import knl_state  # noqa: E402
 from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -748,6 +749,16 @@ class KNLHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _send_state(self, payload: dict[str, Any]) -> None:
+        """Như _send_json nhưng gửi từng đoạn: dữ liệu chung có thể rất nặng, nhiều người vào cùng lúc."""
+        size = sum(map(len, knl_state.encode(payload)))
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(size))
+        self.end_headers()
+        for chunk in knl_state.encode(payload):
+            self.wfile.write(chunk)
+
     def _client_ip(self) -> str:
         if os.environ.get("TRUST_PROXY") == "1":
             fwd = self.headers.get("X-Forwarded-For", "")
@@ -852,7 +863,9 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 return
             if path_only == "/api/state":
                 user = self._need_user()
-                self._send_json(HTTPStatus.OK, {"ok": True, **auth.filter_state(auth.read_state(), user["username"], user["role"] == "admin")})
+                since = urllib.parse.parse_qs(self.path.partition("?")[2]).get("since", ["0"])[0]
+                since = int(since) if re.fullmatch(r"[0-9]{1,12}", since) else 0
+                self._send_state({"ok": True, **auth.state_for(user["username"], user["role"] == "admin", since)})
                 return
             if path_only == "/api/users":
                 self._need_user(admin=True)
@@ -981,11 +994,19 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 raise AuthError(403, "Cần đổi mật khẩu trước.")
             body = self._read_body()
             admin = user["role"] == "admin"
+            base = body.get("baseVersion", -1) if isinstance(body, dict) else -1
+            if not isinstance(base, int):
+                raise AuthError(400, "Dữ liệu không hợp lệ.")
+            patch = body.get("patch") if isinstance(body, dict) else None
             try:
-                new = auth.write_state(int(body.get("baseVersion", -1)), body.get("data"), admin, user["username"])
+                new = auth.write_state(base, body.get("data") if isinstance(body, dict) else None, admin, user["username"], patch)
             except auth.StateConflict as exc:
-                raise auth.StateConflict(auth.filter_state(exc.current, user["username"], admin))
-            self._send_json(HTTPStatus.OK, {"ok": True, "version": new["version"]})
+                # Trang mở từ trước bản này gửi cả bộ thì cũng phải nhận lại cả bộ
+                raise auth.StateConflict(auth.state_for(user["username"], admin, base if patch is not None and base > 0 else 0, exc.current))
+            out = {"ok": True, "version": new["version"]}
+            if patch is not None and knl_state.rewritten(patch, new, auth.state_for(user["username"], admin, 0, new)):
+                out["reload"] = True
+            self._send_json(HTTPStatus.OK, out)
             return
         if path == "/api/users" and method == "POST":
             self._need_user(admin=True)
