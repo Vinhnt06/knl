@@ -142,3 +142,5 @@ Render free chạy web, **Supabase** (Postgres, gói free) giữ tài khoản, p
 - Supabase free tạm dừng project sau khoảng 1 tuần không có truy cập; vào dashboard bấm Restore là chạy lại. Dữ liệu không bị xóa.
 - Sao lưu: Supabase → Table Editor → `knl_store` → Export, hoặc chép 3 dòng `users`, `state`, `sessions`.
 - Mở rộng sau này: muốn chuyển sang VPS chỉ cần bỏ hai biến Supabase, hoặc giữ nguyên.
+
+**Thư viện (2026-12-25):** máy chủ cần thêm `pypdf` để đọc PDF, khai báo ở `requirements.txt`; Dockerfile tự cài khi Render dựng bản mới. Chạy trên máy: `pip install -r requirements.txt`. Thiếu thư viện này thì web vẫn chạy, chỉ phần PDF báo lỗi.

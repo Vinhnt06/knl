@@ -1,0 +1,2 @@
+# Chỉ cần cho phần đọc PDF; phần còn lại của máy chủ chỉ dùng thư viện chuẩn
+pypdf[crypto]==7.4.2

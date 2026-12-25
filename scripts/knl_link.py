@@ -20,6 +20,7 @@ import zlib
 from html.parser import HTMLParser
 from typing import Any
 
+import knl_pdf
 from knl_auth import AuthError
 
 MAX_BYTES = 2_000_000       # khớp FILE_MAX ở demo/index.html
@@ -27,6 +28,7 @@ MAX_TEXT = 60_000           # số ký tự nhiều nhất gửi lại cho web
 MAX_HOPS = 5
 CONNECT_TIMEOUT = 8
 TOTAL_TIMEOUT = 20
+PDF_TIMEOUT = 45            # PDF được phép lớn hơn (knl_pdf.MAX_BYTES) nên cho tải lâu hơn
 PER_HOUR = 40               # số link mỗi người được đọc trong một giờ
 
 _used: dict[str, list[float]] = {}
@@ -90,7 +92,12 @@ def parse_url(url: str) -> urllib.parse.SplitResult:
 
 
 def rewrite(url: str) -> str:
-    """Google Docs, Sheets, Slides: dùng bản xuất chữ, vì trang soạn thảo không có sẵn nội dung."""
+    """Google Docs, Sheets, Slides: dùng bản xuất chữ, vì trang soạn thảo không có sẵn nội dung. File trên Drive: tải thẳng."""
+    m = re.match(r"^https?://drive\.google\.com/(?:file/(?:u/\d+/)?d/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{20,})", url)
+    if m:
+        return f"https://drive.google.com/uc?export=download&id={m.group(1)}"
+    if re.match(r"^https?://drive\.google\.com/drive/", url):
+        raise AuthError(400, "Đây là link thư mục Drive. Mở thư mục, lấy link của từng file rồi dán.")
     m = re.match(r"^https?://docs\.google\.com/(document|spreadsheets|presentation)/(?:u/\d+/)?d/([\w-]{20,})(?:[/?#]|$)", url)
     if not m:
         return url
@@ -125,8 +132,8 @@ class _Conn(http.client.HTTPConnection):
 
 
 def _read(resp: http.client.HTTPResponse, deadline: float) -> bytes:
+    out, limit = b"", MAX_BYTES
     too_big = AuthError(400, "Trang hoặc file này lớn hơn 2 MB. Hãy dán phần cần dùng vào ô bên dưới.")
-    out = b""
     while True:
         if time.monotonic() > deadline:
             raise TimeoutError
@@ -134,7 +141,10 @@ def _read(resp: http.client.HTTPResponse, deadline: float) -> bytes:
         if not chunk:
             break
         out += chunk
-        if len(out) > MAX_BYTES:
+        if limit == MAX_BYTES and out[:5] == b"%PDF-":
+            limit, deadline = knl_pdf.MAX_BYTES, deadline - TOTAL_TIMEOUT + PDF_TIMEOUT
+            too_big = AuthError(400, "File PDF ở link này lớn hơn 10 MB nên không đọc được. Tách nhỏ file rồi tải lên.")
+        if len(out) > limit:
             raise too_big
     if resp.getheader("Content-Encoding", "").lower() in ("gzip", "deflate"):
         d = zlib.decompressobj(47)
@@ -274,14 +284,15 @@ def file_name(disp: str, path: str) -> str:
     return re.sub(r"[\x00-\x1f/\\]+", " ", name).strip()[:120]
 
 
-def read_link(url: str) -> dict[str, Any]:
-    """Trả {kind: "text", title, text, cut} hoặc {kind: "file", name, data} (file Word, Excel, CSV do trình duyệt đọc)."""
+def read_link(url: str, username: str = "") -> dict[str, Any]:
+    """Trả {kind: "text", title, text, cut}, {kind: "file", name, data} (file Word, Excel, CSV do trình duyệt đọc)
+    hoặc {kind: "pdf", name, text, pages, need, file} (xem knl_pdf)."""
     raw, head, path = fetch(rewrite(url.strip()))
     ctype = head["type"].split(";")[0].strip().lower()
     name = file_name(head["disp"], path)
     ext = (re.search(r"\.(docx|xlsx|csv|pdf|txt|md)$", name, re.I) or [None, ""])[1].lower()
     if raw[:5] == b"%PDF-" or ctype == "application/pdf":
-        raise AuthError(400, "Link này là file PDF, web chưa đọc được PDF. Hãy chuyển sang .docx hoặc dán nội dung vào ô bên dưới.")
+        return {**knl_pdf.read_pdf(raw, username), "name": re.sub(r"\.pdf$", "", name, flags=re.I) or "PDF từ link"}
     office = FILE_TYPES.get(ctype) or (ext if ext in ("docx", "xlsx") and raw[:2] == b"PK" else "")
     if office:
         base = re.sub(r"\.[A-Za-z0-9]{2,5}$", "", name) or "Tài liệu từ link"

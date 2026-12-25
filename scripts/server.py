@@ -5,11 +5,12 @@ Serves the static workspace on http://127.0.0.1:PORT and proxies AI requests
 from demo/index.html to Google Gemini (primary) with automatic fallback across
 free text-generation providers (Groq, OpenRouter, Cerebras, optional Ollama).
 
-Uses Python 3 standard library only — no third-party dependencies required.
+Standard library only, except reading PDF files (scripts/knl_pdf.py needs pypdf, see requirements.txt).
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -30,11 +31,12 @@ from typing import Any, Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import knl_auth as auth  # noqa: E402
 import knl_link  # noqa: E402
+import knl_pdf  # noqa: E402
 from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 512 * 1024
-ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief", "scan", "link", "verbs"}
+ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief", "scan", "link", "verbs", "check", "pdf"}
 # Việc được máy chủ tự kèm tài liệu nền (người dùng không thấy, không gửi lên)
 BACKGROUND_TASKS = {"draft", "regen", "more"}
 # Ít nhất bao nhiêu ý thật của người dùng thì AI mới được soạn (khi quản trị viên chưa đổi)
@@ -326,7 +328,7 @@ def _schema_instruction(system_text: str, schema: dict[str, Any] | None) -> str:
 
 
 # Nhiệt độ lấy mẫu theo việc: soạn khung giữ thấp để ổn định, gen lại phải đủ cao để ra bản khác
-_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2, "brief": 0.2, "scan": 0.2, "link": 0.1, "verbs": 0.2}
+_TASK_TEMP = {"regen": 0.95, "frameedit": 0.6, "more": 0.7, "term": 0.2, "brief": 0.2, "scan": 0.2, "link": 0.1, "verbs": 0.2, "check": 0.1, "pdf": 0.0}
 _CTX = threading.local()
 
 
@@ -350,9 +352,13 @@ def _call_gemini(
     if schema:
         gen_cfg["responseSchema"] = sanitize_gemini_schema(schema)
 
+    pdf = getattr(_CTX, "pdf", None)
+    pdf_part = [{"inlineData": {"mimeType": "application/pdf", "data": base64.b64encode(pdf).decode("ascii")}}] if pdf else []
+    if pdf:
+        timeout = max(timeout, 150)  # đọc cả file lâu hơn một câu hỏi thường
     payload = {
         "systemInstruction": {"parts": [{"text": system_text}]},
-        "contents": [{"role": "user", "parts": [{"text": user_payload}]}],
+        "contents": [{"role": "user", "parts": [*pdf_part, {"text": user_payload}]}],
         "generationConfig": gen_cfg,
     }
     headers = {
@@ -559,6 +565,9 @@ def guard_input(task: str, user_input: Any, data: Any = None) -> None:
     elif task in ("brief", "scan", "link"):
         if not _texts(inp.get("lines")):
             raise AuthError(422, "Chưa đủ nguồn để AI đọc: tài liệu không có chữ nào.")
+    elif task == "check":
+        if not any(isinstance(f, dict) and _texts(f.get("lines")) for f in inp.get("files") or []):
+            raise AuthError(422, "Chưa đủ nguồn để AI kiểm tra: file không có chữ nào.")
     elif task == "term":
         if not _texts([inp.get("term")]):
             raise AuthError(422, "Chưa đủ nguồn để AI giải nghĩa: chưa có từ nào.")
@@ -583,9 +592,13 @@ def run_ai_task(
     preferred_provider: str = "auto",
     strict: bool = False,
     caller: Callable[..., dict[str, Any]] | None = None,
+    pdf: bytes | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run an AI task across the fallback chain until one model succeeds."""
     chain = build_chain(preferred_provider=preferred_provider, strict=strict)
+    if pdf:
+        # Chỉ Gemini đọc được thẳng file PDF
+        chain = [c for c in build_chain() if c[0] == "gemini"]
     if not chain:
         raise ProviderError(
             503,
@@ -599,6 +612,7 @@ def run_ai_task(
     )
     invoke = caller or call_provider
     _CTX.temperature = _TASK_TEMP.get(task, 0.3)
+    _CTX.pdf = pdf
     tried: list[dict[str, Any]] = []
 
     now = time.time()
@@ -781,6 +795,22 @@ class KNLHandler(SimpleHTTPRequestHandler):
             return json.loads(self.rfile.read(length).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             raise AuthError(400, "Invalid JSON body")
+
+    def _read_pdf_body(self) -> bytes:
+        # Kiểu nội dung này buộc trình duyệt hỏi trước khi gửi từ trang khác; vẫn kiểm tra nơi gửi
+        if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/pdf":
+            raise AuthError(415, "Cần gửi file PDF.")
+        if not self._same_origin():
+            raise AuthError(403, "Nguồn gửi không hợp lệ.")
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise AuthError(400, "Invalid Content-Length")
+        if length > knl_pdf.MAX_BYTES:
+            raise AuthError(413, "File PDF này lớn hơn 10 MB. Tách nhỏ hoặc nén file rồi tải lại.")
+        if length <= 0:
+            raise AuthError(400, "File trống.")
+        return self.rfile.read(length)
 
     def _need_user(self, admin: bool = False) -> dict[str, Any]:
         user = self._user()
@@ -999,7 +1029,13 @@ class KNLHandler(SimpleHTTPRequestHandler):
             if not isinstance(url, str) or not url.strip():
                 raise AuthError(400, "Chưa có đường link.")
             knl_link.check_rate(user["username"])
-            self._send_json(HTTPStatus.OK, {"ok": True, **knl_link.read_link(url)})
+            self._send_json(HTTPStatus.OK, {"ok": True, **knl_link.read_link(url, user["username"])})
+            return
+        if method == "POST" and path == "/api/pdf":
+            user = self._need_user()
+            if user["mustChange"]:
+                raise AuthError(403, "Cần đổi mật khẩu trước.")
+            self._send_json(HTTPStatus.OK, {"ok": True, **knl_pdf.read_pdf(self._read_pdf_body(), user["username"])})
             return
         if method == "POST" and path == "/api/ai":
             user = self._need_user()
@@ -1016,6 +1052,7 @@ class KNLHandler(SimpleHTTPRequestHandler):
             state = auth.read_state().get("data") if task in BACKGROUND_TASKS else None
             guard_input(task, body.get("input", {}), state)
             user_input, bg_ids = attach_background(task, body.get("input", {}), state)
+            pdf = knl_pdf.held(user["username"], user_input.get("file") if isinstance(user_input, dict) else None) if task == "pdf" else None
             log_ai_sources(task, user_input, user["username"])
             data, meta = run_ai_task(
                 task=task,
@@ -1024,6 +1061,7 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 schema=schema if isinstance(schema, dict) else None,
                 preferred_provider=str(body.get("provider", "auto")),
                 strict=bool(body.get("strict", False)),
+                pdf=pdf,
             )
             if isinstance(data, dict):
                 check_company_refs(data, bg_ids)

@@ -288,7 +288,7 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
 - **Bước 1 gọn hơn (2026-12-24):** khung Chuyên môn bỏ mục "Từ khoá khác" và dòng liệt kê mọi từ khoá. Tài liệu đang được tích ở vị trí khác vẫn hiện riêng ("Đang chọn từ vị trí khác") để người dùng biết mà bỏ. Có nút **Chọn tất cả / Bỏ chọn tất cả** cho cả danh sách, và cho từng vị trí khi từ khoá có nhiều vị trí. Khung Cốt lõi cũng có nút này.
 - **Tên cấp sửa được ở Động từ theo Level (2026-12-24):** tên cấp là phần trước dấu ":" của `S.cfg.dauChi`, dùng chung cho hai nhóm, đổi là cột Dấu chỉ của file đổi theo. Đổi tên cấp hoặc định nghĩa thì web báo động từ chưa khớp (`fitOk`, bản đã khớp lưu ở `S.cfg.fit`); bấm **Nhờ AI đổi động từ** (`AI_TASKS.verbs`) để xem từ thêm, từ bỏ rồi mới Áp dụng, hoặc giữ động từ cũ.
 - **Đọc tài liệu từ link (2026-12-24):** ô Thêm tài liệu có chỗ dán link, cho cả quản trị viên (Nguồn) và người dùng (bước 1 của hai khung).
-  - Máy chủ mở link (`POST /api/link`, `scripts/knl_link.py`). Không vào được (404, cần đăng nhập, chặn máy đọc, PDF, trang không có chữ) thì báo rõ lý do, chưa tốn lượt AI.
+  - Máy chủ mở link (`POST /api/link`, `scripts/knl_link.py`). Không vào được (404, cần đăng nhập, chặn máy đọc, trang không có chữ) thì báo rõ lý do, chưa tốn lượt AI.
   - Vào được thì gọi AI **một lần** (`AI_TASKS.link`): đánh giá có hợp làm nguồn không, chọn các dòng cần giữ (AI trả số dòng nên chữ giữ nguyên văn), đoán loại và năm. Ở trang Nguồn, lượt này tìm luôn động từ và từ mơ hồ nên không phải đọc lại. AI thấy không hợp thì vẫn có nút lấy nguyên nội dung.
   - Chỉ lưu phần chữ và tên nội dung, **không lưu link**. Đọc lại cùng link trong phiên thì dùng kết quả cũ.
   - Google Docs, Sheets, Slides mở công khai thì đọc bản xuất. An toàn: chặn địa chỉ mạng nội bộ kể cả khi chuyển hướng, tối đa 2 MB, 20 giây, 40 link mỗi người mỗi giờ.
@@ -302,3 +302,9 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - Cùng luật cho Soạn lại cả khung và Gen thêm. Gen lại và Chỉnh sửa cả khung không chạy trên năng lực còn trống.
   - **Máy chủ chặn lần nữa** (`guard_input` trong `scripts/server.py`), trả lỗi 422 và không gọi AI, kể cả khi trình duyệt còn mở bản cũ.
   - Danh sách soạn từ trước mà không có năng lực nào bám nguồn thì không đưa vào khung được. Khung đã tạo trước đó giữ nguyên.
+- **Đọc PDF và kiểm tra mọi file tải lên (2026-12-25).**
+  - **PDF** đọc được ở cả ô chọn file và ô dán link (kể cả link file Google Drive mở công khai), tối đa 10 MB. Máy chủ lấy lớp chữ trước (`POST /api/pdf`, `scripts/knl_pdf.py`, thư viện `pypdf`), không tốn lượt AI, và nối lại câu bị ngắt theo bề rộng trang.
+  - Chỉ khi file là bản scan, lỗi font hoặc có bảng thì Gemini mới đọc cả file (`AI_TASKS.pdf`), tối đa 30 trang (đổi ở Khuôn đầu ra, trần 60). File giữ tạm trong bộ nhớ máy chủ 15 phút, không ghi xuống đĩa, chỉ người tải dùng được.
+  - **AI kiểm tra từng file** ngay sau khi chọn (`AI_TASKS.check`): nhiều file gộp một lượt, mỗi file gửi 40 dòng (đổi ở Khuôn đầu ra). Kết quả: đọc được; đọc được một phần (cảnh báo vàng, vẫn lưu); không đọc được (cảnh báo đỏ, **không lưu** trừ khi bấm "Vẫn dùng file này"). File Gemini đã đọc cả thì không kiểm tra lại.
+  - Font Việt cũ (.VnTime, VNI) web tự nhận ra (`garbled`), báo cách đổi font. File có mật khẩu, hỏng, chỉ có ảnh, `.doc`/`.xls` cũ đều có lý do riêng.
+  - AI hết lượt hoặc đang tắt: vẫn lưu được file có chữ, ghi rõ là chưa kiểm tra, có nút Kiểm tra lại.
