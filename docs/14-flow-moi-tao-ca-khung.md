@@ -313,3 +313,7 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - Mọi model đều quá tải thì chờ khoảng 3 giây rồi 7 giây, thử lại những model đang bận. Hết lượt thì không thử lại.
   - Web báo đúng lý do: quá tải, hết lượt trong phút, hết lượt trong ngày, sai khóa, không trả lời kịp (`failure_text` và `aiErrText` phải khớp nhau).
 - **AI đọc phần cài ở Động từ theo Level:** tên cấp, định nghĩa và động từ được gửi trong mọi lệnh phân tích, soạn, gen lại (`{3 level}`). Đã sửa định nghĩa mà mô tả Dấu chỉ còn là bản mặc định thì chỉ gửi tên cấp, để mô tả cũ không trái với định nghĩa mới (`dauChiForAI`). Ví dụ thì không gửi.
+- **Báo việc cần xử lý trước khi lưu (2026-12-25):**
+  - Khung đỏ “Chưa lưu được, còn N việc cần xử lý” (`fixPanel`) nằm ở đầu bước Lưu và ở mục Kiểm tra của bước Chỉnh sửa. Mỗi việc một dòng, có nút xử lý ngay; nhiều lỗi của cùng một năng lực gộp thành một việc (`fixRows`). Thanh dưới cùng luôn có nhãn đỏ “Còn N việc cần xử lý”.
+  - Quy tắc nào chặn lưu thì giữ nguyên (`blockers`). Quản trị viên tắt được phần “Bắt buộc xử lý hết rồi mới lưu được” ở Không trùng, không sót.
+  - Lỗi AI viết bằng lời thường (`AI_SAYS`), không hiện tên model hay mã lỗi. Chi tiết kỹ thuật chỉ còn ở trang Lệnh gửi AI của quản trị viên.

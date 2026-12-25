@@ -107,7 +107,8 @@ label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .fld{display:grid;gap:6px;margin-bottom:14px}
 .lbl{font-weight:600;color:var(--strong);font-size:13.5px}
 .help{font-size:12.5px;color:var(--muted)}
-.errt{font-size:12.5px;color:var(--red);display:flex;gap:6px;align-items:center}
+.errt{font-size:13.5px;font-weight:560;line-height:1.5;color:var(--red);background:var(--red-bg);border-radius:8px;padding:9px 12px;display:flex;gap:8px;align-items:flex-start}
+.errt .i{margin-top:3px;flex:0 0 auto}
 .in-t{width:100%;border:1px solid var(--border-2);background:var(--surface);border-radius:6px;padding:8px 11px;transition:border-color .18s}
 .in-t:hover{border-color:var(--faint)}
 .in-t.bad{border-color:var(--red)}
@@ -219,7 +220,31 @@ select.in-t{width:auto;max-width:100%;padding-right:28px}
 @media (max-width:700px){.ci-h{grid-template-columns:minmax(0,1fr) auto}.ci-h .ci-a{grid-column:1/-1}.ci-b{padding-left:14px}.lvf{grid-template-columns:minmax(0,1fr)}.lvf .lab{padding-top:0}}
 .flag{border:0;width:30px;height:28px;border-radius:7px;background:var(--red-bg);color:var(--red);cursor:pointer;display:grid;place-items:center}
 .okm{width:30px;height:28px;border-radius:7px;background:var(--green-bg);color:var(--green);display:grid;place-items:center}
-.reason{border:1px solid color-mix(in srgb,var(--red) 30%,transparent);background:var(--surface);border-radius:8px;padding:11px 13px;font-size:13.5px}
+/* Việc cần xử lý trước khi lưu */
+.fix{border:1.5px solid var(--red);border-radius:12px;background:var(--surface);overflow:hidden;margin:0 0 18px;scroll-margin-top:70px}
+.fix:focus{outline:none}
+.fix-h{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;background:var(--red-bg);color:var(--red)}
+.fix-h .i{width:22px;height:22px;margin-top:1px;flex:0 0 auto}
+.fix-h b{font-size:16.5px;font-weight:680;line-height:1.35}
+.fix-h p{margin:2px 0 0;font-size:13.5px}
+.fix ul{list-style:none;margin:0;padding:0 18px}
+.fix li{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--border)}
+.fix li:first-child{border-top:0}
+.fix-t{flex:1 1 300px;min-width:0}
+.fix-t b{font-size:15px;font-weight:640;color:var(--strong)}
+.fix-t p{margin:2px 0 0;font-size:13.5px;color:var(--text)}
+.fix-m{padding:0 18px 14px}
+.fixok{display:flex;gap:10px;align-items:center;padding:13px 16px;border-radius:12px;margin:0 0 18px;background:var(--green-bg);color:var(--green);font-size:15px}
+.fixpill,.okpill{display:inline-flex;gap:7px;align-items:center;padding:7px 13px;border-radius:9999px;font-size:14px;font-weight:640;line-height:1.3}
+.fixpill{white-space:nowrap;border:0;cursor:pointer;background:var(--red);color:var(--surface)}
+.fixpill:hover{text-decoration:underline;text-underline-offset:3px}
+.fixpill:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.okpill{background:var(--green-bg);color:var(--green)}
+@keyframes ping{0%,100%{box-shadow:0 0 0 0 transparent}35%{box-shadow:0 0 0 5px var(--red-bg)}}
+.fix.ping{animation:ping .7s ease-out 2}
+@media (prefers-reduced-motion:reduce){.fix.ping{animation:none}}
+.reason{border-radius:10px;background:var(--red-bg);color:var(--strong);padding:12px 15px;font-size:14px}
+.reason > b{color:var(--red);font-size:15px}
 .reason ul{margin:4px 0 0;padding-left:18px}
 .why-f{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .why-f .in-t{flex:1;min-width:220px}
@@ -640,6 +665,9 @@ label.btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
 @media (max-width:560px){.srow{flex-wrap:wrap;row-gap:4px}.srow .two-l{flex:1 1 calc(100% - 32px)}.srow > .tag{margin-left:27px}.branches{margin-left:10px}}
 
 .unav .hint.wa{color:var(--yellow)}
+.unav .hint span.wa,.unav .hint.wa{font-size:14px;font-weight:600}
+.unav .hint span.wa{display:inline-block;text-align:left;padding:7px 13px;border-radius:9px;background:var(--yellow-bg)}
+.unav .hint.wa{flex:0 1 auto;margin-left:auto;text-align:left;padding:7px 13px;border-radius:9px;background:var(--yellow-bg)}
 .used{margin:4px 0 12px}
 .used ul{margin:4px 0 0;padding-left:18px;color:var(--muted)}
 .srcbar .tag{font-weight:560}
@@ -724,7 +752,8 @@ tr.regenrow>td{padding:0;background:var(--surface)}
 .histbox .dif{display:grid;gap:8px}.histbox .dif p{margin:2px 0}
 ins{background:#d9f5df;text-decoration:none;border-radius:3px;padding:0 2px}del{background:#fde0e0;border-radius:3px;padding:0 2px}
 tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{background:#fff7c2}100%{background:transparent}}
-.toast{position:fixed;left:50%;bottom:112px;pointer-events:none;transform:translateX(-50%);background:#14532d;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:60;font-size:14px;max-width:80vw}
+.toast.bad{background:#8f2523}
+.toast{position:fixed;left:50%;bottom:112px;pointer-events:none;transform:translateX(-50%);background:#14532d;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:60;font-size:14px;line-height:1.5;width:max-content;max-width:min(560px,92vw)}
 .febox{border:1px solid var(--blue);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:var(--surface);display:grid;gap:10px}
 .febox .chg{border-top:1px solid var(--border-2);padding-top:8px}
 .regenbox .hints{margin-top:6px}
@@ -772,6 +801,7 @@ tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{
 /* Thanh nút dưới: khung hẹp thì dòng nhắc xuống một hàng riêng, không bị bó dọc */
 .unav.stick{container-type:inline-size}
 @container (max-width:640px){.unav.stick .hint{flex-basis:100%;order:-1;text-align:left}.unav.stick .btn-p{margin-left:auto}}
+.unav.stick .hint:has(> .fixpill,> .okpill){flex:1 1 auto;order:0;text-align:left}
 /* Tài liệu đã dùng cho khung nào */
 .usedby{display:grid;gap:2px;justify-self:stretch;margin-top:4px}
 .usedby b{font-weight:620;color:var(--strong)}
@@ -1477,10 +1507,10 @@ const joinCut = lines => lines.reduce((out, x) => { const p = out[out.length - 1
 async function sendPdf(file) {
   try {
     const res = await fetch("/api/pdf", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/pdf" }, body: file });
-    const b = await res.json().catch(() => ({ error: `máy chủ báo lỗi ${res.status}` }));
+    const b = await res.json().catch(() => ({ error: "Web đang gặp trục trặc. Bạn thử lại sau ít phút." }));
     if (res.ok && b.ok) return b;
-    return { error: res.status === 404 ? "Máy chủ chưa có phần đọc PDF. Khởi động lại máy chủ." : b.error || "Máy chủ không đọc được file." };
-  } catch (e) { return { error: "Không gửi được file lên máy chủ. Kiểm tra mạng rồi chọn lại file." }; }
+    return { error: res.status === 404 ? "Web chưa đọc được PDF lúc này. Bạn báo quản trị viên giúp nhé." : b.error || "Không đọc được file này." };
+  } catch (e) { return { error: "Chưa gửi được file. Kiểm tra mạng rồi chọn lại file." }; }
 }
 /* PDF: máy chủ lấy lớp chữ trước, không tốn lượt. Chỉ khi là bản scan, lỗi font hoặc có bảng thì Gemini mới đọc cả file.
    Trả { text, why, part (chỗ chưa đọc được), pdf: { file, pages, ai } } */
@@ -1499,7 +1529,7 @@ async function pdfText(b, force) {
     if (garbled(text)) return { text: "", why: FONT_BAD, pdf };
     if (!data.readable || !splitLines(text).length) return { text: "", why: `AI đã đọc thử nhưng không đọc được file này. ${bad}`.trim(), pdf };
     return { text, part: bad ? `Có chỗ AI không đọc được: ${bad}` : "", pdf };
-  } catch (e) { return { ...cant(aiErrText(e.message).replace("bấm Thử lại", "đọc lại").replace("Bấm Thử lại", "Thử đọc lại")), retry: true }; }
+  } catch (e) { return { ...cant(aiErrText(e.message)), retry: true }; }
 }
 async function fileText(file) {
   const ext = (file.name.match(/\.([^.]+)$/) || [])[1];
@@ -1683,7 +1713,7 @@ function analysis(type, F0, sel) {
       tasks.forEach(t => {
         if (F0.levels[t.key] !== undefined) return;
         const m = cached.tasks.find(x => lineKey(x.text) === t.key) || cached.tasks.find(x => lineKey(x.text).includes(t.key) || t.key.includes(lineKey(x.text)));
-        if (m) { t.level = m.level === "Chưa rõ" ? null : m.level; t.why = `${m.reason || "AI phân tích"} (${aiMeta ? aiMeta.model : "AI"})`; }
+        if (m) { t.level = m.level === "Chưa rõ" ? null : m.level; t.why = `${m.reason || "AI phân tích"}`; }
       });
     }
     if (S.cfg.ask.max > 0 && Array.isArray(cached.questions)) {
@@ -1938,9 +1968,9 @@ function clashOf(f, it) {
 }
 function blockers(f) {
   const out = [];
-  if (!f.items.length) out.push({ msg: "Khung chưa có năng lực nào." });
-  if (!nameKey(f.name)) out.push({ msg: "Đặt tên cho khung." });
-  else if (S.frames.some(g => g.id !== f.id && ownFrame(g) && sameName(g.name, f.name))) out.push({ msg: "Tên khung đã được dùng." });
+  if (!f.items.length) out.push({ k: "empty", msg: "Khung chưa có năng lực nào", sub: "Để AI viết giúp, hoặc bấm Thêm năng lực ở bước Chỉnh sửa." });
+  if (!nameKey(f.name)) out.push({ k: "name", msg: "Khung chưa có tên", sub: "Nhập tên ở ô Tên khung." });
+  else if (S.frames.some(g => g.id !== f.id && ownFrame(g) && sameName(g.name, f.name))) out.push({ k: "name", msg: "Tên khung này đã có rồi", sub: "Đổi sang tên khác ở ô Tên khung." });
   f.items.forEach((it, i) => {
     const label = it.name.trim() || "(chưa có tên)";
     if (hasEmpty(it)) out.push({ id: it.id, msg: `“${label}” còn ô trống (tên, định nghĩa hoặc một level).` });
@@ -1948,11 +1978,42 @@ function blockers(f) {
     const c = clashOf(f, it); if (c) out.push({ id: it.id, msg: c.msg });
     const vg = vagueOf(it); if (vg.length) out.push({ id: it.id, msg: `“${label}” có từ mơ hồ (${vg.join("; ")}). Từ mơ hồ không được có trong khung, phải sửa.` });
   });
-  const p = openPairs(f).length; if (p) out.push({ msg: `Còn ${p} cặp trùng ý chưa quyết.` });
-  const q = openGaps(f).length; if (q && S.cfg.rules.cover) out.push({ msg: `Còn ${q} câu trong tài liệu chưa nằm trong năng lực nào.` });
-  flaggedItems(f).forEach(it => out.push({ id: it.id, msg: `“${it.name.trim() || "(chưa có tên)"}” còn ${flagsOf(it).length} cờ cần sửa hoặc ghi lý do.` }));
+  const p = openPairs(f).length; if (p) out.push({ k: "pair", msg: `${p} cặp năng lực bị trùng ý`, sub: "Chọn giữ một cái, hoặc giữ cả hai và ghi khác nhau ở đâu." });
+  const q = openGaps(f).length; if (q && S.cfg.rules.cover) out.push({ k: "gap", msg: `${q} ý trong tài liệu chưa có trong khung`, sub: "Ý nào cần thì để AI viết thêm năng lực. Không cần thì bỏ qua." });
+  /* Ô trống đã báo ở trên thì không nhắc lại lần nữa */
+  flaggedItems(f).forEach(it => { const fl = flagsOf(it).filter(x => !(hasEmpty(it) && /trống/i.test(x))); if (fl.length || !hasEmpty(it)) out.push({ id: it.id, msg: `“${it.name.trim() || "(chưa có tên)"}” cần sửa hoặc ghi lý do: ${fl.join("; ").replace(/[.\s]+$/, "")}.` }); });
   return out;
 }
+/* Việc phải xử lý trước khi lưu: mỗi việc một dòng, nhiều lỗi của cùng một năng lực gộp chung */
+function fixRows(f) {
+  const rows = [];
+  blockers(f).forEach(b => {
+    if (!b.id) return rows.push({ ...b });
+    const had = rows.find(x => x.id === b.id), it = f.items.find(i => i.id === b.id), name = `“${it.name.trim() || "(chưa có tên)"}”`;
+    const say = b.msg.startsWith(name) ? b.msg.slice(name.length).trim().replace(/^./, c => c.toUpperCase()) : b.msg;
+    if (had) had.sub += ` ${say}`; else rows.push({ k: "item", id: b.id, msg: `Năng lực ${name} cần sửa`, sub: say });
+  });
+  return rows;
+}
+const FIX_MAX = 6;
+/* Khung nổi bật ở cuối bước Chỉnh sửa và đầu bước Lưu: nói rõ vì sao chưa lưu được, bấm xử lý ngay tại chỗ */
+function fixPanel(f, at) {
+  const rows = fixRows(f), n = rows.length;
+  if (!n) return `<div class="fixok">${ic("check")}<b>${at === "save" ? "Khung đã ổn, bạn lưu được rồi" : "Khung đã ổn, bạn sang bước Lưu được rồi"}</b></div>`;
+  const main = (b, i) => { const c = `btn btn-sm ${i ? "" : "btn-p"}`;
+    return b.k === "gap" ? `${btn("gap-gen", `${ic("cpu")}AI viết thêm`, "", c)}${btn("gap-skip-all", R.arm === "skipall" ? `Bấm lần nữa để bỏ qua ${openGaps(f).length} ý` : "Bỏ qua tất cả", "", `btn btn-sm ${R.arm === "skipall" ? "btn-danger" : ""}`)}${btn("gap-see", "Xem từng ý", "", "linkbtn")}`
+      : b.k === "empty" ? btn("gap-gen", `${ic("cpu")}AI viết thêm`, "", c)
+      : b.k === "pair" ? btn("pair-see", "Tới chỗ trùng", "", c)
+      : b.k === "name" ? btn("name-see", "Nhập tên", "", c)
+      : btn("goto", "Sửa ngay", b.id, c); };
+  const show = R.open.fixall ? rows : rows.slice(0, FIX_MAX);
+  return `<section class="fix" id="fix-box" tabindex="-1" aria-label="Việc cần xử lý trước khi lưu">
+    <div class="fix-h">${ic("warn")}<div><b>Chưa lưu được, còn ${n} việc cần xử lý</b><p>Xong hết là lưu được. Bản nháp vẫn tự lưu, bạn không mất gì.</p></div></div>
+    <ul>${show.map((b, i) => `<li><div class="fix-t"><b>${esc(b.msg)}</b><p>${esc(b.sub)}</p></div><div class="row">${main(b, i)}</div></li>`).join("")}</ul>
+    ${n > FIX_MAX ? `<div class="fix-m">${toggle("fixall", R.open.fixall ? "Thu gọn" : `Xem thêm ${n - FIX_MAX} việc`)}</div>` : ""}</section>`;
+}
+/* Nhãn ở thanh dưới cùng, lúc nào cũng nhìn thấy */
+const fixPill = f => { const n = fixRows(f).length; return n ? btn("see-check", `${ic("warn")}Còn ${n} việc cần xử lý`, "", "fixpill") : `<span class="okpill">${ic("check")}Sẵn sàng lưu</span>`; };
 function warnings(f) {
   const out = [], [lo, hi] = rangeOf(f.type), n = f.items.length, R0 = rulesFor(groupOf(f));
   if (n && (n < lo || n > hi)) out.push(`Khung có ${n} năng lực; nên trong khoảng ${lo}–${hi}.`);
@@ -2009,7 +2070,7 @@ function diffHtml(a, b) {
   return out.join(" ");
 }
 /* Thông báo nhỏ tự tắt, và tô sáng chỗ vừa đổi trong vài giây */
-function toast(msg) { const el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status"); el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 4500); }
+function toast(msg, bad) { const el = document.createElement("div"); el.className = bad ? "toast bad" : "toast"; el.setAttribute("role", bad ? "alert" : "status"); el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), bad ? 10000 : 4500); }
 const HL = {};
 function flashCell(id) { HL[id] = Date.now() + 4000; setTimeout(() => { if (HL[id] && HL[id] <= Date.now()) { delete HL[id]; render(); } }, 4100); }
 const hlc = id => (HL[id] && HL[id] > Date.now() ? "hl" : "");
@@ -2450,23 +2511,26 @@ function analyzeInput(type, F0, sel) {
     coreCompetencies: type === "cm" ? coreNames(null) : []
   };
 }
-/* Lỗi AI nói bằng lời dễ hiểu; chi tiết kỹ thuật hiện kèm bên dưới */
+/* Lỗi AI nói ngắn, bằng lời thường: chuyện gì xảy ra, rồi phải làm gì. Không đưa tên model, mã lỗi ra màn hình;
+   chi tiết chỉ có ở trang Lệnh gửi AI của quản trị viên. Câu mở đầu do failure_text() ở scripts/server.py đặt */
+const AI_SAYS = [
+  [/^AI quá tải và hết lượt/, "AI đang đông người dùng và sắp hết lượt. Đợi khoảng 2 phút rồi thử lại."],
+  [/^AI quá tải|high demand|overloaded/i, "AI đang đông người dùng. Đợi 1–2 phút rồi thử lại."],
+  [/^Hết lượt hôm nay/, "Đã hết lượt dùng AI hôm nay. Có lượt mới vào khoảng 14–15 giờ mỗi ngày."],
+  [/^Hết lượt|429|quota|hết lượt/i, "Tạm hết lượt dùng AI. Đợi 1 phút rồi thử lại."],
+  [/^Cần đăng nhập/, "Bạn đã bị đăng xuất. Tải lại trang rồi đăng nhập lại."],
+  [/^AI không trả lời kịp|timeout|timed out|quá thời gian/i, "AI trả lời quá lâu. Bạn thử lại nhé."],
+  [/^AI trả kết quả hỏng/, "AI chưa viết ra kết quả. Bạn thử lại nhé."],
+  [/Failed to fetch|Load failed|network/i, "Mất kết nối. Kiểm tra mạng rồi thử lại."],
+  [/quá giới hạn|quá dài|too long|out of bounds/i, "Tài liệu đã chọn dài quá. Bỏ bớt tài liệu rồi thử lại."],
+  [/^Sai khóa AI|401|403|khóa|permission|No AI provider/i, "AI đang tạm ngưng. Bạn báo quản trị viên giúp nhé."]
+];
 function aiErrText(m) {
   m = String(m || "");
   if (m.startsWith(LACK) || /^File (?:không còn|có \d+ trang)/.test(m)) return m;
-  /* Câu mở đầu do máy chủ đặt theo loại lỗi (failure_text ở scripts/server.py) */
-  if (m.startsWith("AI quá tải và hết lượt")) return "Gemini đang quá tải, vài model đã hết lượt miễn phí. Web đã tự đổi model và thử lại. Đợi 1–2 phút rồi bấm Thử lại.";
-  if (/^AI quá tải|high demand|overloaded/i.test(m)) return "Gemini đang quá tải do nhiều người dùng, không phải bạn hết lượt. Web đã tự đổi model và thử lại. Đợi 1–2 phút rồi bấm Thử lại.";
-  if (m.startsWith("Hết lượt hôm nay")) return "Đã hết lượt Gemini miễn phí của hôm nay. Lượt mới có lại vào khoảng 14–15 giờ, giờ Việt Nam.";
-  if (m.startsWith("AI không trả lời kịp")) return "Gemini không trả lời kịp (mạng chậm hoặc Gemini đang bận). Bấm Thử lại.";
-  if (m.startsWith("AI trả kết quả hỏng")) return "Gemini trả về kết quả không dùng được. Bấm Thử lại; nếu vẫn lỗi, báo quản trị viên.";
-  if (/^Hết lượt|429|quota|rate|hết lượt|resource/i.test(m)) return "Gemini báo hết lượt dùng miễn phí trong lúc này. Đợi khoảng 1 phút rồi bấm Thử lại.";
-  if (/401|403|key|khóa|permission/i.test(m)) return "Khóa Gemini trên máy chủ sai hoặc hết hạn. Báo quản trị viên kiểm tra khóa.";
-  if (/timeout|timed out|quá thời gian|Failed to fetch|network|mạng/i.test(m)) return "Không kết nối được tới Gemini (mạng chậm hoặc Gemini không trả lời). Bấm Thử lại.";
-  if (/quá 250|quá dài|too long/i.test(m)) return "Tài liệu quá dài để gửi một lần. Bỏ bớt tài liệu hoặc tách nhỏ rồi thử lại.";
-  return "Gemini không trả về kết quả dùng được. Bấm Thử lại; nếu vẫn lỗi, báo quản trị viên.";
+  return (AI_SAYS.find(x => x[0].test(m)) || [0, "AI đang gặp trục trặc. Bạn thử lại, vẫn lỗi thì báo quản trị viên."])[1];
 }
-const errLine = (m, tail) => String(m || "").startsWith(LACK) ? `${m} ${tail}` : `${aiErrText(m)} ${tail} (Chi tiết: ${m})`;
+const errLine = (m, tail) => `${aiErrText(m)} ${tail}`;
 /* Kết quả AI đã có thì cất lại (theo từng người dùng, trên máy đó) để bấm qua lại không tốn lượt.
    Khóa gồm mọi thứ làm kết quả khác đi: nguồn, vị trí, nhóm, quy tắc. Đổi một thứ là khóa khác, AI mới chạy lại */
 const LOG_MAX = 8;
@@ -2749,7 +2813,7 @@ async function runFrameEdit() {
       return revSame({ name: next.name, def: next.def, l: next.l }, revSnap(it)) ? null : next;
     }).filter(Boolean);
     G.items = items; G.loading = false; render();
-  } catch (e) { if (R.fe === G) { G.loading = false; G.err = `${aiErrText(e.message)} (Chi tiết: ${e.message})`; render(); } }
+  } catch (e) { if (R.fe === G) { G.loading = false; G.err = aiErrText(e.message); render(); } }
 }
 function validateRegen(data, part, it) {
   const fake = {
@@ -3075,9 +3139,9 @@ function stepAnalyze(type) {
   const analyzeStatus = loadingA
     ? `<div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div><b>Đang phân tích bằng ${esc(aiProviderLabel())}…</b><p class="small muted" style="margin:2px 0 0">AI đang đọc nguồn bạn chọn để xếp level và chọn câu hỏi. Thường mất 5–30 giây, kết quả hiện ra khi xong.</p></div></div>`
     : aiOff
-      ? `<div style="margin-bottom:12px">${note("n-red", "warn", "Chưa nối được AI", `<p>Bước này cần Gemini nên chưa chạy được. Báo quản trị viên kiểm tra khóa AI trên máy chủ (mục Quy tắc AI, Lệnh gửi AI).</p>`)}</div>`
+      ? `<div style="margin-bottom:12px">${note("n-red", "warn", "AI đang tạm ngưng", `<p>Bước này cần AI nên chưa chạy được. Bạn báo quản trị viên giúp nhé.</p>`)}</div>`
       : F0.aiAnalyzeErr
-        ? `<div style="margin-bottom:12px">${note("n-red", "warn", "Gemini đang gặp lỗi, chưa phân tích được", `<p>${esc(aiErrText(F0.aiAnalyzeErr))}</p><p class="small muted" style="margin:4px 0 8px">Chi tiết kỹ thuật: ${esc(F0.aiAnalyzeErr)}</p>${btn("analyze-ai", `${ic("refresh")}Thử lại`, type, "btn btn-sm btn-p")}`)}</div>`
+        ? `<div style="margin-bottom:12px">${note("n-red", "warn", "Chưa đọc được tài liệu", `<p style="margin:2px 0 8px">${esc(aiErrText(F0.aiAnalyzeErr))}</p>${btn("analyze-ai", `${ic("refresh")}Thử lại`, type, "btn btn-sm btn-p")}`)}</div>`
         : !readyA
           ? `<div style="margin-bottom:12px">${note("n-yellow", "info", "Chưa phân tích bằng AI", `<p>Nguồn hoặc vị trí vừa đổi nên cần AI phân tích lại. ${btn("analyze-ai", `${ic("cpu")}Phân tích bằng AI`, type, "btn btn-sm btn-p")}</p>`)}</div>`
           : "";
@@ -3085,19 +3149,19 @@ function stepAnalyze(type) {
   <section class="panel pad" style="margin-top:14px">
     ${analyzeStatus}
     <h2 class="h2">1. Vài câu hỏi</h2>
-    ${!readyA ? `<p class="small muted">Câu hỏi sẽ hiện sau khi Gemini phân tích xong.</p>` : an.questions.length ? `<p class="small muted" style="margin:0 0 8px">${ev.lines >= ev.need ? "Không bắt buộc. Câu nào bỏ trống thì AI chỉ dựa vào tài liệu." : `${ev.lines ? `Tài liệu mới có ${ev.lines} ý dùng được` : "Chưa có tài liệu dùng được"}, nên cần trả lời ít nhất ${ev.need - ev.lines} câu. AI không tự nghĩ ra khung.`}</p>${an.questions.map(question).join("")}` : an.off ? note("n-blue", "info", "Câu hỏi đang tắt", `<p>Quản trị viên đã tắt ở mục Câu hỏi của AI. AI chỉ dựa vào tài liệu bạn chọn.</p>`) : note("n-green", "check", "Tài liệu đã rõ, AI không cần hỏi thêm")}
+    ${!readyA ? `<p class="small muted">Câu hỏi sẽ hiện sau khi AI đọc xong tài liệu.</p>` : an.questions.length ? `<p class="small muted" style="margin:0 0 8px">${ev.lines >= ev.need ? "Không bắt buộc. Câu nào bỏ trống thì AI chỉ dựa vào tài liệu." : `${ev.lines ? `Tài liệu mới có ${ev.lines} ý dùng được` : "Chưa có tài liệu dùng được"}, nên cần trả lời ít nhất ${ev.need - ev.lines} câu. AI không tự nghĩ ra khung.`}</p>${an.questions.map(question).join("")}` : an.off ? note("n-blue", "info", "Câu hỏi đang tắt", `<p>Quản trị viên đã tắt ở mục Câu hỏi của AI. AI chỉ dựa vào tài liệu bạn chọn.</p>`) : note("n-green", "check", "Tài liệu đã rõ, AI không cần hỏi thêm")}
     ${readyA ? `<div class="mx" style="margin-top:14px">${toggle("tasks", core ? "Xem ý AI đọc được" : `Xem AI đọc được gì (${an.tasks.length} việc)`)}
     ${R.open.tasks ? `<div style="margin-top:10px">${toggle("crit", "Cách AI phân biệt 3 level")}${R.open.crit ? criteriaView(grp) : ""}${core ? values : an.tasks.length ? columns : `<p class="small muted">Chưa chọn JD nên chưa có việc nào để xếp.</p>`}</div>` : ""}</div>` : ""}
     <hr class="hr"><div id="plan" style="scroll-margin-top:70px">${planView(type, F0, P, stale, busy, used, an)}</div>
     ${R.createErr ? `<div class="errt" role="alert" style="margin:12px 0">${ic("warn")}${esc(R.createErr)}</div>` : ""}
-    <div class="unav stick"><span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : loadingA ? "Đang chờ Gemini phân tích…" : !readyA ? "Cần phân tích xong mới soạn được." : !ev.ok ? `<span class="wa">${esc(lackText(ev, `${used > ev.answers && ev.answers ? "Có câu trả lời giống nhau, mỗi câu viết một ý khác, hoặc quay" : an.questions.length > used ? `Trả lời thêm ${ev.lack} câu ở trên, hoặc quay` : "Quay"} lại Bước 1 chọn tài liệu.`))}</span>` : !P ? `AI sẽ soạn từ ${evidenceText(ev)}.` : !planBacked(P) ? `<span class="wa">Danh sách này chưa có năng lực nào lấy từ nguồn. Bấm Soạn lại danh sách.</span>` : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", R.arm === "plan" ? "Chưa đổi gì. Bấm lần nữa để AI viết khác" : `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy || !readyA || !ev.ok ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !ev.ok || !planBacked(P) ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy || !readyA || !ev.ok ? "disabled" : "")}</div>
+    <div class="unav stick"><span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : loadingA ? "AI đang đọc tài liệu…" : !readyA ? "Cần phân tích xong mới soạn được." : !ev.ok ? `<span class="wa">${esc(lackText(ev, `${used > ev.answers && ev.answers ? "Có câu trả lời giống nhau, mỗi câu viết một ý khác, hoặc quay" : an.questions.length > used ? `Trả lời thêm ${ev.lack} câu ở trên, hoặc quay` : "Quay"} lại Bước 1 chọn tài liệu.`))}</span>` : !P ? `AI sẽ soạn từ ${evidenceText(ev)}.` : !planBacked(P) ? `<span class="wa">Danh sách này chưa có năng lực nào lấy từ nguồn. Bấm Soạn lại danh sách.</span>` : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", R.arm === "plan" ? "Chưa đổi gì. Bấm lần nữa để AI viết khác" : `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy || !readyA || !ev.ok ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !ev.ok || !planBacked(P) ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy || !readyA || !ev.ok ? "disabled" : "")}</div>
   </section>`;
 }
 function moreView(f) {
   const aiState = R.moreAI && R.moreAI.frameId === f.id ? R.moreAI : null;
   const list = aiState && !aiState.loading && !aiState.err ? aiState.items : [];
   return `<section class="more pop" aria-label="Gen thêm năng lực"><div class="row between"><b class="strong">Gen thêm: AI đề xuất, bạn chọn</b>${btn("more", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
-    ${!aiActive() ? note("n-red", "warn", "Chưa nối được AI", "<p>Gen thêm cần Gemini. Báo quản trị viên kiểm tra khóa AI.</p>") : !frameEvidence(f).ok ? note("n-yellow", "warn", "Chưa đủ nguồn để AI đề xuất", `<p>${esc(lackText(frameEvidence(f), "Bấm Thêm năng lực để tự viết, hoặc tạo khung mới và chọn tài liệu."))}</p>`) : aiState && aiState.loading ? `<div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div><b>Đang hỏi ${esc(aiProviderLabel())} gợi ý năng lực còn thiếu…</b><p class="small muted" style="margin:2px 0 0">Kết quả hiện ra khi AI xong.</p></div></div>` : aiState && aiState.err ? note("n-red", "warn", "Gemini đang gặp lỗi, chưa gợi ý được", `<p>${esc(aiErrText(aiState.err))}</p><p class="small muted" style="margin:4px 0 8px">Chi tiết kỹ thuật: ${esc(aiState.err)}</p>${btn("more-retry", `${ic("refresh")}Thử lại`, "", "btn btn-sm btn-p")}`) : `${list.map(c => `<div class="todo"><span class="t"><b class="strong">${esc(c.name)}</b><br><span class="small muted">${esc(c.why)}</span></span>${btn("more-add", `${ic("plus")}Thêm`, c.id, "btn btn-sm")}</div>`).join("") || `<p class="small muted">Không còn gợi ý nào. Bấm Gợi ý khác, hoặc tự thêm năng lực.</p>`}<div class="row" style="margin-top:8px">${btn("more-again", `${ic("refresh")}Gợi ý khác`, "", "btn btn-sm")}</div>`}</section>`;
+    ${!aiActive() ? note("n-red", "warn", "AI đang tạm ngưng", "<p>Bạn báo quản trị viên giúp nhé. Trong lúc chờ vẫn tự thêm năng lực được.</p>") : !frameEvidence(f).ok ? note("n-yellow", "warn", "Chưa đủ nguồn để AI đề xuất", `<p>${esc(lackText(frameEvidence(f), "Bấm Thêm năng lực để tự viết, hoặc tạo khung mới và chọn tài liệu."))}</p>`) : aiState && aiState.loading ? `<div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div><b>Đang hỏi ${esc(aiProviderLabel())} gợi ý năng lực còn thiếu…</b><p class="small muted" style="margin:2px 0 0">Kết quả hiện ra khi AI xong.</p></div></div>` : aiState && aiState.err ? note("n-red", "warn", "Chưa gợi ý được", `<p style="margin:2px 0 8px">${esc(aiErrText(aiState.err))}</p>${btn("more-retry", `${ic("refresh")}Thử lại`, "", "btn btn-sm btn-p")}`) : `${list.map(c => `<div class="todo"><span class="t"><b class="strong">${esc(c.name)}</b><br><span class="small muted">${esc(c.why)}</span></span>${btn("more-add", `${ic("plus")}Thêm`, c.id, "btn btn-sm")}</div>`).join("") || `<p class="small muted">Không còn gợi ý nào. Bấm Gợi ý khác, hoặc tự thêm năng lực.</p>`}<div class="row" style="margin-top:8px">${btn("more-again", `${ic("refresh")}Gợi ý khác`, "", "btn btn-sm")}</div>`}</section>`;
 }
 function sourceRow(id, name, meta, tag, usable) {
   return `<label class="srow ${usable ? "" : "off"}"><input type="checkbox" data-f="pick" data-a="${id}" ${picked(id) ? "checked" : ""} ${usable ? "" : "disabled"}><span class="two-l"><b>${esc(name)}</b><small>${meta}</small></span>${tag}</label>`;
@@ -3262,7 +3326,7 @@ function peekView(f) {
     <div class="unav stick">${btn("peek-back", `${ic("left")}Quay lại khung đang soạn`, "", "btn btn-p")}${n === 0 ? btn(`new-${f.type}`, `${ic("plus")}Tạo khung mới với nguồn khác`, "", "btn") : ""}<span class="hint">Mọi chỉnh sửa của bạn vẫn còn nguyên.</span></div></div></div>`;
 }
 function stepEdit(f) {
-  const bl = blockers(f), p = openPairs(f), g = openGaps(f), v = latest(f);
+  const p = openPairs(f), g = openGaps(f), v = latest(f);
   return `${backLine(f)}${stepper(STEPS, 2, i => i !== 2)}
   <div class="fw" style="margin-top:10px">${frameHead(f, `<span class="tag">${v ? `Đang sửa từ v${v.v}` : "Nháp, tự lưu"}</span>`)}
   <div class="fw-b">
@@ -3278,9 +3342,10 @@ function stepEdit(f) {
         ${f.items.length ? (R.board === "table" ? boardTable(f) : `<div class="clist">${f.items.map((it, i) => itemView(f, it, i)).join("")}</div>`) : empty("file", "Khung đang trống", "Bấm Gen thêm hoặc Thêm năng lực.")}
         ${f.removed.length ? `<details class="removed"><summary>Đã bỏ (${f.removed.length})</summary>${f.removed.map(i => `<div class="todo"><span class="t">${esc(i.name || "(chưa có tên)")}</span>${btn("item-restore", "Khôi phục", i.id, "btn btn-sm")}</div>`).join("")}</details>` : ""}
         <h2 class="h3" id="check-area" style="margin:28px 0 10px;scroll-margin-top:70px">Kiểm tra trước khi lưu</h2>
+        ${fixPanel(f, "edit")}
         ${meceView(f, p, g)}
       </div>
-    <div class="unav stick"><span class="hint">${bl.length ? `Còn ${bl.length} việc trước khi lưu được. ${btn("see-check", "Xem", "", "linkbtn")}` : "Sẵn sàng lưu."}</span>${btn("step", `Tiếp: Lưu ${ic("right")}`, "3", "btn btn-p")}</div>
+    <div class="unav stick"><span class="hint">${fixPill(f)}</span>${btn("step", `Tiếp: Lưu ${ic("right")}`, "3", "btn btn-p")}</div>
   </div></div>`;
 }
 /* Nguồn đã dùng để tạo khung: chỉ để xem, không đổi giữa chừng. Muốn nguồn khác thì tạo khung mới */
@@ -3306,12 +3371,11 @@ function meceView(f, p, gaps) {
   /* Bản đồ phủ: từng ý trong nguồn đi vào năng lực nào */
   const mapRow = l => { const by = coveredBy(f, l.key); return `<tr><td>${esc(l.text)}<div class="small muted">${esc(l.doc.name)}</div></td><td>${by.length ? `${by.map(i => esc(i.name)).join("<br>")}${by.length > 1 ? `<div><span class="tag t-yellow">${by.length} năng lực cùng dùng ý này</span></div>` : ""}` : f.skip[l.key] ? `<span class="muted">Bỏ qua: ${esc(f.skip[l.key])}</span>` : `<span class="tag t-red">Còn sót</span>`}</td></tr>`; };
   return `<section class="mece" aria-label="Kiểm tra trùng và sót">
-    <div class="mh"><span class="dot ${p.length ? "d-todo" : "d-done"}">${ic(p.length ? "warn" : "check")}</span><b>Không trùng</b><span class="small muted">${p.length ? `${p.length} cặp cần quyết` : "Ổn"}</span></div>
+    <div class="mh" id="pair-list" style="scroll-margin-top:70px"><span class="dot ${p.length ? "d-todo" : "d-done"}">${ic(p.length ? "warn" : "check")}</span><b>Không trùng</b><span class="small muted">${p.length ? `${p.length} cặp cần quyết` : "Ổn"}</span></div>
     ${p.map(pairCard).join("")}
     ${kept.length ? `<details><summary>Đã giữ cả hai (${kept.length})</summary>${kept.map(x => `<div class="todo"><span class="t small">${esc(x.a.name)} và ${esc(x.b.name)}: ${esc(f.keep[x.key])}</span>${btn("pair-undo", "Xét lại", x.key, "btn btn-sm")}</div>`).join("")}</details>` : ""}
     <div class="mh"><span class="dot ${gaps.length ? (S.cfg.rules.cover ? "d-todo" : "d-warn") : lines.length ? "d-done" : "d-warn"}">${ic(gaps.length || !lines.length ? "warn" : "check")}</span><b>Không sót</b><span class="small muted">${lines.length ? `Đã dùng ${done}/${lines.length} câu cần dùng${skipped.length ? `, bỏ qua ${skipped.length}` : ""}${out.length ? `, ${out.length} ý ngoài phạm vi` : ""}` : "Chưa có nội dung nguồn để đối chiếu"}</span></div>
-    ${gaps.length ? `<div class="box" style="padding:12px 14px;margin:8px 0"><p class="small" style="margin:0 0 8px"><b>${gaps.length} ý trong tài liệu chưa dùng.</b> Thêm vào khung, hoặc bỏ qua.</p>
-      <div class="row">${btn("gap-skip-all", R.arm === "skipall" ? `Bấm lần nữa để bỏ qua` : `Bỏ qua tất cả`, "", `btn btn-sm ${R.arm === "skipall" ? "btn-danger" : ""}`)}${gaps.length > 5 ? toggle("gaps", `Xem từng câu (${gaps.length})`) : ""}</div></div>` : ""}
+    <div id="gap-list" style="scroll-margin-top:70px">${gaps.length && !S.cfg.rules.cover ? `<div class="row" style="margin:8px 0">${btn("gap-skip-all", R.arm === "skipall" ? `Bấm lần nữa để bỏ qua ${gaps.length} ý` : "Bỏ qua tất cả", "", `btn btn-sm ${R.arm === "skipall" ? "btn-danger" : ""}`)}</div>` : ""}${gaps.length > 5 ? `<div style="margin:8px 0">${toggle("gaps", `Xem từng ý chưa dùng (${gaps.length})`)}</div>` : ""}</div>
     ${gaps.length <= 5 || R.open.gaps ? gaps.map(gapRow).join("") : ""}
     ${skipped.length ? `<details><summary>Câu đã bỏ qua (${skipped.length})</summary>${skipped.length > 1 ? `<div class="row" style="margin:6px 0">${btn("gap-reopen-all", "Xét lại tất cả", "", "btn btn-sm")}</div>` : ""}${skipped.map(l => `<div class="todo"><span class="t small"><b>${esc(l.text)}</b><br>${esc(f.skip[l.key])}</span>${btn("gap-reopen", "Xét lại", l.key, "btn btn-sm")}</div>`).join("")}</details>` : ""}
     ${out.length ? `<div class="mx">${toggle("outl", `Ý ngoài phạm vi, không tính là sót (${out.length})`)}${R.open.outl ? out.map(x => `<div class="todo"><span class="t small"><b>${esc(x.text)}</b><br><span class="muted">${esc(x.why)} · ${esc(x.doc.name)}</span></span>${btn("must-on", "Đưa vào kiểm tra", x.key, "btn btn-sm")}</div>`).join("") : ""}</div>` : ""}
@@ -3414,7 +3478,7 @@ function tableView(snap) {
   return `<div class="tw"><table class="tbl pv"><thead><tr>${rows[0].map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function stepSave(f) {
-  const bl = blockers(f), wn = warnings(f), diff = changed(f), v = latest(f), next = (v ? v.v : 0) + 1;
+  const n = fixRows(f).length, wn = warnings(f), diff = changed(f), v = latest(f), next = (v ? v.v : 0) + 1;
   if (!diff) {
     return `${backLine(f)}${stepper(STEPS, 3, i => i !== 3)}
     <div class="fw" style="margin-top:10px">${frameHead(f, `<span class="tag t-green">v${v.v}</span>`)}<div class="fw-b">
@@ -3426,12 +3490,12 @@ function stepSave(f) {
   const snap = snapshotOf(f); snap.items.forEach(i => { i.code = S.codes[`${f.type === "core" ? "core" : "x"}|${nameKey(i.name)}`] || ""; }); snap.dauChi = S.cfg.dauChi; stampNames(snap);
   return `${backLine(f)}${stepper(STEPS, 3, i => i !== 3)}
   <div class="fw" style="margin-top:10px">${frameHead(f)}<div class="fw-b">
+    ${fixPanel(f, "save")}
     <div class="grid2"><div class="fld"><label class="lbl" for="fw-name">Tên khung</label><input class="in-t" id="fw-name" type="text" data-f="fw-name" value="${esc(f.name)}"></div>
       <div class="fld"><label class="lbl" for="fw-note">Ghi chú cho phiên bản v${next} (không bắt buộc)</label><input class="in-t" id="fw-note" type="text" data-f="fw-note" value="${esc(R.note)}" placeholder="Ví dụ: thêm năng lực theo KPI mới"></div></div>
-    ${bl.length ? `<div class="reason"><b>Còn ${bl.length} việc trước khi lưu được</b><ul>${bl.map(b => `<li>${esc(b.msg)} ${btn("goto", "Xem", b.id || "", "linkbtn")}</li>`).join("")}</ul>${openGaps(f).length ? `<p class="small" style="margin:10px 0 0"><b>Còn ${openGaps(f).length} ý trong tài liệu chưa có trong khung. Bạn muốn gen tiếp không?</b></p><div class="row" style="margin-top:8px">${btn("gap-gen", `${ic("cpu")}Gen tiếp từ các ý này`, "", "btn btn-sm btn-p")}</div>` : ""}</div>` : note("n-green", "check", "Không còn trùng, sót hay cờ. Lưu được.")}
-    ${wn.length ? `<details class="warns"><summary>Nhắc thêm, không chặn lưu (${wn.length})</summary><ul class="qa">${wn.map(x => `<li>${ic("info", "wa")}<span>${esc(x)}</span></li>`).join("")}</ul></details>` : ""}
+    ${wn.length ? `<details class="warns"><summary>Gợi ý thêm, không bắt buộc (${wn.length})</summary><ul class="qa">${wn.map(x => `<li>${ic("info", "wa")}<span>${esc(x)}</span></li>`).join("")}</ul></details>` : ""}
     <h3 class="h3" style="margin-top:16px">File sẽ trông thế này</h3>${f.items.length ? tableView(snap) : `<p class="small muted">Chưa có năng lực.</p>`}
-    <div class="unav stick"><span class="hint">Mã năng lực được cấp khi lưu.</span>${btn("save", `${ic("check")}Lưu phiên bản v${next}`, "", "btn btn-p", bl.length ? "disabled" : "")}</div></div></div>`;
+    <div class="unav stick"><span class="hint">${n ? fixPill(f) : "Mã năng lực được cấp khi lưu."}</span>${btn("save", `${ic("check")}Lưu phiên bản v${next}`, "", "btn btn-p", n ? "disabled" : "")}</div></div></div>`;
 }
 
 /* =====================================================================
@@ -4007,7 +4071,7 @@ const ACT = {
   "sug-tab"(k) { R.a.sugTab = k; render(); },
   "sug-add"(k) { takeSuggestion(k); render(); },
   "sug-skip"(k) { S.dismiss[k] = true; render(); },
-  "plan-run"() { const t = S.ui.sec; if (!TYPES[t] || cur()) return; if (!aiActive()) { R.createErr = "Chưa nối AI nên chưa soạn được. Báo quản trị viên kiểm tra khóa AI trên máy chủ."; return render(); } runPlan(t); },
+  "plan-run"() { const t = S.ui.sec; if (!TYPES[t] || cur()) return; if (!aiActive()) { R.createErr = "AI đang tạm ngưng nên chưa soạn được. Bạn báo quản trị viên giúp nhé."; return render(); } runPlan(t); },
   "plan-use"() { if (TYPES[S.ui.sec] && !cur()) createFromPlan(S.ui.sec); },
   "plan-open"(id) { R.planOpen = R.planOpen || {}; R.planOpen[id] = !R.planOpen[id]; render(); },
   "plan-st"(a) { const [id, k] = split(a), it = planItem(id); if (it) it.st = k; render(); },
@@ -4080,12 +4144,12 @@ const ACT = {
       flashCell(it.id);
       toast(`Đã cập nhật xong “${it.name}”: ${partName(targetPart)}.`);
       const noteMsg = data.note ? ` Lưu ý của AI: ${data.note}` : "";
-      f.chat.push({ me: false, text: `AI (${meta.providerLabel || "AI"} · ${meta.model || ""}) đã gen lại ${partName(targetPart)} của “${it.name}” theo yêu cầu: “${t}”.${noteMsg} Không ưng thì bấm Lịch sử ở năng lực đó rồi Khôi phục.` });
+      f.chat.push({ me: false, text: `AI đã gen lại ${partName(targetPart)} của “${it.name}” theo yêu cầu: “${t}”.${noteMsg} Không ưng thì bấm Lịch sử ở năng lực đó rồi Khôi phục.` });
       R.regen = null;
       if (targetPart !== "all") R.open[targetItemId] = true;
       save(); render();
     }).catch(e => {
-      if (R.regen === G) { G.loading = false; G.err = `${aiErrText(e.message)} (Chi tiết: ${e.message})`; render(); }
+      if (R.regen === G) { G.loading = false; G.err = aiErrText(e.message); render(); }
     });
   },
   "ai-check"() { checkAIServer(); },
@@ -4106,7 +4170,7 @@ const ACT = {
           if (data.definition) it.def = cleanDef(data.definition);
           if (Array.isArray(data.levels) && data.levels.length === 3) it.l = data.levels.map(cleanLevel);
           save(); render();
-        }).catch(e => { toast(`Đã thêm “${cand.name}” nhưng Gemini chưa viết được nội dung: ${aiErrText(e.message)} Bấm Gen lại ở năng lực đó.`); });
+        }).catch(e => { toast(`Đã thêm “${cand.name}” nhưng chưa có nội dung. ${aiErrText(e.message)} Bấm Gen lại ở năng lực đó.`, true); });
       }
       render();
     }
@@ -4147,14 +4211,17 @@ const ACT = {
       if (!had) { logPut("term", k, { meaning: r.meaning || "", confidence: r.confidence || "" }); save(); }
       if (r.meaning && r.confidence !== "khong_chac" && words(r.meaning).length >= 2) { A.sugMean[k] = r.meaning; A.sugSrc[k] = `AI đoán (${r.confidence === "cao" ? "khá chắc" : "chưa chắc"}), cần bạn kiểm tra trước khi đưa vào.`; }
       else A.sugSrc[k] = "Tài liệu không ghi nghĩa và AI không chắc. Bạn tự điền nghĩa.";
-    } catch (e) { A.sugSrc[k] = e.name === "TimeoutError" ? "AI trả lời quá chậm. Bạn thử lại hoặc tự điền nghĩa." : `Không hỏi được AI (${e.message}). Bạn tự điền nghĩa.`; }
+    } catch (e) { A.sugSrc[k] = e.name === "TimeoutError" ? "AI trả lời quá chậm. Bạn thử lại hoặc tự điền nghĩa." : `${aiErrText(e.message)} Hoặc bạn tự điền nghĩa.`; }
     finally { A.sugLoad[k] = false; render(); }
   },
-  "see-check"() { const el = $("check-area"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); },
+  "see-check"() { const el = $("fix-box") || $("check-area"); if (!el) return; el.scrollIntoView({ block: "start", behavior: "smooth" }); if (el.id === "fix-box") { el.focus({ preventScroll: true }); el.classList.remove("ping"); void el.offsetWidth; el.classList.add("ping"); } },
+  "gap-see"() { const f = cur(); if (!f) return; S.step[f.type] = 2; R.open.gaps = true; render(true); const el = $("gap-list"); if (el) el.scrollIntoView({ block: "start" }); },
+  "pair-see"() { const f = cur(); if (!f) return; S.step[f.type] = 2; render(true); const el = $("pair-list"); if (el) el.scrollIntoView({ block: "start" }); },
+  "name-see"() { const f = cur(); if (!f) return; if (S.step[f.type] !== 3) { S.step[f.type] = 3; render(true); } const el = $("fw-name"); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } },
   "gap-skip-all"() {
     const f = cur(); if (!f || !armed("skipall")) return;
-    openGaps(f).forEach(g => { f.skip[g.key] = "Bỏ qua hàng loạt: người soạn xác nhận không đưa vào khung"; });
-    render();
+    const list = openGaps(f); list.forEach(g => { f.skip[g.key] = "Bỏ qua hàng loạt: người soạn xác nhận không đưa vào khung"; });
+    render(); toast(`Đã bỏ qua ${list.length} ý. Muốn xem lại: bước Chỉnh sửa, mục Câu đã bỏ qua.`);
   },
   "gap-reopen-all"() { const f = cur(); if (f) { f.skip = {}; render(); } },
   "gap-skip"(k) { cur().skip[k] = "Không đưa vào khung"; render(); },
@@ -4295,7 +4362,7 @@ async function checkFiles(A, files) {
       callPart("check", input, d => Array.isArray(d.files) && input.files.every(x => d.files.some(y => y.id === x.id && ["ok", "partly", "bad"].includes(y.status))) ? "" : "Thiếu kết quả của một số file."),
       new Promise((_, no) => setTimeout(() => no(new Error("timeout")), CHECK_WAIT))]);
     files.forEach((f, i) => { const got = data.files.find(x => x.id === `f${i + 1}`); f.chk = got ? got.status : "err"; f.said = got ? String(got.reason || "").trim() : ""; });
-  } catch (e) { files.forEach(f => { f.chk = "err"; f.said = aiErrText(e.message).replace("Thử lại", "Kiểm tra lại"); }); }
+  } catch (e) { files.forEach(f => { f.chk = "err"; f.said = aiErrText(e.message); }); }
   if (R.add !== A) return;
   render();
   /* PDF lấy chữ ra mà AI không hiểu: để Gemini đọc thẳng cả file một lần */
@@ -4322,7 +4389,7 @@ async function readLink() {
   if (!got) {
     const res = await api("POST", "/api/link", { url }), b = res.body;
     if (R.add !== A) return;
-    if (!res.ok) return stop(res.status === 404 && b.error === "Not found" ? "Máy chủ chưa có phần đọc link. Khởi động lại máy chủ." : b.error || "Không mở được link.");
+    if (!res.ok) return stop(res.status === 404 && b.error === "Not found" ? "Web chưa đọc được link lúc này. Bạn báo quản trị viên giúp nhé." : b.error || "Không mở được link.");
     if (b.kind === "file") { const bytes = linkFile(b.data), t = await fileText({ name: b.name, size: bytes.length, arrayBuffer: async () => bytes.buffer, text: async () => new TextDecoder().decode(bytes) }); got = { title: b.name.replace(/\.[^.]+$/, ""), text: t.text, cut: false }; if (!t.text.trim()) return stop(`Vào được link nhưng không đọc được file: ${t.why || "file trống"}.`); }
     else if (b.kind === "pdf") {
       if (b.need) { A.linkBusy = "Link là file PDF. AI đang đọc file, có thể mất khoảng một phút…"; render(); }
