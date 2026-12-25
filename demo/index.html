@@ -922,8 +922,8 @@ const DEFAULT_RULES = {
   dup: 0.55, dupAct: 0.7, cover: true
 };
 /* Các con số quản trị viên đổi được ở Khuôn đầu ra: [ít nhất, nhiều nhất]; chưa đổi thì dùng bản mặc định */
-const DEFAULT_SIZE = { core: [5, 8], cm: [4, 8], plat: [1, 3], more: [5], name: [12], bg: [150], brief: [40], scan: [20] };
-const SIZE_MAX = { bg: 2000, brief: 200 };
+const DEFAULT_SIZE = { core: [5, 8], cm: [4, 8], plat: [1, 3], more: [5], name: [12], bg: [150], brief: [40], scan: [20], real: [3] };
+const SIZE_MAX = { bg: 2000, brief: 200, real: 20 };
 const rangeOf = k => { const v = (S.cfg.rules.size || {})[k] || DEFAULT_SIZE[k]; return [...v].sort((a, b) => a - b); };
 const rangeText = k => [...new Set(rangeOf(k))].join("–");
 const ruleOn = k => S.cfg.rules[k] !== false;   /* period, vagueBlock, inherit: mặc định bật */
@@ -991,43 +991,6 @@ const SAMPLE_DOCS = {
     ["Chuẩn hóa quy trình vận hành mạng cho cả phòng.", ["cm"]],
     ["Ghi nhận sự cố vào hệ thống đúng quy định.", ["cm"]]] }
 };
-/* Kho năng lực mẫu cho bản demo (thay cho AI thật). from: [tài liệu mẫu, dòng thứ mấy]; need: phải chọn một trong các tài liệu này; tier: thâm niên áp dụng */
-const P = (type, name, need, from, def, l, tier = [1, 3]) => ({ type, name, need, from, def, l, tier });
-const POOL = [
-  P("core", "Hướng tới khách hàng", ["vh", "cl"], [["vh", 0], ["vh", 4], ["cl", 1]], "Khả năng hiểu đúng nhu cầu của khách hàng bên trong và bên ngoài, phản hồi kịp thời và lấy sự hài lòng của khách hàng làm thước đo công việc.",
-    ["Tiếp nhận yêu cầu, xác định đúng nhu cầu của khách hàng và phản hồi đúng hẹn trong phạm vi công việc được giao.", "Chủ động phân tích phản hồi của khách hàng, xử lý các điểm gây phiền lòng và điều chỉnh cách phục vụ của nhóm.", "Xây dựng tiêu chuẩn phục vụ khách hàng cho đơn vị, định hướng đội ngũ lấy trải nghiệm khách hàng làm ưu tiên trong mọi quyết định."]),
-  P("core", "Hợp tác và chia sẻ", ["vh"], [["vh", 1]], "Khả năng phối hợp với đồng nghiệp và các đơn vị khác, chia sẻ thông tin và nguồn lực để cùng đạt mục tiêu chung.",
-    ["Hỗ trợ đồng nghiệp khi được đề nghị, chia sẻ đầy đủ thông tin cần thiết và tuân thủ các thỏa thuận làm việc chung.", "Chủ động điều phối công việc với các đơn vị liên quan, xử lý vướng mắc khi phối hợp và kết hợp nguồn lực để đạt mục tiêu.", "Thiết lập cơ chế phối hợp giữa các đơn vị, dẫn dắt đội ngũ chia sẻ tri thức và tạo văn hóa cùng thắng."]),
-  P("core", "Tinh thần đồng đội", ["vh"], [["vh", 1]], "Khả năng phối hợp với đồng nghiệp, chia sẻ thông tin và cùng chịu trách nhiệm để đạt mục tiêu chung.",
-    ["Hỗ trợ thành viên trong nhóm khi cần, ghi nhận việc được giao và thực hiện đúng phần trách nhiệm của mình.", "Chủ động đánh giá khó khăn của nhóm, kết hợp thế mạnh từng người và xử lý bất đồng kịp thời.", "Xây dựng tinh thần cùng chịu trách nhiệm trong đơn vị, dẫn dắt các nhóm phối hợp hướng tới mục tiêu chung."]),
-  P("core", "Chủ động đổi mới", ["vh"], [["vh", 2]], "Khả năng đề xuất và thử nghiệm cách làm mới, học từ kết quả để cải tiến công việc liên tục.",
-    ["Áp dụng các cách làm mới được hướng dẫn, ghi nhận vấn đề trong công việc và đề xuất ý tưởng cải tiến nhỏ.", "Chủ động đánh giá hiệu quả cách làm hiện tại, thử nghiệm giải pháp mới và điều chỉnh dựa trên kết quả đo được.", "Khởi xướng các sáng kiến cải tiến cho đơn vị, xây dựng môi trường khuyến khích đội ngũ thử nghiệm và học từ sai sót."]),
-  P("core", "Trách nhiệm với kết quả", ["vh"], [["vh", 3]], "Khả năng cam kết với mục tiêu được giao, giữ đúng lời hứa và chịu trách nhiệm đến cùng với kết quả công việc.",
-    ["Thực hiện công việc đúng cam kết về thời hạn và chất lượng, theo dõi tiến độ và báo cáo sớm khi có rủi ro.", "Chủ động xử lý các trở ngại ảnh hưởng tới kết quả, đánh giá nguyên nhân khi chưa đạt mục tiêu và lập kế hoạch khắc phục.", "Thiết lập văn hóa cam kết và minh bạch kết quả trong đơn vị, định hướng đội ngũ tự chịu trách nhiệm với mục tiêu chung."]),
-  P("core", "Ứng dụng công nghệ và dữ liệu", ["cl"], [["cl", 0]], "Khả năng sử dụng công cụ số và dữ liệu để làm việc nhanh hơn và ra quyết định có căn cứ.",
-    ["Sử dụng thành thạo các công cụ số được trang bị và ghi nhận số liệu công việc đầy đủ, chính xác.", "Phân tích số liệu công việc để phát hiện vấn đề, kết hợp công cụ số phù hợp để cải thiện năng suất của nhóm.", "Định hướng đơn vị ứng dụng dữ liệu và trí tuệ nhân tạo vào vận hành, xây dựng thói quen ra quyết định dựa trên dữ liệu."]),
-  P("core", "Quản lý cảm xúc và áp lực", ["vh"], [], "Khả năng giữ bình tĩnh và hiệu quả làm việc khi chịu áp lực về thời gian hoặc khối lượng công việc.",
-    ["Sắp xếp công việc hợp lý khi khối lượng tăng, kiểm soát cảm xúc và giữ thái độ tích cực với đồng nghiệp.", "Chủ động nhận ra nguồn gây áp lực, điều chỉnh kế hoạch và hỗ trợ đồng nghiệp vượt qua giai đoạn cao điểm.", "Xây dựng môi trường làm việc cân bằng cho đội ngũ, phòng ngừa tình trạng quá tải kéo dài trong đơn vị."]),
-
-  P("cm", "Nắm bắt sản phẩm và quy trình bán hàng", ["jdkd"], [["jdkd", 1]], "Khả năng hiểu dịch vụ đang bán và các bước bán hàng để trao đổi đúng với khách hàng.",
-    ["Nắm bắt đặc điểm từng gói dịch vụ, tuân thủ quy trình bán hàng và hỏi lại khi chưa rõ chính sách.", "Phân tích câu hỏi khách hàng thường gặp, chủ động bổ sung kiến thức sản phẩm và điều chỉnh cách giới thiệu.", "Xây dựng tài liệu hướng dẫn sản phẩm cho người mới, chuẩn hóa cách giới thiệu dịch vụ trong phòng."], [1, 1]),
-  P("cm", "Khai thác khách hàng mới", ["jdkd"], [["jdkd", 0], ["jdkd", 1], ["kpikd", 0]], "Khả năng tìm kiếm, tiếp cận và chuyển đổi khách hàng tiềm năng thành khách hàng sử dụng dịch vụ.",
-    ["Xác định danh sách khách hàng tiềm năng trong khu vực phụ trách, thực hiện tiếp cận và giới thiệu dịch vụ theo kế hoạch.", "Phân tích nhóm khách hàng có tỷ lệ chuyển đổi cao, điều chỉnh cách tiếp cận và lập kế hoạch khai thác theo từng nhóm.", "Xây dựng chiến dịch khai thác thị trường mới cho phòng, định hướng đội ngũ mở rộng tệp khách hàng bền vững."]),
-  P("cm", "Tư vấn giải pháp dịch vụ", ["jdkd"], [["jdkd", 2], ["kpikd", 1]], "Khả năng hiểu bài toán của khách hàng và đề xuất gói dịch vụ phù hợp, rõ lợi ích và chi phí.",
-    ["Nắm bắt nhu cầu sử dụng của khách hàng, lựa chọn gói dịch vụ phù hợp và giải thích rõ điều khoản hợp đồng.", "Phân tích bài toán riêng của khách hàng doanh nghiệp, kết hợp nhiều dịch vụ thành giải pháp và xử lý các phản đối khi tư vấn.", "Xây dựng bộ giải pháp mẫu theo ngành cho phòng, dẫn dắt đội ngũ tư vấn theo hướng giải quyết bài toán khách hàng."]),
-  P("cm", "Quản lý quan hệ khách hàng doanh nghiệp", ["jdkd"], [["kpikd", 2]], "Khả năng duy trì và phát triển quan hệ lâu dài với khách hàng doanh nghiệp để tăng tỷ lệ gia hạn và bán thêm.",
-    ["Theo dõi lịch chăm sóc khách hàng đang phụ trách, ghi nhận phản hồi và hỗ trợ khách hàng khi gia hạn hợp đồng.", "Đánh giá mức độ gắn bó của từng khách hàng, chủ động xử lý nguy cơ khách rời bỏ và đề xuất bán thêm dịch vụ.", "Thiết lập chương trình chăm sóc khách hàng trọng điểm cho phòng, định hướng đội ngũ phát triển quan hệ đối tác lâu dài."], [2, 3]),
-  P("cm", "Chăm sóc khách hàng doanh nghiệp", ["jdkd"], [["kpikd", 2]], "Khả năng duy trì quan hệ lâu dài với khách hàng doanh nghiệp để giữ chân và tăng tỷ lệ gia hạn.",
-    ["Thực hiện gọi thăm hỏi khách hàng theo lịch, ghi nhận yêu cầu và chuyển đúng bộ phận xử lý.", "Phân tích lý do khách hàng không gia hạn, chủ động đề xuất ưu đãi và điều chỉnh lịch chăm sóc.", "Xây dựng quy trình giữ chân khách hàng doanh nghiệp, dự báo nguy cơ rời bỏ để phòng ngừa sớm."], [2, 3]),
-  P("cm", "Phân tích dữ liệu khách hàng", ["jdkd"], [["jdkd", 3], ["kpikd", 3]], "Khả năng khai thác dữ liệu về khách hàng để hiểu hành vi, dự báo nhu cầu và hỗ trợ ra quyết định.",
-    ["Sử dụng hệ thống quản lý khách hàng để tổng hợp số liệu định kỳ, kiểm soát dữ liệu đầy đủ và chính xác.", "Phân tích hành vi và phản hồi của khách hàng theo từng nhóm, đánh giá xu hướng và đề xuất hành động cụ thể.", "Xây dựng bộ chỉ số theo dõi khách hàng cho đơn vị, dự báo nhu cầu thị trường để định hướng kế hoạch kinh doanh."], [2, 3]),
-  P("cm", "Ứng dụng công cụ số trong bán hàng", ["jdkd"], [["cl", 0]], "Khả năng dùng công cụ số và kênh trực tuyến để tìm khách, chăm sóc khách và quản lý cơ hội bán hàng.",
-    ["Sử dụng phần mềm quản lý bán hàng và kênh trực tuyến để ghi nhận, theo dõi cơ hội kinh doanh hằng ngày.", "Phân tích hiệu quả từng kênh bán hàng số, điều chỉnh cách tiếp cận và kết hợp kênh trực tuyến với gặp trực tiếp.", "Định hướng phòng chuyển dần quy trình bán hàng lên nền tảng số, xây dựng cách làm mới dựa trên dữ liệu khách hàng."]),
-  P("cm", "Đàm phán hợp đồng", ["jdkd"], [], "Khả năng thương lượng điều khoản, giá và cam kết dịch vụ để đạt thỏa thuận có lợi cho cả hai bên.",
-    ["Chuẩn bị thông tin về giá và điều khoản, thực hiện thương lượng trong phạm vi được ủy quyền.", "Phân tích điểm mạnh và điểm yếu của mỗi bên, điều chỉnh phương án thương lượng để đạt thỏa thuận có lợi.", "Xây dựng nguyên tắc đàm phán và giới hạn ủy quyền cho phòng, dẫn dắt các thương vụ lớn với khách hàng chiến lược."], [2, 3]),
-  P("cm", "Huấn luyện đội bán hàng", ["jdkd"], [], "Khả năng kèm cặp, huấn luyện nhân viên kinh doanh để nâng năng suất và kỹ năng bán hàng của nhóm.",
-    ["Hỗ trợ nhân viên mới làm quen sản phẩm, theo dõi kết quả bán hàng của từng người trong nhóm.", "Đánh giá điểm yếu kỹ năng của từng nhân viên, lập kế hoạch kèm cặp và điều chỉnh theo kết quả.", "Xây dựng chương trình huấn luyện bán hàng cho phòng, phát triển đội ngũ trưởng nhóm kế cận."], [3, 3])
-];
 const VAGUE_CAND = ["chuyên nghiệp", "tận tâm", "tận tình", "linh hoạt", "nhanh nhẹn", "bán hàng tốt", "giao tiếp tốt"];
 const VERB_CAND = { "tìm kiếm": "Level 1", "tiếp cận": "Level 1", "giới thiệu": "Level 1", "tư vấn": "Level 1", "giải đáp": "Level 1", "huấn luyện": "Level 2", "khắc phục": "Level 2", "ra quyết định": "Level 2", "chuẩn bị": "Level 1" };
 
@@ -1554,20 +1517,17 @@ function sameFrame(F0) {
 /* Thiếu loại tài liệu nên có thì chỉ nhắc một câu, không chặn */
 const WANT = { core: ["vanhoa", "chienluoc"], cm: ["jd", "kpi"] };
 function missingNote(type, sel) {
-  if (type === "cm" && !sel.length) return "Chưa chọn tài liệu nào: AI chỉ đề xuất theo tên vị trí. Có JD thì sát việc hơn.";
+  if (type === "cm" && !sel.length) return `Chưa chọn tài liệu nào. Bước sau bạn phải trả lời ít nhất ${realNeed()} câu thì AI mới soạn.`;
   if (type === "cm") return sel.some(x => x.startsWith("fw:")) || sel.map(docById).some(d => d && ["jd", "kpi"].includes(d.type)) ? "" : "Chưa chọn JD hay KPI. Vẫn soạn được, nhưng AI sẽ phải đề xuất nhiều hơn.";
   if (!sel.length || coreHasBg() || sel.some(x => x.startsWith("fw:"))) return "";
   const have = new Set(sel.map(docById).filter(Boolean).map(d => d.type)), miss = WANT[type].filter(t => !have.has(t));
   return miss.length ? `Chưa chọn ${miss.map(t => DOC_TYPES[t]).join(" và ")}. Vẫn soạn được, nhưng nội dung sẽ chung chung hơn.` : "";
 }
 function formProblems() {
-  const F0 = form(), out = [], dup = sameFrame(F0), sel = selection();
-  if (F0.type === "cm" && !F0.pos.trim()) out.push("Nhập vị trí công việc.");
-  /* Chuyên môn: không ép JD/KPI. Thiếu thì nhắc, AI đề xuất theo vị trí và gắn nhãn */
-  if (F0.type === "cm") { /* không chặn */ }
-  else if (coreHasBg()) { /* đã có định hướng chung của công ty, không bắt chọn thêm */ }
-  else if (!sel.length) out.push("Chọn ít nhất một tài liệu.");
-  else { const n = readableCount(F0.type, sel); if (n < 3) out.push(`Cần ít nhất 3 ý rõ ràng trong tài liệu, hiện có ${n}. Câu chung chung hoặc quá ngắn không tính.`); }
+  const F0 = form(), out = [], dup = sameFrame(F0), sel = selection(), cm = F0.type === "cm", need = realNeed(), n = evidence(F0.type, sel).lines;
+  if (cm && nameKey(F0.pos).length < 2) out.push("Nhập vị trí công việc.");
+  /* Chuyên môn thiếu tài liệu vẫn sang bước 2 được để trả lời câu hỏi, miễn là số câu được hỏi đủ bù. Tài liệu Mặc định không thay cho nguồn */
+  if (n < need && !(cm && n + S.cfg.ask.max >= need)) out.push(!sel.length ? "Chọn ít nhất một tài liệu, hoặc bấm Tải tài liệu lên để thêm." : `Cần ít nhất ${need} ý rõ ràng trong tài liệu, hiện có ${n}. Câu chung chung hoặc quá ngắn không tính.`);
   if (dup && !F0.dupOk) out.push("Đã có khung giống hệt: chọn sửa khung đó hay tạo khung riêng.");
   return out;
 }
@@ -1607,8 +1567,21 @@ const sentence = t => { const x = String(t || "").replace(/\s+/g, " ").trim().re
 const vagueRaw = t => S.cfg.rules.vague.filter(v => hasTerm(t || "", v));
 /* Quản trị viên tắt chặn từ mơ hồ thì chỉ còn nhắc, không chặn ở đâu nữa */
 const vagueIn = t => ruleOn("vagueBlock") ? vagueRaw(t) : [];
-const answerOk = t => words(t || "").length >= S.cfg.rules.min && !vagueIn(t).length;
-const answerNote = v => !v.trim() ? "" : vagueIn(v).length ? `<span class="small wa">Có từ mơ hồ “${esc(vagueIn(v).join(", "))}”, AI không dùng. Viết thành việc làm cụ thể.</span>` : words(v).length < S.cfg.rules.min ? `<span class="small wa">Viết rõ hơn, ít nhất ${S.cfg.rules.min} từ, AI mới dùng.</span>` : "";
+/* Câu trả lời dùng được: đủ dài, không có từ mơ hồ, không gõ lặp, không gõ bừa. Trả về lý do nếu chưa dùng được */
+/* Có ít nhất 1/5 là tiếng Việt đọc được thì nhận, để câu nhiều từ tiếng Anh như “deploy”, “backlog” vẫn dùng được */
+const VI_SYL = /^(ngh?|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(ch|nh|ng|[cmnpt])?$/;
+function answerProblem(t) {
+  const w = words(t || ""), vg = vagueIn(t), min = S.cfg.rules.min;
+  if (!w.length) return "Chưa có chữ nào.";
+  if (vg.length) return `Có từ mơ hồ “${vg.join(", ")}”, AI không dùng. Viết thành việc làm cụ thể.`;
+  if (w.length < min) return `Viết rõ hơn, ít nhất ${min} từ, AI mới dùng.`;
+  if (new Set(w).size < Math.min(4, min)) return "Câu này lặp lại một từ nhiều lần, AI không dùng. Viết việc làm cụ thể.";
+  const letters = w.filter(x => !/^\d+$/.test(x));
+  if (letters.length < min / 2 || letters.filter(x => VI_SYL.test(akey(x)) && !/(.)\1\1/.test(x)).length < letters.length / 5) return "Câu này không đọc ra nghĩa, AI không dùng. Viết lại bằng tiếng Việt.";
+  return "";
+}
+const answerOk = t => !answerProblem(t);
+const answerNote = v => !v.trim() || answerOk(v) ? "" : `<span class="small wa">${esc(answerProblem(v))}</span>`;
 /* “Tên giá trị: việc làm” tách thành tên và phần mô tả; câu không có tên thì cả câu là mô tả */
 function valueParts(t) {
   const s = t.replace(/^\s*định hướng\s*\d+\s*[.:]\s*/i, ""), c = s.indexOf(":");
@@ -1685,43 +1658,40 @@ function analysis(type, F0, sel) {
       questions = [];
     }
   }
+  /* Thiếu nguồn mà AI hỏi ít quá thì thêm câu có sẵn, để người dùng luôn có chỗ trả lời cho đủ ý */
+  const lackQ = Math.min(S.cfg.ask.max, realNeed() - evidence(type, sel).lines);
+  open.forEach(q => { if (questions.length < lackQ && !questions.some(x => x.id === q.id || (q.level && x.level === q.level))) questions = [...questions, q]; });
   /* Đổi nguồn thì AI hỏi câu mới: câu cũ bạn đã trả lời vẫn giữ lại, không mất chữ */
   Object.entries(F0.asked || {}).forEach(([id, q]) => { if (answerOk(F0.answers[id]) && !questions.some(x => x.id === id)) questions = [...questions, { id, ...q, on: true }]; });
   /* more: còn bao nhiêu chỗ thiếu không được hỏi vì hết lượt; off: có chỗ đáng hỏi nhưng quản trị viên đã tắt hết */
   return { lines, tasks, questions, more: aiMeta ? 0 : open.length - questions.length, off: !questions.length && wanted.length > 0 && !aiMeta, aiMeta };
 }
-/* Gợi ý gen thêm: từ ý chưa phủ, từ kho mẫu theo tài liệu đã chọn, rồi đề xuất chung. Người dùng chọn mới thêm */
-const EXTRA = { core: ["Học hỏi và phát triển bản thân", "Quản lý thời gian và công việc"], cm: ["Lập kế hoạch công việc", "Báo cáo và quản lý số liệu"] };
-function moreCandidates(f) {
-  const out = [], taken = name => f.items.some(i => sameName(i.name, name)) || f.removed.some(i => sameName(i.name, name)) || (f.type !== "core" && coreNames(f).some(n => sameName(n, name))) || out.some(o => sameName(o.name, name));
-  openGaps(f).forEach(l => out.push({ id: `gap:${l.key}`, name: nameFromLine(l.text), why: `Từ ý chưa có năng lực: “${l.text}”` }));
-  const bySample = {};
-  f.sel.map(docById).filter(d => d && d.sample).forEach(d => { bySample[d.sample] = d; });
-  POOL.forEach((p, i) => {
-    if (p.type !== f.type || !p.need.some(k => bySample[k]) || taken(p.name)) return;
-    if (f.items.some(it => overlap(it, p))) return;
-    const refs = p.from.flatMap(([k, n]) => bySample[k] ? [SAMPLE_DOCS[k].lines[n][0]] : []);
-    out.push({ id: `pool:${i}`, name: p.name, why: refs.length ? `Có trong nguồn: “${refs[0]}”` : "AI đề xuất, chưa có nguồn" });
-  });
-  EXTRA[f.type].forEach(name => { if (!taken(name)) out.push({ id: `extra:${name}`, name, why: "AI đề xuất, chưa có nguồn" }); });
-  return out.slice(0, rangeOf("more")[0]);
+/* =====================================================================
+   RÀO NGUỒN: AI chỉ được soạn khi người dùng đã đưa vào đủ ý thật
+   Tính: câu rõ ràng trong tài liệu đã chọn, năng lực trong khung cũ đã chọn, câu trả lời dùng được.
+   Không tính: tên vị trí, thâm niên, tài liệu Mặc định, và Chiến lược ở khung Chuyên môn (chỉ để tham khảo).
+   Máy chủ kiểm tra lại lần nữa (guard_input trong server.py)
+   ===================================================================== */
+const realNeed = () => Math.max(1, rangeOf("real")[0]);
+function evidence(type, sel, answers = []) {
+  const keys = new Set(), add = t => { const k = lineKey(t); if (k) keys.add(k); };
+  sel.map(docById).filter(d => d && !isBg(d) && !(type === "cm" && d.type === "chienluoc")).forEach(d => contentLines(d).forEach(l => {
+    if (isRef(d) ? words(l.t).length >= S.cfg.ask.short : readLine(l.t, d.type, type).clear) add(l.t);
+  }));
+  sel.filter(i => i.startsWith("fw:")).map(i => latest(frameById(i.slice(3)))).filter(Boolean).forEach(v => v.snap.items.forEach(i => add(i.name)));
+  const lines = keys.size;
+  answers.filter(answerOk).forEach(add);
+  const total = keys.size, need = realNeed();
+  return { lines, answers: total - lines, total, need, lack: Math.max(0, need - total), ok: total >= need };
 }
-function addCandidate(f, id) {
-  if (!moreCandidates(f).some(c => c.id === id)) return null;
-  const v = id.slice(id.indexOf(":") + 1);
-  if (id.startsWith("gap:")) return gapComp(f, v);
-  let it;
-  if (id.startsWith("pool:")) {
-    const p = POOL[+v], refs = p.from.flatMap(([k, n]) => { const d = f.sel.map(docById).find(x => x && x.sample === k); return d ? [{ doc: d.id, text: SAMPLE_DOCS[k].lines[n][0] }] : []; });
-    it = makeItem(p, refs, "ai");
-  } else it = makeItem(templateComp(v), [], "ai");
-  f.items.push(it); return it;
-}
-/* Số ý dùng được để soạn. Với Chuyên môn, Chiến lược chỉ để tham khảo nên không tính */
-function readableCount(type, sel) {
-  const reused = sel.filter(i => i.startsWith("fw:")).map(i => latest(frameById(i.slice(3)))).filter(Boolean).reduce((n, v) => n + v.snap.items.length, 0);
-  return reused + sel.map(docById).filter(d => d && !isRef(d) && !(type === "cm" && d.type === "chienluoc")).reduce((n, d) => n + contentLines(d).filter(l => readLine(l.t, d.type, type).clear).length, 0);
-}
+/* Câu trả lời đang có ở form, không tính câu của lần hỏi trước đã bị ẩn */
+const formAnswers = (F0, an) => an.questions.map(q => F0.answers[q.id] || "").filter(answerOk);
+/* Khung đã tạo: dùng nguồn và câu trả lời đã lưu cùng khung */
+const frameAnswers = f => ((f.ask || {}).answers || []).map(a => a.answer);
+const frameEvidence = f => evidence(f.type, f.sel, frameAnswers(f));
+const evidenceText = ev => [ev.lines && `${ev.lines} ý trong tài liệu`, ev.answers && `${ev.answers} câu trả lời`].filter(Boolean).join(" và ");
+const LACK = "Chưa đủ nguồn";
+const lackText = (ev, how) => `${LACK} để AI soạn: ${ev.total ? `mới có ${ev.total}/${ev.need} ý` : `cần ít nhất ${ev.need} ý`}. ${how}`;
 
 /* =====================================================================
    SOẠN (mô phỏng AI: kho mẫu + khuôn câu)
@@ -2233,8 +2203,8 @@ const AI_TASKS = {
       tasks: { type: "array", items: { type: "object", required: ["text", "level", "reason"], properties: { text: { type: "string" }, level: { type: "string", enum: ["Level 1", "Level 2", "Level 3", "Chưa rõ"] }, reason: { type: "string" } } } },
       questions: { type: "array", maxItems: "{max}", items: { type: "object", required: ["question", "why"], properties: { question: { type: "string" }, why: { type: "string" }, level: { type: "string" }, sourceLine: { type: "string" } } } } } } },
   draft: { label: "Soạn khung", when: "Bấm Soạn khung",
-    task: "Soạn khung theo frameType trong dữ liệu (Cốt lõi {số Cốt lõi} năng lực, Chuyên môn {số Chuyên môn} năng lực) từ nguồn và câu trả lời. Đọc để hiểu công việc thật sự đứng sau câu chữ, đừng đổi từng dòng JD thành một năng lực: gộp các dòng cùng một năng lực, đặt tên theo năng lực (điều người đó phải giỏi), không chép lại tên đầu việc. Mỗi năng lực có basis: “source” khi rút ra từ dòng nguồn hoặc câu trả lời; “platform” khi nguồn KHÔNG viết ra nhưng người ở vị trí này bắt buộc phải có mới làm được việc trong nguồn (ví dụ JD ghi tư vấn bán hàng thì cần giao tiếp và lắng nghe khách hàng). Khung Chuyên môn: có thêm {số nền tảng} năng lực platform, suy từ vị trí, thâm niên và việc trong nguồn; ghi why là việc nào khiến cần năng lực đó, để from rỗng, không trùng coreCompetencies. Khung Cốt lõi: mọi năng lực đều là source. Phần rút từ nguồn chỉ dựa trên nội dung là việc làm, chỉ tiêu, giá trị, định hướng; không tạo năng lực từ tiêu đề mục, thông tin chung, yêu cầu ứng viên (bằng cấp, số năm kinh nghiệm, độ tuổi) hay quyền lợi. Chỉ trả về khung năng lực, không kèm lời dẫn. Mỗi năng lực source ghi các ý nguồn đã dùng (from): chép NGUYÊN VĂN từng dòng trong sources[].lines, không diễn đạt lại, không ghi dòng không có trong nguồn. Level nào nguồn không nói tới thì ghi vào inferredLevels. Không trùng năng lực Cốt lõi đã có. Nếu referenceFrameworks có dữ liệu: đó là khung năng lực cũ người dùng chọn để tham khảo. BẮT BUỘC đọc kỹ, học cách đặt tên, cách viết định nghĩa, động từ và độ chi tiết từng level, kế thừa các năng lực còn phù hợp với nguồn, và để các mục đặc trưng của khung đó xuất hiện rõ trong kết quả (không chép máy móc nếu nguồn mới khác). Năng lực kế thừa từ khung cũ mà nguồn mới không có dòng tương ứng thì ghi basis “reference”, để from rỗng, và why ghi rõ kế thừa từ khung cũ nào (name trong referenceFrameworks) và phần nào được giữ hoặc sửa. Năng lực vừa có dòng nguồn vừa trùng khung cũ vẫn ghi “source”.",
-    schema: { type: "object", required: ["competencies"], properties: { competencies: { type: "array", items: { type: "object", required: ["name", "definition", "levels", "from", "basis"], properties: {
+    task: "CHỈ soạn khi sources, referenceFrameworks hoặc answers có ý thật về công việc, giá trị hay định hướng. position, seniority và companyContext KHÔNG phải là nguồn, không được dựa vào riêng chúng để nghĩ ra khung. Không đủ ý, hoặc ý lạc đề, vô nghĩa thì trả competencies rỗng và ghi insufficient là một câu tiếng Việt có dấu nói còn thiếu gì. Nguồn ít ý thì trả ít năng lực, không độn cho đủ số. Câu trả lời nói không biết hoặc không liên quan công việc thì bỏ qua. Soạn khung theo frameType trong dữ liệu (Cốt lõi {số Cốt lõi} năng lực, Chuyên môn {số Chuyên môn} năng lực) từ nguồn và câu trả lời. Đọc để hiểu công việc thật sự đứng sau câu chữ, đừng đổi từng dòng JD thành một năng lực: gộp các dòng cùng một năng lực, đặt tên theo năng lực (điều người đó phải giỏi), không chép lại tên đầu việc. Mỗi năng lực có basis: “source” khi rút ra từ dòng nguồn hoặc câu trả lời; “platform” khi nguồn KHÔNG viết ra nhưng người ở vị trí này bắt buộc phải có mới làm được việc trong nguồn (ví dụ JD ghi tư vấn bán hàng thì cần giao tiếp và lắng nghe khách hàng). Khung Chuyên môn: có thêm {số nền tảng} năng lực platform, suy từ việc trong nguồn và vị trí, không nhiều hơn số năng lực rút từ nguồn; ghi why là việc nào khiến cần năng lực đó, để from rỗng, không trùng coreCompetencies. Khung Cốt lõi: mọi năng lực đều là source. Phần rút từ nguồn chỉ dựa trên nội dung là việc làm, chỉ tiêu, giá trị, định hướng; không tạo năng lực từ tiêu đề mục, thông tin chung, yêu cầu ứng viên (bằng cấp, số năm kinh nghiệm, độ tuổi) hay quyền lợi. Chỉ trả về khung năng lực, không kèm lời dẫn. Mỗi năng lực source ghi các ý nguồn đã dùng (from): chép NGUYÊN VĂN từng dòng trong sources[].lines hoặc answers[].answer, không diễn đạt lại, không ghi dòng không có trong nguồn. Level nào nguồn không nói tới thì ghi vào inferredLevels. Không trùng năng lực Cốt lõi đã có. Nếu referenceFrameworks có dữ liệu: đó là khung năng lực cũ người dùng chọn để tham khảo. BẮT BUỘC đọc kỹ, học cách đặt tên, cách viết định nghĩa, động từ và độ chi tiết từng level, kế thừa các năng lực còn phù hợp với nguồn, và để các mục đặc trưng của khung đó xuất hiện rõ trong kết quả (không chép máy móc nếu nguồn mới khác). Năng lực kế thừa từ khung cũ mà nguồn mới không có dòng tương ứng thì ghi basis “reference”, để from rỗng, và why ghi rõ kế thừa từ khung cũ nào (name trong referenceFrameworks) và phần nào được giữ hoặc sửa. Năng lực vừa có dòng nguồn vừa trùng khung cũ vẫn ghi “source”.",
+    schema: { type: "object", required: ["competencies"], properties: { insufficient: { type: "string" }, competencies: { type: "array", items: { type: "object", required: ["name", "definition", "levels", "from", "basis"], properties: {
       basis: { type: "string", enum: ["source", "platform", "reference", "company"] }, companyRef: { type: "string" }, why: { type: "string" }, name: { type: "string" }, definition: { type: "string" }, levels: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } }, from: { type: "array", items: { type: "string" } }, inferredLevels: { type: "array", items: { type: "string" } } } } } } } },
   regen: { label: "Gen lại theo yêu cầu", when: "Bấm Gen lại ở một năng lực",
     task: "Chỉ viết lại phần “part” của năng lực, theo đúng yêu cầu của người dùng (instruction). Dựa trên bản hiện tại (competency) và yêu cầu, tạo ra bản cải thiện KHÁC RÕ RỆT: đổi cách diễn đạt, chọn hành vi hoặc ví dụ cụ thể khác, không được chép lại nguyên văn bản hiện tại. Nếu có previousVersions thì cũng không lặp lại các bản đó. Nếu part là “tên năng lực”: chỉ trả name (ngắn gọn, tối đa {số từ tên} từ, không trùng otherNames), không đổi định nghĩa và level. Giữ nguyên các phần khác. Yêu cầu trái luật bắt buộc thì làm theo luật và ghi lý do vào note.",
@@ -2243,7 +2213,7 @@ const AI_TASKS = {
     task: "Sửa các năng lực trong competencies theo đúng yêu cầu của người dùng (instruction), áp dụng cho cả khung. Chỉ trả về những năng lực THẬT SỰ bị sửa, kèm id nguyên văn; năng lực không cần sửa thì không đưa vào changes. Với mỗi năng lực được sửa trả đủ name, definition và 3 levels (phần không đổi giữ nguyên chữ). Không đổi nghĩa, không bịa thêm thông tin ngoài dữ liệu, không trùng tên giữa các năng lực.",
     schema: { type: "object", required: ["changes"], properties: { changes: { type: "array", items: { type: "object", required: ["id", "name", "definition", "levels"], properties: { id: { type: "string" }, name: { type: "string" }, definition: { type: "string" }, levels: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } }, note: { type: "string" } } } } } } },
   more: { label: "Gen thêm năng lực", when: "Bấm Gen thêm",
-    task: "Đề xuất tối đa {số gen thêm} năng lực còn thiếu, ưu tiên ý nguồn chưa có năng lực phủ, sau đó tới năng lực nền tảng mà vị trí cần nhưng nguồn không viết ra (để from rỗng, why ghi việc nào cần tới nó). Không trùng ý với năng lực đang có và năng lực Cốt lõi.",
+    task: "Đề xuất tối đa {số gen thêm} năng lực còn thiếu, ưu tiên ý nguồn chưa có năng lực phủ, sau đó tới năng lực nền tảng mà vị trí cần nhưng nguồn không viết ra (để from rỗng, why ghi việc nào trong nguồn cần tới nó). Khung Cốt lõi: chỉ đề xuất từ nguồn. from chép nguyên văn dòng trong sources hoặc answers. Khung Chuyên môn mà ý nguồn đã phủ hết thì đề xuất 1–3 năng lực nền tảng mà việc trong nguồn cần tới. Không trùng ý với năng lực đang có và năng lực Cốt lõi.",
     schema: { type: "object", required: ["candidates"], properties: { candidates: { type: "array", maxItems: "{more}", items: { type: "object", required: ["name", "why"], properties: { name: { type: "string" }, why: { type: "string" }, companyRef: { type: "string" }, from: { type: "array", items: { type: "string" } } } } } } } },
   brief: { label: "Rút gọn tài liệu Mặc định", when: "Trang Nguồn, tab Mặc định",
     task: "Rút gọn tài liệu trong lines thành tối đa maxPoints ý, dùng làm định hướng khi soạn khung năng lực. Giữ: giá trị, hành vi mong đợi, định hướng, kỹ năng, phương pháp và cách làm việc, tiêu chuẩn đo được. Bỏ: lời chào, tên riêng, mục lục, tiêu đề, số liệu của một thời điểm, chuyện kể, ý lặp. Mỗi ý là một câu đủ nghĩa, đọc riêng vẫn hiểu, giữ thuật ngữ gốc. Không thêm điều tài liệu không nói. Ít ý đáng giữ thì trả ít.",
@@ -2284,7 +2254,7 @@ LUẬT BẮT BUỘC
 5. Định nghĩa bắt đầu bằng “{mở đầu định nghĩa}”. Mỗi biểu hiện hành vi {số từ} từ{kết thúc bằng dấu chấm}. Nội dung biểu hiện không ghi nhãn “Level 1/2/3” ở đầu câu.
 6. Hai level liền kề không giống nhau quá {mức giống nhau}.
 7. Không trùng: không hai năng lực cùng ý (tên, định nghĩa hay hành vi). Không sót: mỗi ý nguồn cần phủ phải nằm trong from của ít nhất một năng lực.
-8. Sự kiện (tên sản phẩm, quy trình, số liệu) chỉ lấy từ dữ liệu được gửi, không bịa. Được suy luận năng lực và hành vi từ vị trí công việc, nhưng phải đánh dấu là suy ra, không ghi là lấy từ nguồn.
+8. Sự kiện (tên sản phẩm, quy trình, số liệu) chỉ lấy từ dữ liệu được gửi, không bịa. Khi đã có nguồn hoặc câu trả lời thì được suy luận thêm năng lực và hành vi mà vị trí cần, nhưng phải đánh dấu là suy ra, không ghi là lấy từ nguồn.
 Nếu dữ liệu có seniority (thâm niên): chỉnh độ khó và mức tự chủ của cả 3 level cho hợp thâm niên đó. Không ghi số năm vào câu.
 9. Thuật ngữ nội bộ: {thuật ngữ}.`;
 const TERM_TEXT = "Bạn giải nghĩa từ viết tắt trong tài liệu nhân sự, kỹ thuật, kinh doanh của công ty viễn thông FPT Telecom. Dựa vào các câu cho sẵn và hiểu biết chắc chắn, trả về nghĩa đầy đủ bằng tiếng Việt có dấu, tối đa 12 từ. Nếu không chắc từ ngữ cảnh hay không phải từ viết tắt phổ biến thì để meaning rỗng và confidence là khong_chac. Tuyệt đối không bịa.";
@@ -2429,12 +2399,14 @@ function analyzeInput(type, F0, sel) {
 /* Lỗi AI nói bằng lời dễ hiểu; chi tiết kỹ thuật hiện kèm bên dưới */
 function aiErrText(m) {
   m = String(m || "");
+  if (m.startsWith(LACK)) return m;
   if (/429|quota|rate|hết lượt|resource/i.test(m)) return "Gemini báo hết lượt dùng miễn phí trong lúc này. Đợi khoảng 1 phút rồi bấm Thử lại.";
   if (/401|403|key|khóa|permission/i.test(m)) return "Khóa Gemini trên máy chủ sai hoặc hết hạn. Báo quản trị viên kiểm tra khóa.";
   if (/timeout|timed out|quá thời gian|Failed to fetch|network|mạng/i.test(m)) return "Không kết nối được tới Gemini (mạng chậm hoặc Gemini không trả lời). Bấm Thử lại.";
   if (/quá 250|quá dài|too long/i.test(m)) return "Tài liệu quá dài để gửi một lần. Bỏ bớt tài liệu hoặc tách nhỏ rồi thử lại.";
   return "Gemini không trả về kết quả dùng được. Bấm Thử lại; nếu vẫn lỗi, báo quản trị viên.";
 }
+const errLine = (m, tail) => String(m || "").startsWith(LACK) ? `${m} ${tail}` : `${aiErrText(m)} ${tail} (Chi tiết: ${m})`;
 /* Kết quả AI đã có thì cất lại (theo từng người dùng, trên máy đó) để bấm qua lại không tốn lượt.
    Khóa gồm mọi thứ làm kết quả khác đi: nguồn, vị trí, nhóm, quy tắc. Đổi một thứ là khóa khác, AI mới chạy lại */
 const LOG_MAX = 8;
@@ -2475,39 +2447,37 @@ async function runAnalyzeAI(type) {
     render();
   }
 }
-function matchSourceRefs(f, fromList) {
-  const docs = f.sel.map(docById).filter(d => d && !isBg(d)), out = [];
+/* Hai câu là một: giống hệt, hoặc câu này nằm trọn trong câu kia. Mẩu dưới 3 từ thì phải giống hệt, để “bán hàng” không khớp bừa */
+const sameLine = (a, b) => !!a && !!b && (a === b || (words(b).length >= 3 && a.includes(b)) || (words(a).length >= 3 && b.includes(a)));
+/* Tìm câu AI trích trong tài liệu đã chọn, rồi trong câu trả lời của người dùng. Không thấy thì bỏ, không nhận là có nguồn */
+function matchSourceRefs(f, fromList, answers = []) {
+  const pool = [...f.sel.map(docById).filter(d => d && !isBg(d)).flatMap(d => contentLines(d).map(l => ({ doc: d.id, text: l.t }))),
+    ...answers.map(a => ({ doc: "qa", text: a.answer, level: a.level || LEVELS[0] }))].map(x => ({ x, k: lineKey(x.text) }));
+  const out = [];
   (Array.isArray(fromList) ? fromList : []).forEach(txt => {
-    const t = String(txt || "").trim();
-    if (!t) return;
-    const lk = lineKey(t);
-    const hitDoc = docs.find(d => contentLines(d).some(l => lineKey(l.t) === lk || lineKey(l.t).includes(lk) || lk.includes(lineKey(l.t))));
-    if (hitDoc) {
-      const exactLine = contentLines(hitDoc).find(l => lineKey(l.t) === lk);
-      out.push({ doc: hitDoc.id, text: exactLine ? exactLine.t : t });
-      return;
-    }
+    const k = lineKey(txt), tw = new Set(words(txt)); if (!k) return;
+    let hit = pool.find(p => p.k === k) || pool.find(p => sameLine(p.k, k));
     /* AI diễn đạt lại: nhận dòng nguồn có ≥ 60% từ trùng */
-    const tw = new Set(words(t)); let best = null, bestScore = 0;
-    docs.forEach(d => contentLines(d).forEach(l => { const lw = new Set(words(l.t)); if (!lw.size || !tw.size) return; let c = 0; tw.forEach(w => { if (lw.has(w)) c++; }); const sc = c / Math.max(tw.size, lw.size); if (sc > bestScore) { bestScore = sc; best = { doc: d.id, text: l.t }; } }));
-    /* Không khớp dòng nào thì không nhận là "từ tài liệu", kể cả khi chỉ có một tài liệu */
-    if (best && bestScore >= 0.6) out.push(best);
+    if (!hit && tw.size >= 3) {
+      let best = 0;
+      pool.forEach(p => { const lw = new Set(words(p.x.text)); let c = 0; tw.forEach(w => { if (lw.has(w)) c++; }); const sc = c / Math.max(tw.size, lw.size); if (sc >= 0.6 && sc > best) { best = sc; hit = p; } });
+    }
+    if (hit && !out.some(o => o.doc === hit.x.doc && o.text === hit.x.text)) out.push({ ...hit.x });
   });
   return out;
 }
-function validateDraft(data, f) {
+function validateDraft(data, f, input) {
   const list = data && data.competencies;
+  /* AI tự nói chưa đủ dữ liệu thì tôn trọng, không ép soạn cho có */
+  if (Array.isArray(list) && !list.length && String(data.insufficient || "").trim()) return "";
   if (!Array.isArray(list) || !list.length) return "Danh sách competencies rỗng.";
-  const errs = [];
-  if (f && f.sel.length) {
-    const src = list.filter(c => c.basis !== "platform" && c.basis !== "reference" && c.basis !== "company"), hit = src.filter(c => matchSourceRefs(f, c.from).length).length;
-    if (sourcePayload(f.sel).length && hit < Math.ceil(src.length / 2)) errs.push("Phần lớn from không khớp dòng nào trong sources[].lines; phải chép nguyên văn dòng nguồn.");
-  }
-  const [pLo, pHi] = rangeOf("plat"), nPlat = list.filter(c => c.basis === "platform").length;
+  const errs = [], answers = (input && input.answers) || [], facts = evidence(f.type, f.sel, answers.map(a => a.answer)).total;
+  /* Năng lực không có nguồn tự bị bỏ khi nhận. Chỉ hỏi lại AI khi bỏ xong còn quá ít, để đỡ tốn lượt. Nguồn ít ý thì chấp nhận ít năng lực */
+  const { items, dropped } = mapAICompetencies(f, list, answers), least = Math.min(rangeOf(f.type)[0], Math.max(Math.ceil(facts / 2), facts - 2));
+  if (items.length < least) errs.push(`Mới có ${items.length} năng lực dùng được, cần ít nhất ${least}.${dropped.length ? ` Không nhận ${dropped.slice(0, 4).map(n => `“${n}”`).join(", ")} vì không có nguồn: basis source thì from phải chép nguyên văn một dòng trong sources[].lines hoặc answers[].answer; platform và company không được nhiều hơn số năng lực rút từ nguồn.` : ""}`);
+  const pLo = rangeOf("plat")[0], nPlat = list.filter(c => c.basis === "platform").length;
   if (f && f.type === "cm" && nPlat < pLo) errs.push(`Thiếu năng lực nền tảng (basis platform): thêm cho đủ ít nhất ${pLo} năng lực vị trí này cần mà nguồn không viết ra.`);
-  if (f && f.type === "cm" && sourcePayload(f.sel).length && nPlat > pHi) errs.push(`Quá nhiều năng lực nền tảng (basis platform): nhiều nhất ${pHi}, phần còn lại phải rút từ nguồn (source) hoặc kế thừa khung cũ (reference).`);
   if (f && ruleOn("inherit") && referencePayload(f.sel).length && !list.some(c => c.basis === "reference" || refOrigin(f, String(c.name || "")))) errs.push("Chưa kế thừa năng lực nào từ referenceFrameworks: chọn ít nhất 1 năng lực của khung cũ còn phù hợp, giữ tên và cách viết, ghi basis reference.");
-  if (f && list.length < rangeOf(f.type)[0]) errs.push(`Mới có ${list.length} năng lực, cần ít nhất ${rangeOf(f.type)[0]}.`);
   list.forEach((c, idx) => {
     const fake = { name: String(c.name || ""), def: String(c.definition || ""), l: Array.isArray(c.levels) ? c.levels.map(x => String(x || "")) : ["", "", ""] };
     if (hasEmpty(fake)) errs.push(`Năng lực #${idx + 1} bị thiếu tên, định nghĩa hoặc level.`);
@@ -2544,26 +2514,47 @@ function refOrigin(f, name) {
   for (const h of hay) { const hit = toks.filter(w => h.t.split(/\s+/).includes(w)).length; if (hit >= 2 && hit >= Math.ceil(toks.length * 0.6)) return h.from; }
   return "";
 }
-function mapAICompetencies(f, list) {
-  const items = [];
+/* Mỗi năng lực AI trả về phải chỉ ra được nguồn:
+   - có câu trích khớp tài liệu hoặc câu trả lời; hoặc kế thừa thật từ khung cũ đã chọn: nhận
+   - nền tảng theo vị trí (chỉ Chuyên môn), theo định hướng công ty: nhận có hạn, không bao giờ nhiều hơn phần có nguồn
+   - còn lại là AI tự nghĩ ra: bỏ, và báo cho người dùng biết đã bỏ gì */
+function mapAICompetencies(f, list, answers = []) {
+  const made = [], dropped = [], extra = it => ["base", "comp"].includes(it.origin);
   list.forEach(c => {
     const name = String(c.name || "").trim();
     const def = cleanDef(c.definition);
     const lv = Array.isArray(c.levels) ? [0, 1, 2].map(i => cleanLevel(c.levels[i])) : ["", "", ""];
     if (!name && !def) return;
-    if (c.basis === "reference" && !referencePayload(f.sel).length) c = { ...c, basis: "platform" };
     /* Máy chủ chỉ để lại companyRef khi thật sự có kèm tài liệu nền */
     const comp = c.basis === "company" && c.companyRef ? String(c.companyRef) : "";
-    if (c.basis === "company" && !comp) c = { ...c, basis: "platform" };
-    const refs = comp || c.basis === "platform" || c.basis === "reference" ? [] : matchSourceRefs(f, c.from);
-    const it = makeItem({ name, def, l: lv }, refs, comp ? "comp" : c.basis === "reference" ? "ref" : c.basis === "platform" && f.type === "cm" ? "base" : refs.length ? "doc" : "ai");
+    const claims = !["platform", "reference", "company"].includes(c.basis);
+    let refs = claims ? matchSourceRefs(f, c.from, answers) : [];
+    if (claims && !refs.length) refs = answers.filter(a => { const aw = new Set(words(a.answer)), tw = new Set(words([name, def, ...lv].join(" "))); return [...aw].filter(w => tw.has(w)).length >= aw.size * 0.7; }).map(a => ({ doc: "qa", text: a.answer, level: a.level || LEVELS[0] }));
+    const old = refs.length || comp ? "" : refOrigin(f, name) || (c.basis === "reference" ? refOrigin(f, def) : "");
+    const origin = refs.length ? "doc" : comp ? "comp" : old ? "ref" : !claims && f.type === "cm" ? "base" : "";
+    if (!origin) { dropped.push(name || def); return; }
+    const it = makeItem({ name, def, l: lv }, refs, origin);
     if (c.why) it.why = String(c.why).trim();
     if (comp) it.comp = comp;
-    if (!comp && (c.basis !== "source" || !refs.length)) { const rf = it.origin === "doc" ? "" : refOrigin(f, name); if (rf) { it.origin = "ref"; it.why = it.why && /khung cũ|kế thừa/i.test(it.why) ? it.why : `Kế thừa từ khung cũ “${rf}”. ${it.why || ""}`.trim(); } }
+    if (old && !(it.why && /khung cũ|kế thừa/i.test(it.why))) it.why = `Kế thừa từ khung cũ “${old}”. ${it.why || ""}`.trim();
     if (Array.isArray(c.inferredLevels) && c.inferredLevels.length) it.inferred = c.inferredLevels.filter(x => LEVELS.includes(x));
-    items.push(it);
+    made.push(it);
   });
-  return items;
+  let room = made.filter(it => !extra(it)).length, plat = rangeOf("plat")[1];
+  const items = made.filter(it => {
+    if (!extra(it)) return true;
+    const ok = room > 0 && (it.origin !== "base" || plat > 0);
+    if (ok) { room--; if (it.origin === "base") plat--; } else dropped.push(it.name);
+    return ok;
+  });
+  return { items, dropped };
+}
+/* Nhận bản soạn: không còn năng lực nào bám nguồn thì báo rõ, không đưa ra khung rỗng ruột */
+function takeDraft(f, data, input) {
+  const { items, dropped } = mapAICompetencies(f, data.competencies || [], input.answers);
+  if (!items.length) { const raw = String(data.insufficient || "").trim().replace(/[.\s]+$/, ""), say = marksOf(raw) ? `${raw}.` : ""; throw new Error(`${LACK} để AI soạn. ${say ? `AI cho biết: ${say}` : "AI không tìm được năng lực nào bám vào nguồn hay câu trả lời của bạn."} Hãy thêm tài liệu hoặc trả lời rõ hơn.`); }
+  attachAnswers(items, input);
+  return { items, dropped };
 }
 /* Khung tạm dựng từ lựa chọn ở Bước 1, để dùng chung cho danh sách dự kiến và khung thật */
 function shellFrame(type, F0, sel) {
@@ -2573,6 +2564,8 @@ function shellFrame(type, F0, sel) {
 /* Danh sách dự kiến cũ đi khi đổi nguồn, vị trí, nhóm, câu trả lời hay level của việc */
 const planSig = (type, F0, sel) => hash([aiSig(type, F0, sel), type === "core" ? "ql" : groupOf(F0), JSON.stringify(Object.entries(F0.answers).filter(([, v]) => answerOk(v)).sort()), JSON.stringify(Object.entries(F0.levels).sort())].join("|"));
 const PLAN_MAX = 5;
+/* Danh sách phải có ít nhất một năng lực bám nguồn (hoặc bạn tự viết) thì mới đưa vào khung được */
+const planBacked = P => P.items.some(i => i.st !== "out" && !["base", "comp", "ai"].includes(basisOf(i)));
 const curPlan = F0 => (F0.plans || []).find(p => p.v === F0.planV) || null;
 const planItem = id => { const P = curPlan(form()); return P ? P.items.find(i => i.id === id) : null; };
 function attachAnswers(items, input) {
@@ -2581,7 +2574,7 @@ function attachAnswers(items, input) {
     const aw = new Set(words(q.answer)), li = Math.max(0, LEVELS.indexOf(q.level));
     let best = null, bs = 0;
     items.forEach(it => { const tw = words(it.l[li] || ""), sc = tw.length ? tw.filter(w => aw.has(w)).length / Math.max(aw.size, 1) : 0; if (sc > bs) { bs = sc; best = it; } });
-    if (best && bs >= 0.3) { best.from.push({ doc: "qa", text: q.answer, level: q.level || LEVELS[li] }); used.push(`“${best.name}” (${LEVELS[li]})`); }
+    if (best && bs >= 0.3 && !best.from.some(x => x.doc === "qa" && x.text === q.answer)) { best.from.push({ doc: "qa", text: q.answer, level: q.level || LEVELS[li] }); used.push(`“${best.name}” (${LEVELS[li]})`); }
   });
   return used;
 }
@@ -2590,6 +2583,7 @@ async function runPlan(type) {
   const F0 = S.forms[type];
   if (R.planning || formProblems().length) return;
   const sel = selection(), sig = planSig(type, F0, sel), f = shellFrame(type, F0, sel), input = draftInput(f, F0, analysis(type, F0, sel));
+  if (!evidence(type, sel, input.answers.map(a => a.answer)).ok) return;
   /* Chưa đổi gì, hoặc đổi rồi quay lại như lần soạn trước: dùng danh sách đã có. Muốn AI viết khác thì bấm lần nữa */
   const same = (F0.plans || []).filter(p => p.sig === sig).pop();
   if (same && same.v !== F0.planV && (curPlan(F0) || {}).sig !== sig) { F0.planV = same.v; R.planOpen = {}; R.arm = null; save(); toast(`Đã có danh sách soạn đúng với lựa chọn này (Lần ${same.v}), không gọi AI lại.`); return render(); }
@@ -2598,17 +2592,15 @@ async function runPlan(type) {
   const box = $("plan"); if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
   try {
     tooLong(sel);
-    const { data, meta } = await callAI("draft", input, d => validateDraft(d, f));
-    const items = mapAICompetencies(f, data.competencies || []);
-    if (!items.length) throw new Error("AI không trả về năng lực hợp lệ.");
+    const { data, meta } = await callAI("draft", input, d => validateDraft(d, f, input));
     if (S.forms[type] !== F0) return;
-    attachAnswers(items, input);
+    const { items, dropped } = takeDraft(f, data, input);
     items.forEach(i => { i.st = "in"; });
     const list = F0.plans || (F0.plans = []), v = (list.length ? list[list.length - 1].v : 0) + 1;
-    list.push({ v, at: nowStamp(), sig, items, model: meta.model || "", ask: { answers: input.answers, taskLevels: input.taskLevels } });
+    list.push({ v, at: nowStamp(), sig, items, dropped, model: meta.model || "", ask: { answers: input.answers, taskLevels: input.taskLevels } });
     if (list.length > PLAN_MAX) list.splice(0, list.length - PLAN_MAX);
     F0.planV = v; R.planOpen = {}; save();
-  } catch (e) { R.createErr = `${aiErrText(e.message)} Chưa có gì thay đổi. (Chi tiết: ${e.message})`; }
+  } catch (e) { R.createErr = errLine(e.message, "Chưa có gì thay đổi."); }
   finally { R.planning = null; render(); const el = $("plan"); if (el && S.ui.sec === type) el.scrollIntoView({ block: "start", behavior: "smooth" }); }
 }
 /* Đưa danh sách đã duyệt ở Bước 2 thành khung ở Bước 3 */
@@ -2616,6 +2608,7 @@ function createFromPlan(type) {
   const F0 = S.forms[type], P = curPlan(F0);
   if (!P || R.planning || formProblems().length) return;
   const sel = selection(), f = shellFrame(type, F0, sel);
+  if (!planBacked(P) || !evidence(type, sel, formAnswers(F0, analysis(type, F0, sel))).ok) return;
   const strip = ({ st, ...i }) => ({ ...clone(i), prev: {}, n: {} });
   f.items = P.items.filter(i => i.st !== "out").map(i => ({ ...strip(i), ...(i.st === "unsure" ? { unsure: true } : {}) }));
   if (!f.items.length) { R.createErr = "Chưa có năng lực nào được đưa vào khung."; return render(); }
@@ -2635,20 +2628,18 @@ function createFromPlan(type) {
 }
 /* Soạn lại cả khung từ nguồn và câu trả lời đã dùng; bản cũ nằm trong Lịch sử cả khung */
 async function redraftFrame(f) {
-  if (R.planning || !aiActive()) return;
+  if (R.planning || !aiActive() || !frameEvidence(f).ok) return;
   R.planning = f.type; R.redraftErr = ""; render();
   try {
     tooLong(f.sel);
     const F0 = { ...newForm(f.type), pos: f.pos, senior: f.senior, levels: f.levels || {} };
     const input = { ...draftInput(f, F0, analysis(f.type, F0, f.sel)), ...(f.ask || {}), previousNames: f.items.map(i => i.name) };
-    const { data } = await callAI("draft", input, d => validateDraft(d, f));
-    const items = mapAICompetencies(f, data.competencies || []);
-    if (!items.length) throw new Error("AI không trả về năng lực hợp lệ.");
+    const { data } = await callAI("draft", input, d => validateDraft(d, f, input));
     if (cur() !== f) return;
-    attachAnswers(items, input);
+    const { items, dropped } = takeDraft(f, data, input);
     syncFrameRev(f); f.items = items; f.keep = {}; pushFrameRev(f, "Soạn lại cả khung từ nguồn");
-    R.peek = null; R.fhist = { v: null }; S.step[f.type] = 2; toast(`Đã soạn lại cả khung: ${items.length} năng lực. Bản cũ nằm trong Lịch sử cả khung.`); save();
-  } catch (e) { R.redraftErr = `${aiErrText(e.message)} Khung vẫn giữ nguyên. (Chi tiết: ${e.message})`; }
+    R.peek = null; R.fhist = { v: null }; S.step[f.type] = 2; toast(`Đã soạn lại cả khung: ${items.length} năng lực. Bản cũ nằm trong Lịch sử cả khung.${dropped.length ? ` Đã bỏ ${dropped.length} năng lực AI tự nghĩ ra.` : ""}`); save();
+  } catch (e) { R.redraftErr = errLine(e.message, "Khung vẫn giữ nguyên."); }
   finally { R.planning = null; render(true); scrollTop(); }
 }
 function frameHistBox(f) {
@@ -2671,11 +2662,13 @@ async function runFrameEdit() {
   if (!regenReady(t) || !t) { G.err = "Ghi rõ muốn sửa gì cho cả khung, ít nhất 2 từ."; return render(); }
   const bad = vagueIn(t);
   if (bad.length) { G.err = `Yêu cầu có từ mơ hồ “${bad.join(", ")}”. Ghi cụ thể việc cần làm.`; return render(); }
+  const base = f.items.filter(i => nameKey(i.name) && [i.def, ...i.l].some(nameKey));
+  if (!base.length) { G.err = "Khung chưa có năng lực nào có nội dung để sửa."; return render(); }
   G.loading = true; G.err = ""; G.items = null; render();
-  const input = { frameType: TYPES[f.type].label, levelGroup: groupOf(f), position: f.pos || "", seniority: f.senior || "", instruction: t, competencies: f.items.map(i => ({ id: i.id, name: i.name, definition: i.def, levels: [...i.l] })) };
+  const input = { frameType: TYPES[f.type].label, levelGroup: groupOf(f), position: f.pos || "", seniority: f.senior || "", instruction: t, competencies: base.map(i => ({ id: i.id, name: i.name, definition: i.def, levels: [...i.l] })) };
   const check = d => {
     if (!Array.isArray(d.changes)) return "Thiếu mảng changes.";
-    const errs = [], names = new Map(f.items.map(i => [i.id, i.name]));
+    const errs = [], names = new Map(base.map(i => [i.id, i.name]));
     d.changes.forEach(c => {
       if (!names.has(c.id)) { errs.push(`id “${c.id}” không có trong khung.`); return; }
       if (!Array.isArray(c.levels) || c.levels.length !== 3) { errs.push(`“${c.name}” phải có đủ 3 level.`); return; }
@@ -2740,14 +2733,25 @@ function moreInput(f) {
     openGaps: openGaps(f).map(g => g.text),
     coreCompetencies: f.type === "cm" ? coreNames(f) : [],
     sources: sourcePayload(f.sel),
-    referenceFrameworks: referencePayload(f.sel)
+    referenceFrameworks: referencePayload(f.sel),
+    answers: ((f.ask || {}).answers || []).filter(a => answerOk(a.answer))
   };
+}
+/* Đề xuất phải có câu nguồn, có tài liệu công ty, hoặc là nền tảng của vị trí (chỉ Chuyên môn, có hạn). AI ghi có nguồn mà không tìm thấy thì bỏ */
+function candOrigin(f, c) {
+  if (matchSourceRefs(f, c.from, (f.ask || {}).answers || []).length) return "doc";
+  return c.comp ? "comp" : refOrigin(f, c.name) ? "ref" : f.type === "cm" && !c.from.length ? "base" : "";
+}
+function realCands(f, list) {
+  let plat = rangeOf("plat")[1];
+  return list.filter(c => { const o = candOrigin(f, c); return o === "base" ? plat-- > 0 : !!o; });
 }
 const moreKey = f => hash([f.id, f.pos || "", f.senior || "", ...f.sel.map(x => { const d = docById(x); return d ? `${d.id}:${d.ver}` : x; }), rulesSig()].join("|"));
 /* Mở lại “Gen thêm” thì hiện gợi ý đã có; chỉ hỏi AI khi chưa có, khi đổi nguồn, hoặc khi bấm “Gợi ý khác” */
 async function runMoreAI(f, again = false) {
   if (!f || !aiActive()) return;
-  const k = moreKey(f), had = logGet("more", k), left = x => x.items.filter(c => !f.items.some(i => sameName(i.name, c.name)));
+  if (!frameEvidence(f).ok) { R.moreAI = null; return render(); }
+  const k = moreKey(f), had = logGet("more", k), left = x => realCands(f, x.items).filter(c => !f.items.some(i => sameName(i.name, c.name)));
   if (R.moreAI && R.moreAI.frameId === f.id && R.moreAI.loading) return render();
   if (had && !again) { R.moreAI = { frameId: f.id, loading: false, items: left(had), err: "", meta: had.meta }; return render(); }
   const job = R.moreAI = { frameId: f.id, loading: true, items: [], err: "", meta: null }, input = moreInput(f);
@@ -2790,12 +2794,12 @@ const GUIDE = type => {
       fix: [["Nút Tiếp tục bị mờ", core ? "Chưa tích tài liệu nào. Dòng chữ cạnh nút ghi rõ còn thiếu gì." : "Chưa gõ vị trí hoặc chưa tích tài liệu. Dòng chữ cạnh nút ghi rõ còn thiếu gì."], ["File PDF không đọc được", "Mở bằng Word, lưu thành .docx rồi tải lại."]] },
     { t: "Trả lời", do: [
       "Chờ AI đọc tài liệu, khoảng 5–30 giây.",
-      "Trả lời từng câu bằng một câu ngắn. Không biết thì bỏ trống.",
+      "Trả lời từng câu bằng một câu ngắn. Đã chọn tài liệu thì câu nào không biết cứ bỏ trống.",
       "Bấm <b>Xem năng lực dự kiến</b> và chờ AI soạn, thường dưới một phút.",
       "Bấm tên từng năng lực để đọc định nghĩa và 3 level.",
       "Với mỗi năng lực, chọn <b>Đưa vào</b>, <b>Chưa rõ</b> (vào khung nhưng phải xem lại) hoặc <b>Bỏ</b>.",
       "Bấm <b>Đưa … năng lực vào khung</b>."],
-      fix: [["Báo Gemini đang gặp lỗi", "Chờ một phút rồi bấm Thử lại. Câu trả lời của bạn vẫn còn."], ["Danh sách chưa đúng ý", "Sửa câu trả lời rồi bấm Soạn lại danh sách. Bản trước vẫn xem lại được."]] },
+      fix: [["Nút Xem năng lực dự kiến bị mờ", "Chưa đủ ý thật để AI soạn. Trả lời thêm câu hỏi, hoặc quay lại Bước 1 chọn tài liệu. Dòng chữ cạnh nút ghi rõ còn thiếu mấy ý."], ["Báo Gemini đang gặp lỗi", "Chờ một phút rồi bấm Thử lại. Câu trả lời của bạn vẫn còn."], ["Danh sách chưa đúng ý", "Sửa câu trả lời rồi bấm Soạn lại danh sách. Bản trước vẫn xem lại được."]] },
     { t: "Chỉnh sửa", do: [
       "Bấm tên một năng lực để mở ra.",
       "Sửa chữ ngay trong ô. Web tự lưu nháp.",
@@ -2986,11 +2990,13 @@ function planView(type, F0, P, stale, busy, used, an) {
   };
   return `<div class="row between"><h2 class="h2">2. Năng lực dự kiến <span class="tag">${P.items.length}</span></h2>${plans.length > 1 ? `<span class="seg" role="group" aria-label="Các lần soạn">${plans.map(x => btn("plan-v", `Lần ${x.v}`, x.v, "", `aria-pressed="${x.v === P.v}" title="Soạn lúc ${esc(x.at)}"`)).join("")}</span>` : ""}</div>
     <p class="small muted" style="margin:0 0 10px">Bấm tên để xem và sửa 3 level.${plans.length > 1 ? " Các lần soạn trước vẫn còn, bấm “Lần …” để quay lại." : ""}${n("unsure") || n("out") ? ` Đưa vào ${n("in")}, chưa rõ ${n("unsure")}, bỏ ${n("out")}.` : ""}</p>
+    ${P.items.length < rangeOf(type)[0] ? `<p class="small muted" style="margin:0 0 10px">${ic("info")} Nguồn ít ý nên AI chỉ soạn được ${P.items.length} năng lực. Muốn đủ ${rangeText(type)} thì chọn thêm tài liệu.</p>` : ""}
+    ${(P.dropped || []).length ? `<p class="small muted" style="margin:0 0 10px">${ic("info")} Web đã bỏ ${P.dropped.length} năng lực AI đưa ra mà không có trong nguồn: ${esc(P.dropped.join("; "))}.</p>` : ""}
     <div class="clist">${P.items.map(row).join("")}</div>
     <div class="row" style="margin-top:10px">${btn("plan-add", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}</div>`;
 }
 function stepAnalyze(type) {
-  const F0 = S.forms[type], core = type === "core", an = analysis(type, F0, selection()), used = an.questions.filter(q => answerOk(F0.answers[q.id])).length, grp = core ? "ql" : groupOf(F0), P = curPlan(F0), stale = P && P.sig !== planSig(type, F0, selection()), busy = R.planning === type;
+  const F0 = S.forms[type], core = type === "core", an = analysis(type, F0, selection()), used = an.questions.filter(q => answerOk(F0.answers[q.id])).length, grp = core ? "ql" : groupOf(F0), P = curPlan(F0), stale = P && P.sig !== planSig(type, F0, selection()), busy = R.planning === type, ev = evidence(type, selection(), formAnswers(F0, an));
   const card = l => `<div class="task"><p>${esc(l.text)}</p><span class="small muted">Vì: ${esc(l.why)}</span><select class="in-t" data-f="lv-set" data-a="${esc(l.key)}" aria-label="Level của: ${esc(l.text)}">${[...LEVELS, ""].map(v => `<option value="${v}" ${(l.level || "") === v ? "selected" : ""}>${v || "Chưa rõ"}</option>`).join("")}</select></div>`;
   const loose = an.tasks.filter(l => !l.level);
   const columns = `<div class="lvcols">${LEVELS.map(l => { const list = an.tasks.filter(x => x.level === l); return `<section class="lvcol ${list.length ? "" : "none"}"><div class="row between">${lvBadge(l)}<span class="tag ${list.length ? "t-green" : "t-yellow"}">${list.length} việc</span></div><p class="small muted">${esc(scopeFor(grp)[l])}</p>${list.map(card).join("") || `<p class="small">Tài liệu chưa nói tới mức này.</p>`}</section>`; }).join("")}</div>
@@ -3013,19 +3019,19 @@ function stepAnalyze(type) {
   <section class="panel pad" style="margin-top:14px">
     ${analyzeStatus}
     <h2 class="h2">1. Vài câu hỏi</h2>
-    ${!readyA ? `<p class="small muted">Câu hỏi sẽ hiện sau khi Gemini phân tích xong.</p>` : an.questions.length ? `<p class="small muted" style="margin:0 0 8px">Không bắt buộc. Bỏ trống thì AI tự suy ra.</p>${an.questions.map(question).join("")}` : an.off ? note("n-blue", "info", "Câu hỏi đang tắt", `<p>Quản trị viên đã tắt ở mục Câu hỏi của AI. AI tự suy ra chỗ còn thiếu.</p>`) : note("n-green", "check", "Tài liệu đã rõ, AI không cần hỏi thêm")}
+    ${!readyA ? `<p class="small muted">Câu hỏi sẽ hiện sau khi Gemini phân tích xong.</p>` : an.questions.length ? `<p class="small muted" style="margin:0 0 8px">${ev.lines >= ev.need ? "Không bắt buộc. Câu nào bỏ trống thì AI chỉ dựa vào tài liệu." : `${ev.lines ? `Tài liệu mới có ${ev.lines} ý dùng được` : "Chưa có tài liệu dùng được"}, nên cần trả lời ít nhất ${ev.need - ev.lines} câu. AI không tự nghĩ ra khung.`}</p>${an.questions.map(question).join("")}` : an.off ? note("n-blue", "info", "Câu hỏi đang tắt", `<p>Quản trị viên đã tắt ở mục Câu hỏi của AI. AI chỉ dựa vào tài liệu bạn chọn.</p>`) : note("n-green", "check", "Tài liệu đã rõ, AI không cần hỏi thêm")}
     ${readyA ? `<div class="mx" style="margin-top:14px">${toggle("tasks", core ? "Xem ý AI đọc được" : `Xem AI đọc được gì (${an.tasks.length} việc)`)}
     ${R.open.tasks ? `<div style="margin-top:10px">${toggle("crit", "Cách AI phân biệt 3 level")}${R.open.crit ? criteriaView(grp) : ""}${core ? values : an.tasks.length ? columns : `<p class="small muted">Chưa chọn JD nên chưa có việc nào để xếp.</p>`}</div>` : ""}</div>` : ""}
     <hr class="hr"><div id="plan" style="scroll-margin-top:70px">${planView(type, F0, P, stale, busy, used, an)}</div>
     ${R.createErr ? `<div class="errt" role="alert" style="margin:12px 0">${ic("warn")}${esc(R.createErr)}</div>` : ""}
-    <div class="unav stick"><span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : loadingA ? "Đang chờ Gemini phân tích…" : !readyA ? "Cần phân tích xong mới soạn được." : !P ? (used ? `Sẽ dùng ${used} câu trả lời.` : an.questions.length ? "Chưa trả lời câu nào, AI sẽ tự suy ra." : "") : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", R.arm === "plan" ? "Chưa đổi gì. Bấm lần nữa để AI viết khác" : `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !P.items.some(i => i.st !== "out") ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy || !readyA ? "disabled" : "")}</div>
+    <div class="unav stick"><span class="hint">${busy ? "AI đang soạn, thường mất dưới một phút." : loadingA ? "Đang chờ Gemini phân tích…" : !readyA ? "Cần phân tích xong mới soạn được." : !ev.ok ? `<span class="wa">${esc(lackText(ev, `${used > ev.answers && ev.answers ? "Có câu trả lời giống nhau, mỗi câu viết một ý khác, hoặc quay" : an.questions.length > used ? `Trả lời thêm ${ev.lack} câu ở trên, hoặc quay` : "Quay"} lại Bước 1 chọn tài liệu.`))}</span>` : !P ? `AI sẽ soạn từ ${evidenceText(ev)}.` : !planBacked(P) ? `<span class="wa">Danh sách này chưa có năng lực nào lấy từ nguồn. Bấm Soạn lại danh sách.</span>` : stale ? `<span class="wa">Bạn vừa đổi câu trả lời hoặc nguồn. Soạn lại để AI dùng.</span>` : ""}</span>${P ? btn("plan-run", R.arm === "plan" ? "Chưa đổi gì. Bấm lần nữa để AI viết khác" : `${ic("refresh")}Soạn lại danh sách`, "", "btn", busy || !readyA || !ev.ok ? "disabled" : "") + btn("plan-use", `Đưa ${P.items.filter(i => i.st !== "out").length} năng lực vào khung ${ic("right")}`, "", "btn btn-p", busy || !ev.ok || !planBacked(P) ? "disabled" : "") : btn("plan-run", busy ? "Đang soạn…" : `${ic("cpu")}Xem năng lực dự kiến`, "", "btn btn-p", busy || !readyA || !ev.ok ? "disabled" : "")}</div>
   </section>`;
 }
 function moreView(f) {
   const aiState = R.moreAI && R.moreAI.frameId === f.id ? R.moreAI : null;
   const list = aiState && !aiState.loading && !aiState.err ? aiState.items : [];
   return `<section class="more pop" aria-label="Gen thêm năng lực"><div class="row between"><b class="strong">Gen thêm: AI đề xuất, bạn chọn</b>${btn("more", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
-    ${!aiActive() ? note("n-red", "warn", "Chưa nối được AI", "<p>Gen thêm cần Gemini. Báo quản trị viên kiểm tra khóa AI.</p>") : aiState && aiState.loading ? `<div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div><b>Đang hỏi ${esc(aiProviderLabel())} gợi ý năng lực còn thiếu…</b><p class="small muted" style="margin:2px 0 0">Kết quả hiện ra khi AI xong.</p></div></div>` : aiState && aiState.err ? note("n-red", "warn", "Gemini đang gặp lỗi, chưa gợi ý được", `<p>${esc(aiErrText(aiState.err))}</p><p class="small muted" style="margin:4px 0 8px">Chi tiết kỹ thuật: ${esc(aiState.err)}</p>${btn("more-retry", `${ic("refresh")}Thử lại`, "", "btn btn-sm btn-p")}`) : `${list.map(c => `<div class="todo"><span class="t"><b class="strong">${esc(c.name)}</b><br><span class="small muted">${esc(c.why)}</span></span>${btn("more-add", `${ic("plus")}Thêm`, c.id, "btn btn-sm")}</div>`).join("") || `<p class="small muted">Không còn gợi ý nào. Bấm Gợi ý khác, hoặc tự thêm năng lực.</p>`}<div class="row" style="margin-top:8px">${btn("more-again", `${ic("refresh")}Gợi ý khác`, "", "btn btn-sm")}</div>`}</section>`;
+    ${!aiActive() ? note("n-red", "warn", "Chưa nối được AI", "<p>Gen thêm cần Gemini. Báo quản trị viên kiểm tra khóa AI.</p>") : !frameEvidence(f).ok ? note("n-yellow", "warn", "Chưa đủ nguồn để AI đề xuất", `<p>${esc(lackText(frameEvidence(f), "Bấm Thêm năng lực để tự viết, hoặc tạo khung mới và chọn tài liệu."))}</p>`) : aiState && aiState.loading ? `<div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><div><b>Đang hỏi ${esc(aiProviderLabel())} gợi ý năng lực còn thiếu…</b><p class="small muted" style="margin:2px 0 0">Kết quả hiện ra khi AI xong.</p></div></div>` : aiState && aiState.err ? note("n-red", "warn", "Gemini đang gặp lỗi, chưa gợi ý được", `<p>${esc(aiErrText(aiState.err))}</p><p class="small muted" style="margin:4px 0 8px">Chi tiết kỹ thuật: ${esc(aiState.err)}</p>${btn("more-retry", `${ic("refresh")}Thử lại`, "", "btn btn-sm btn-p")}`) : `${list.map(c => `<div class="todo"><span class="t"><b class="strong">${esc(c.name)}</b><br><span class="small muted">${esc(c.why)}</span></span>${btn("more-add", `${ic("plus")}Thêm`, c.id, "btn btn-sm")}</div>`).join("") || `<p class="small muted">Không còn gợi ý nào. Bấm Gợi ý khác, hoặc tự thêm năng lực.</p>`}<div class="row" style="margin-top:8px">${btn("more-again", `${ic("refresh")}Gợi ý khác`, "", "btn btn-sm")}</div>`}</section>`;
 }
 function sourceRow(id, name, meta, tag, usable) {
   return `<label class="srow ${usable ? "" : "off"}"><input type="checkbox" data-f="pick" data-a="${id}" ${picked(id) ? "checked" : ""} ${usable ? "" : "disabled"}><span class="two-l"><b>${esc(name)}</b><small>${meta}</small></span>${tag}</label>`;
@@ -3151,7 +3157,7 @@ function stepChoose(type) {
     <p class="small muted" style="margin:0 0 10px">${core ? "Chọn Giá trị văn hóa, Chiến lược hoặc khung cũ." : "Tích tài liệu nào, AI đọc tài liệu đó."}</p>
     ${docGuide(type, sel)}
     ${flashView()}${R.add.open ? addForm() : ""}
-    ${!docs.length && !reusable(type).length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", core && coreHasBg() ? "Bấm Tiếp tục luôn cũng được, hoặc tải tài liệu của bạn lên." : "Bấm “Tải tài liệu lên” ở trên (.docx, .xlsx, .txt, .csv).") : ""}
+    ${!docs.length && !reusable(type).length && !R.add.open ? empty("file", "Chưa có tài liệu cho loại khung này", "Bấm “Tải tài liệu lên” ở trên (.docx, .xlsx, .txt, .csv).") : ""}
     ${adminBgNote()}
     ${core ? (docs.length || reusable("core").length ? `<div class="row" style="margin-bottom:8px">${pickAllBtn([...docs.map(d => d.id), ...reusable("core").map(g => `fw:${g.id}`)])}</div><div class="slist">${docs.map(d => docRow(d)).join("")}${reusable("core").map(g => frameSrcRow(g, `<span class="tag t-blue">Từ lịch sử</span>`)).join("")}</div>` : "") : (docs.length || F0.pos.trim() ? netPick(F0) : "")}
     ${dup ? `<div style="margin-top:12px">${note("n-yellow", "warn", "Đã có khung cùng vị trí và thâm niên", `<p>“${esc(dup.name)}”. Sửa khung đó sẽ lưu thành phiên bản mới.</p><div class="row" style="margin-top:8px">${btn("edit", `${ic("edit")}Sửa khung đó`, dup.id, "btn btn-sm")}${core ? "" : btn("f-dupok", F0.dupOk ? `${ic("check")}Sẽ tạo khung riêng` : "Vẫn tạo khung riêng", "", `btn btn-sm ${F0.dupOk ? "on" : ""}`)}</div>`)}</div>` : ""}
@@ -3183,9 +3189,9 @@ function peekView(f) {
     ? `<h2 class="h2">Chọn nguồn</h2><p class="small muted" style="margin:0 0 8px">Đây là lựa chọn đã dùng để tạo khung. Chỉ để xem.</p>
        <div class="kv"><span>Vị trí</span><b>${esc(f.pos || "Toàn công ty")}${esc(grp)}</b></div>${f.senior ? `<div class="kv"><span>Thâm niên</span><b>${esc(f.senior)}</b></div>` : ""}${usedSources(f)}`
     : `<h2 class="h2">Câu trả lời đã dùng</h2><p class="small muted" style="margin:0 0 8px">Các câu trả lời của bạn đã được đưa vào khung, hiện ở cột “Lấy từ” của từng năng lực.</p>
-       ${qa.length ? `<ul class="qa">${qa.map(([k, v]) => `<li><span>${esc(v)}</span></li>`).join("")}</ul>` : `<p class="small">Không có câu trả lời nào, AI đã tự suy ra chỗ thiếu.</p>`}
+       ${qa.length ? `<ul class="qa">${qa.map(([k, v]) => `<li><span>${esc(v)}</span></li>`).join("")}</ul>` : `<p class="small">Không có câu trả lời nào.</p>`}
        ${f.chat.length ? `<div class="aimsg">${note("n-blue", "cpu", "", `<p>${esc(f.chat[0].text)}</p>`)}</div>` : ""}
-       ${canEdit(f) ? `<div class="box" style="margin-top:12px;padding:12px 14px"><b class="small strong">Muốn AI soạn lại từ đầu?</b><p class="small muted" style="margin:4px 0 8px">AI soạn lại cả khung từ nguồn và câu trả lời trên. Bản đang có được giữ trong “Lịch sử cả khung”, khôi phục được.</p>${btn("frame-redraft", R.planning ? "Đang soạn lại…" : `${ic("refresh")}Soạn lại cả khung`, "", "btn btn-sm", R.planning ? "disabled" : "")}${R.redraftErr ? `<div class="errt">${ic("warn")}${esc(R.redraftErr)}</div>` : ""}</div>` : ""}`;
+       ${canEdit(f) ? `<div class="box" style="margin-top:12px;padding:12px 14px"><b class="small strong">Muốn AI soạn lại từ đầu?</b><p class="small muted" style="margin:4px 0 8px">AI soạn lại cả khung từ nguồn và câu trả lời trên. Bản đang có được giữ trong “Lịch sử cả khung”, khôi phục được.</p>${btn("frame-redraft", R.planning ? "Đang soạn lại…" : `${ic("refresh")}Soạn lại cả khung`, "", "btn btn-sm", R.planning || !frameEvidence(f).ok ? "disabled" : "")}${frameEvidence(f).ok ? "" : `<p class="small wa" style="margin:6px 0 0">${esc(lackText(frameEvidence(f), "Tạo khung mới và chọn tài liệu, hoặc sửa từng năng lực bằng tay."))}</p>`}${R.redraftErr ? `<div class="errt">${ic("warn")}${esc(R.redraftErr)}</div>` : ""}</div>` : ""}`;
   return `${backLine(f)}${stepper(STEPS, n, i => i !== n)}
   <div class="fw" style="margin-top:10px">${frameHead(f)}<div class="fw-b"><div class="bd">${body}</div>
     <div class="unav stick">${btn("peek-back", `${ic("left")}Quay lại khung đang soạn`, "", "btn btn-p")}${n === 0 ? btn(`new-${f.type}`, `${ic("plus")}Tạo khung mới với nguồn khác`, "", "btn") : ""}<span class="hint">Mọi chỉnh sửa của bạn vẫn còn nguyên.</span></div></div></div>`;
@@ -3845,6 +3851,7 @@ const PAGES = {
       ${span("core", "Số năng lực khung Cốt lõi", "Ít hơn thì AI phải soạn thêm; ngoài khoảng thì web nhắc.")}
       ${span("cm", "Số năng lực khung Chuyên môn", "Như trên.")}
       ${span("plat", "Số năng lực nền tảng", "Vị trí cần có nhưng tài liệu không viết ra. Đặt 0 đến 0 nếu không muốn.")}
+      ${span("real", "Ý thật tối thiểu để AI được soạn", "Đếm câu rõ ràng trong tài liệu đã chọn và câu trả lời của người dùng. Tên vị trí và tài liệu Mặc định không tính.")}
       ${span("more", "Gen thêm đề xuất tối đa", "Số năng lực mỗi lần bấm Gen thêm.")}
       ${span("name", "Tên năng lực tối đa (số từ)", "Áp dụng khi gen lại tên.")}
       ${span("bg", "Tài liệu Mặc định phải rút gọn khi dài hơn (số ý)", "Ngắn hơn thì AI đọc nguyên văn.")}
@@ -3973,6 +3980,8 @@ const ACT = {
   "regen-run"() {
     const f = cur(), G = R.regen, it = G && curItem(G.id);
     if (!f || !it || G.loading) return;
+    /* Năng lực còn trống thì AI không có gì để viết lại */
+    if (G.part === "name" ? ![it.def, ...it.l].some(nameKey) : !nameKey(it.name)) { G.err = G.part === "name" ? "Viết định nghĩa hoặc một level trước, AI mới đặt tên được." : "Nhập tên năng lực trước, AI mới viết được."; return render(); }
     if (!aiActive()) {
       const err = regenWith(f, it, G.part, G.text);
       if (err) { G.err = err; return render(); }
@@ -4016,8 +4025,8 @@ const ACT = {
     if (id.startsWith("ai:") && R.moreAI && R.moreAI.frameId === f.id) {
       const cand = R.moreAI.items.find(x => x.id === id);
       if (!cand) return;
-      const refs = matchSourceRefs(f, cand.from);
-      const it = makeItem(templateComp(cand.name), refs, refs.length ? "doc" : cand.comp ? "comp" : f.type === "cm" && !cand.from.length ? "base" : "ai");
+      const refs = matchSourceRefs(f, cand.from, (f.ask || {}).answers || []), origin = candOrigin(f, cand); if (!origin) return;
+      const it = makeItem(templateComp(cand.name), refs, origin);
       it.why = cand.why; if (it.origin === "comp") it.comp = cand.comp;
       f.items.push(it);
       R.open[it.id] = true;
@@ -4030,9 +4039,8 @@ const ACT = {
           save(); render();
         }).catch(e => { toast(`Đã thêm “${cand.name}” nhưng Gemini chưa viết được nội dung: ${aiErrText(e.message)} Bấm Gen lại ở năng lực đó.`); });
       }
-      render(); return;
+      render();
     }
-    const it = addCandidate(f, id); if (it) R.open[it.id] = true; render();
   },
   "onb-open"() { R.onb = true; R.onbN = guideStep(); render(); },
   "onb-go"(n) { R.onbN = +n; render(); const m = document.querySelector(".modal"); if (m) m.scrollTop = 0; },

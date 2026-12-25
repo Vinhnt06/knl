@@ -37,6 +37,8 @@ MAX_BODY_BYTES = 512 * 1024
 ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief", "scan", "link", "verbs"}
 # Việc được máy chủ tự kèm tài liệu nền (người dùng không thấy, không gửi lên)
 BACKGROUND_TASKS = {"draft", "regen", "more"}
+# Ít nhất bao nhiêu ý thật của người dùng thì AI mới được soạn (khi quản trị viên chưa đổi)
+REAL_NEED = 3
 
 DEFAULT_MODELS = {
     "gemini": [
@@ -504,6 +506,64 @@ def attach_background(task: str, user_input: Any, data: Any) -> tuple[Any, list[
     return out, [x["id"] for x in found]
 
 
+def _texts(items: Any, *keys: str) -> set[str]:
+    """Các câu khác nhau, bỏ hoa thường và dấu câu. Câu không có chữ nào thì không tính."""
+    out: set[str] = set()
+    for x in items if isinstance(items, list) else []:
+        if isinstance(x, dict):
+            x = " ".join(str(x.get(k) or "") for k in keys)
+        t = re.sub(r"[\W_]+", " ", str(x or "").casefold()).strip()
+        if re.search(r"[^\W\d_]{2}", t):
+            out.add(t)
+    return out
+
+
+def real_need(data: Any) -> int:
+    """Số ý thật tối thiểu, quản trị viên đặt ở Khuôn đầu ra."""
+    size = (((data if isinstance(data, dict) else {}).get("cfg") or {}).get("rules") or {}).get("size") or {}
+    v = size.get("real") if isinstance(size, dict) else None
+    return max(1, int(v[0])) if isinstance(v, list) and v and isinstance(v[0], (int, float)) else REAL_NEED
+
+
+def guard_input(task: str, user_input: Any, data: Any = None) -> None:
+    """Chặn gọi AI khi người dùng chưa đưa vào gì, để AI không tự nghĩ ra nội dung.
+
+    Web đã chặn trước (hàm evidence); đây là lớp thứ hai, dùng cả khi trình duyệt còn mở bản cũ.
+    Tên vị trí, thâm niên và tài liệu Mặc định không được tính là nguồn.
+    """
+    inp = user_input if isinstance(user_input, dict) else {}
+    real: set[str] = set()
+    for src in inp.get("sources") or []:
+        # Chiến lược chỉ để tham khảo ở khung Chuyên môn
+        if isinstance(src, dict) and not (src.get("type") == "chienluoc" and inp.get("frameType") == "Chuyên môn"):
+            real |= _texts(src.get("lines"))
+    for ref in inp.get("referenceFrameworks") or []:
+        if isinstance(ref, dict):
+            real |= _texts(ref.get("lines")) | _texts(ref.get("competencies"), "name")
+    if task in ("draft", "more"):
+        real |= _texts(inp.get("answers"), "answer")
+        need = real_need(data)
+        if len(real) < need:
+            raise AuthError(422, f"Chưa đủ nguồn để AI soạn: có {len(real)}/{need} ý. Chọn tài liệu hoặc trả lời câu hỏi trước.")
+    elif task == "analyze":
+        if not real and not _texts([inp.get("position")]):
+            raise AuthError(422, "Chưa đủ nguồn để AI phân tích: chọn tài liệu hoặc nhập vị trí trước.")
+    elif task == "regen":
+        comp = inp.get("competency") if isinstance(inp.get("competency"), dict) else {}
+        body = _texts([comp.get("definition")]) | _texts(comp.get("levels"))
+        if not (body if inp.get("partKey") == "name" else _texts([comp.get("name")])):
+            raise AuthError(422, "Chưa đủ nguồn để AI viết lại: năng lực này còn trống.")
+    elif task == "frameedit":
+        if not _texts(inp.get("competencies"), "name") or not _texts([inp.get("instruction")]):
+            raise AuthError(422, "Chưa đủ nguồn để AI sửa: khung còn trống hoặc chưa ghi yêu cầu.")
+    elif task in ("brief", "scan", "link"):
+        if not _texts(inp.get("lines")):
+            raise AuthError(422, "Chưa đủ nguồn để AI đọc: tài liệu không có chữ nào.")
+    elif task == "term":
+        if not _texts([inp.get("term")]):
+            raise AuthError(422, "Chưa đủ nguồn để AI giải nghĩa: chưa có từ nào.")
+
+
 def check_company_refs(data: dict[str, Any], ids: list[str]) -> None:
     """AI chỉ được dẫn tài liệu nền đã thật sự gửi kèm; dẫn sai mã thì ghi "?", không có tài liệu nào thì bỏ nhãn."""
     for item in (data.get("competencies") or []) + (data.get("candidates") or []):
@@ -954,6 +1014,7 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 raise AuthError(400, "Missing system prompt")
             schema = body.get("schema")
             state = auth.read_state().get("data") if task in BACKGROUND_TASKS else None
+            guard_input(task, body.get("input", {}), state)
             user_input, bg_ids = attach_background(task, body.get("input", {}), state)
             log_ai_sources(task, user_input, user["username"])
             data, meta = run_ai_task(

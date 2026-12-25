@@ -68,7 +68,7 @@ Hai loại không được trùng tên năng lực. Khi soạn khung Chuyên mô
 | Bước | Làm gì | Được đi tiếp khi |
 |---|---|---|
 | 1. Chọn nguồn | Nhập vị trí (Chuyên môn); chọn hoặc tải tài liệu | Có phòng ban (Chuyên môn) và ít nhất **3 ý rõ ràng** |
-| 2. Phân tích level | Xem việc nào thuộc Level nào, sửa nếu sai; trả lời câu AI hỏi | Luôn đi tiếp được, câu hỏi không bắt buộc |
+| 2. Phân tích level | Xem việc nào thuộc Level nào, sửa nếu sai; trả lời câu AI hỏi | Đủ tài liệu thì câu hỏi không bắt buộc; thiếu tài liệu thì phải trả lời cho đủ ý (xem Rào nguồn, 2026-12-25) |
 | 3. Soạn & chỉnh | Xem **bảng 6 cột**, sửa; chat; gen lại; **gen thêm**; AI hỏi; xử lý trùng và sót | Đi tiếp lúc nào cũng được |
 | 4. Lưu | Đặt tên, ghi chú, lưu phiên bản, tải CSV | Không còn lỗi chặn |
 
@@ -268,7 +268,7 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - **Tài liệu người dùng tải** theo loại như trước, không bị hỏi. Quản trị viên bấm "Thêm vào Mặc định" thì web chép một bản để AI dùng cho mọi khung, bản của họ giữ nguyên (`copyOf`, chỉ chép một lần).
   - **Ẩn ở máy chủ** (`filter_state`, `place_of` trong `scripts/knl_auth.py`): trình duyệt người dùng chỉ nhận mã tài liệu Mặc định và Chưa phân loại, không có tên hay nội dung. Khung của người khác từng trích các tài liệu này thì bị che câu trích. `placeOf` ở `demo/index.html` phải khớp với máy chủ.
   - **Tự kèm ở máy chủ** (`attach_background` trong `scripts/server.py`): thêm `companyContext` khi soạn khung, gen lại, gen thêm. Không kèm lúc AI đặt câu hỏi và khi sửa cả khung. Tên tài liệu không gửi cho AI.
-  - Mặc định chỉ là định hướng: không tính ý bị sót. Đã có tài liệu Mặc định thì khung Cốt lõi không bắt chọn thêm tài liệu.
+  - Mặc định chỉ là định hướng: không tính ý bị sót. Từ 2026-12-25, tài liệu Mặc định **không** thay cho nguồn: khung Cốt lõi vẫn phải chọn tài liệu.
   - Mặc định dài hơn 150 ý (đổi được ở Khuôn đầu ra) thì AI tự rút gọn (`doc.brief`), quản trị viên sửa được. Chưa rút gọn xong thì AI chưa dùng, tab Mặc định hiện cảnh báo.
   - Năng lực rút từ đây mang nhãn **Theo định hướng công ty** (`origin: "comp"`, `item.comp` là mã tài liệu); quản trị viên thấy thêm tên tài liệu.
   - Giới hạn: câu lệnh do trình duyệt gửi lên, nên người rành kỹ thuật vẫn có thể gài lệnh để AI kể lại nội dung tài liệu Mặc định. Tài liệu tuyệt mật thì không đưa vào.
@@ -293,3 +293,12 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - Chỉ lưu phần chữ và tên nội dung, **không lưu link**. Đọc lại cùng link trong phiên thì dùng kết quả cũ.
   - Google Docs, Sheets, Slides mở công khai thì đọc bản xuất. An toàn: chặn địa chỉ mạng nội bộ kể cả khi chuyển hướng, tối đa 2 MB, 20 giây, 40 link mỗi người mỗi giờ.
 - **Bỏ nút dư (2026-12-24):** "Bản trước" ở từng ô (dùng Lịch sử của năng lực rồi Khôi phục), "Bỏ qua tất cả" ở bước Lưu (còn ở bước Chỉnh sửa, bấm Xem là tới), "Đóng, làm luôn" trong Hướng dẫn, nút mờ "Đang xem". Chỉ hiện khi cần: Xem lịch sử (từ v2), Kiểm tra lại kết nối (khi AI lỗi), Nhờ AI đọc hàng loạt ở Nguồn (từ 2 tài liệu chưa đọc), Tạo khung mới với nguồn khác (chỉ khi xem lại bước Chọn nguồn).
+- **Rào nguồn: không nhập gì thì AI không soạn (2026-12-25).** Trước đó khung Cốt lõi đi tiếp được khi chỉ có tài liệu Mặc định, khung Chuyên môn chỉ cần tên vị trí, và năng lực AI tự nghĩ ra vẫn được nhận.
+  - **Ý thật** (hàm `evidence`): câu rõ ràng trong tài liệu đã chọn, năng lực trong khung cũ đã chọn, câu trả lời dùng được. Câu giống nhau tính một. Tên vị trí, thâm niên, tài liệu Mặc định, và Chiến lược ở khung Chuyên môn không tính.
+  - Cần ít nhất **3 ý** (đổi được ở Khuôn đầu ra, `S.cfg.rules.size.real`). JD/KPI vẫn không bắt buộc: vị trí mới chưa có tài liệu thì trả lời đủ 3 câu. AI hỏi ít hơn số cần thì web thêm câu có sẵn.
+  - **Câu trả lời** gõ bừa, lặp một từ, quá ngắn hoặc có từ mơ hồ thì không tính, và ghi lý do dưới ô (`answerProblem`).
+  - **Kết quả AI** (`mapAICompetencies`): năng lực phải có câu trích khớp tài liệu hoặc câu trả lời, hoặc kế thừa thật từ khung cũ. Nền tảng (chỉ Chuyên môn) và theo định hướng công ty được nhận nhưng không nhiều hơn phần có nguồn. Còn lại bị bỏ, danh sách ghi rõ đã bỏ cái nào. Nguồn ít ý thì khung ít năng lực, không độn cho đủ số.
+  - AI được quyền trả lời "chưa đủ" (`insufficient`) khi nguồn lạc đề; web hiện lý do, không ép soạn lại.
+  - Cùng luật cho Soạn lại cả khung và Gen thêm. Gen lại và Chỉnh sửa cả khung không chạy trên năng lực còn trống.
+  - **Máy chủ chặn lần nữa** (`guard_input` trong `scripts/server.py`), trả lỗi 422 và không gọi AI, kể cả khi trình duyệt còn mở bản cũ.
+  - Danh sách soạn từ trước mà không có năng lực nào bám nguồn thì không đưa vào khung được. Khung đã tạo trước đó giữ nguyên.
