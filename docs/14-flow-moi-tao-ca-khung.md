@@ -308,3 +308,8 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - **AI kiểm tra từng file** ngay sau khi chọn (`AI_TASKS.check`): nhiều file gộp một lượt, mỗi file gửi 40 dòng (đổi ở Khuôn đầu ra). Kết quả: đọc được; đọc được một phần (cảnh báo vàng, vẫn lưu); không đọc được (cảnh báo đỏ, **không lưu** trừ khi bấm "Vẫn dùng file này"). File Gemini đã đọc cả thì không kiểm tra lại.
   - Font Việt cũ (.VnTime, VNI) web tự nhận ra (`garbled`), báo cách đổi font. File có mật khẩu, hỏng, chỉ có ảnh, `.doc`/`.xls` cũ đều có lý do riêng.
   - AI hết lượt hoặc đang tắt: vẫn lưu được file có chữ, ghi rõ là chưa kiểm tra, có nút Kiểm tra lại.
+- **Luân chuyển model và báo lỗi AI (2026-12-25):**
+  - Mỗi model Gemini nhận 3 lượt trong 60 giây rồi chuyển sang model kế (`rotate`, `scripts/server.py`). Model quá tải nghỉ 45 giây, hết lượt theo phút nghỉ 60 giây, trả lời quá chậm nghỉ 10 phút. Chỉ xoay trong cùng một nhà cung cấp; bên dự phòng chỉ dùng khi Gemini lỗi hết và đã có khóa.
+  - Mọi model đều quá tải thì chờ khoảng 3 giây rồi 7 giây, thử lại những model đang bận. Hết lượt thì không thử lại.
+  - Web báo đúng lý do: quá tải, hết lượt trong phút, hết lượt trong ngày, sai khóa, không trả lời kịp (`failure_text` và `aiErrText` phải khớp nhau).
+- **AI đọc phần cài ở Động từ theo Level:** tên cấp, định nghĩa và động từ được gửi trong mọi lệnh phân tích, soạn, gen lại (`{3 level}`). Đã sửa định nghĩa mà mô tả Dấu chỉ còn là bản mặc định thì chỉ gửi tên cấp, để mô tả cũ không trái với định nghĩa mới (`dauChiForAI`). Ví dụ thì không gửi.

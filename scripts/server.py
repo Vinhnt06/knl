@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import random
 import re
 import socket
 import sys
@@ -45,10 +46,11 @@ REAL_NEED = 3
 
 DEFAULT_MODELS = {
     "gemini": [
+        # Hai bản lite trả lời trong vài giây; hai bản sau chậm và hay quá tải (đo 2026-12-25)
         "gemini-3.5-flash-lite",
-        "gemini-flash-latest",
-        "gemini-3.8-flash",
         "gemini-flash-lite-latest",
+        "gemini-3.8-flash",
+        "gemini-flash-latest",
     ],
     "groq": ["llama-3.3-70b-versatile", "qwen/qwen3-32b"],
     "openrouter": [
@@ -100,6 +102,9 @@ GEMINI_SCHEMA_KEYS = {
     "description",
     "nullable",
 }
+
+
+DAY_QUOTA = "Hết lượt trong ngày"
 
 
 class ProviderError(Exception):
@@ -306,6 +311,8 @@ def _http_post_json(
             msg = (parsed.get("error") or {}).get("message")
             if msg:
                 detail = str(msg)[:240]
+            if exc.code == 429 and "PerDay" in err_body:
+                detail = f"{DAY_QUOTA}: {detail}"
         except Exception:
             pass
         raise ProviderError(exc.code, detail or f"HTTP {exc.code}") from exc
@@ -585,6 +592,66 @@ def check_company_refs(data: dict[str, Any], ids: list[str]) -> None:
         item["companyRef"] = (ref if ref in ids else "?") if ids else ""
 
 
+# Quá tải thì chờ bấy nhiêu giây rồi thử lại; không bắt đầu lượt gọi mới sau AI_START_LIMIT giây (web bị ngắt ở khoảng 100 giây)
+BUSY_WAITS = (3, 7)
+AI_START_LIMIT = 50
+# Model vừa lỗi thì nghỉ bấy nhiêu giây, lượt sau dùng model khác trước
+COOL_SECONDS = {"busy": 45, "quota": 60, "quota_day": 1800, "slow": 600}
+TURN = 3  # mỗi model nhận bấy nhiêu lượt trong 60 giây rồi mới chuyển sang model kế
+_USES: dict[tuple[str, str], list[float]] = {}
+_USES_LOCK = threading.Lock()
+
+
+def failure_kind(exc: ProviderError) -> str:
+    """busy: bên AI quá tải; quota, quota_day: hết lượt theo phút, theo ngày; key: sai khóa; slow: chờ quá lâu; net: không nối được."""
+    reason = exc.reason.lower()
+    if reason.startswith("connection error"):
+        return "net"
+    if exc.status in (401, 402, 403) or "api key not valid" in reason or "api_key_invalid" in reason:
+        return "key"
+    if exc.status == 429:
+        return "quota_day" if DAY_QUOTA.lower() in reason else "quota"
+    if exc.status in (500, 503, 529) or "high demand" in reason or "overloaded" in reason:
+        return "busy"
+    return "slow" if exc.status == 504 else "other"
+
+
+def failure_text(tried: list[dict[str, Any]]) -> str:
+    """Câu mở đầu cho biết loại lỗi, phải khớp aiErrText() ở demo/index.html. Lấy lần thử cuối của từng model."""
+    last = {(t["provider"], t["model"]): t for t in tried}
+    kinds = {t["kind"] for t in last.values()}
+    quota = kinds & {"quota", "quota_day"}
+    if "busy" in kinds:
+        head = "AI quá tải và hết lượt" if quota else "AI quá tải"
+    elif quota:
+        head = "Hết lượt hôm nay" if kinds == {"quota_day"} else "Hết lượt"
+    elif "key" in kinds:
+        head = "Sai khóa AI"
+    elif kinds & {"net", "slow"}:
+        head = "AI không trả lời kịp"
+    else:
+        head = "AI trả kết quả hỏng"
+    return f"{head}. " + "; ".join(f"{m}: {t['status']} {t['reason'][:160]}" for (_, m), t in last.items())
+
+
+def _note_use(pid: str, model: str) -> None:
+    now = time.time()
+    with _USES_LOCK:
+        _USES[(pid, model)] = [t for t in _USES.get((pid, model), []) if now - t < 60] + [now]
+
+
+def rotate(chain: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Chia lượt giữa các model của cùng một nhà cung cấp: model ít được gọi nhất trong 60 giây qua đi trước,
+    bằng nhau thì theo thứ tự đã cài. Model đang nghỉ xếp sau cùng. Không đổi thứ tự giữa các nhà cung cấp."""
+    now = time.time()
+    with _USES_LOCK:
+        used = {c: sum(now - t < 60 for t in _USES.get(c, [])) // TURN for c in chain}
+    rank = {pid: i for i, pid in enumerate(dict.fromkeys(p for p, _ in chain))}
+    ready = [c for c in chain if _COOLDOWN.get(c, 0) <= now and _COOLDOWN.get((c[0], None), 0) <= now]
+    resting = sorted((c for c in chain if c not in ready), key=lambda c: max(_COOLDOWN.get(c, 0), _COOLDOWN.get((c[0], None), 0)))
+    return sorted(ready, key=lambda c: (rank[c[0]], used[c])) + resting
+
+
 def run_ai_task(
     task: str,
     system_text: str,
@@ -616,44 +683,41 @@ def run_ai_task(
     _CTX.pdf = pdf
     tried: list[dict[str, Any]] = []
 
-    now = time.time()
-    live = [c for c in chain if _COOLDOWN.get((c[0], c[1]), 0) <= now and _COOLDOWN.get((c[0], None), 0) <= now]
-    # Nếu tất cả đang nghỉ thì vẫn thử lại toàn bộ chuỗi
-    for index, (pid, model) in enumerate(live or chain):
-        if live and _COOLDOWN.get((pid, None), 0) > time.time():
-            continue  # nhà cung cấp này vừa báo sai khóa ở model trước
-        try:
-            data = invoke(pid, model, system_text, user_payload, schema)
-            data = post_process_result(task, data, schema)
-            meta = {
-                "provider": pid,
-                "providerLabel": PROVIDER_LABELS.get(pid, pid),
-                "model": model,
-                "fallbackUsed": index > 0,
-                "tried": tried,
-            }
-            return data, meta
-        except ProviderError as exc:
-            if exc.status in (401, 402, 403):
-                _COOLDOWN[(pid, None)] = time.time() + 600  # sai/hết hạn khóa: bỏ cả nhà cung cấp 10 phút
-            elif exc.status == 429:
-                _COOLDOWN[(pid, model)] = time.time() + 60  # hết lượt model này: nghỉ 1 phút
-            tried.append(
-                {
+    start = time.monotonic()
+    todo = rotate(chain)
+    for round_no in range(len(BUSY_WAITS) + 1):
+        for pid, model in todo:
+            if tried and _COOLDOWN.get((pid, None), 0) > time.time():
+                continue  # nhà cung cấp này vừa báo sai khóa ở model trước
+            if tried and time.monotonic() - start > AI_START_LIMIT:
+                break  # thử thêm nữa thì trình duyệt đã bị ngắt trước khi có kết quả
+            _note_use(pid, model)
+            try:
+                data = invoke(pid, model, system_text, user_payload, schema)
+                data = post_process_result(task, data, schema)
+                _COOLDOWN.pop((pid, model), None)
+                meta = {
                     "provider": pid,
+                    "providerLabel": PROVIDER_LABELS.get(pid, pid),
                     "model": model,
-                    "status": exc.status,
-                    "reason": exc.reason,
+                    "fallbackUsed": bool(tried),
+                    "tried": tried,
                 }
-            )
-            continue
-
-    last = tried[-1]
-    raise ProviderError(
-        502,
-        f"Tất cả model đều thất bại (cuối cùng: {last['provider']}/{last['model']} - {last['reason']})",
-    )
-
+                return data, meta
+            except ProviderError as exc:
+                kind = failure_kind(exc)
+                if kind == "key":
+                    _COOLDOWN[(pid, None)] = time.time() + 600  # sai/hết hạn khóa: bỏ cả nhà cung cấp 10 phút
+                elif kind in COOL_SECONDS:
+                    _COOLDOWN[(pid, model)] = time.time() + COOL_SECONDS[kind]
+                tried.append({"provider": pid, "model": model, "status": exc.status, "reason": exc.reason, "kind": kind})
+        # Quá tải thường chỉ vài giây: chờ một chút rồi thử lại đúng những model đang bận
+        busy = {(t["provider"], t["model"]) for t in tried if t["kind"] == "busy"}
+        todo = [c for c in chain if c in busy]
+        if not todo or round_no >= len(BUSY_WAITS) or time.monotonic() - start > AI_START_LIMIT - BUSY_WAITS[round_no]:
+            break
+        time.sleep(BUSY_WAITS[round_no] + random.random())
+    raise ProviderError(502, failure_text(tried))
 
 
 # ------------------------------------------------------------ đăng nhập Google
