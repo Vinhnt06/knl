@@ -24,11 +24,12 @@ import knl_pdf
 from knl_auth import AuthError
 
 MAX_BYTES = 2_000_000       # khớp FILE_MAX ở demo/index.html
+OFFICE_BYTES = 10_000_000   # Word, Excel hay kèm ảnh; khớp OFFICE_MAX ở demo/index.html
 MAX_TEXT = 60_000           # số ký tự nhiều nhất gửi lại cho web
 MAX_HOPS = 5
 CONNECT_TIMEOUT = 8
 TOTAL_TIMEOUT = 20
-PDF_TIMEOUT = 45            # PDF được phép lớn hơn (knl_pdf.MAX_BYTES) nên cho tải lâu hơn
+FILE_TIMEOUT = 45           # PDF, Word, Excel được phép lớn hơn trang web nên cho tải lâu hơn
 PER_HOUR = 40               # số link mỗi người được đọc trong một giờ
 
 _used: dict[str, list[float]] = {}
@@ -142,8 +143,11 @@ def _read(resp: http.client.HTTPResponse, deadline: float) -> bytes:
             break
         out += chunk
         if limit == MAX_BYTES and out[:5] == b"%PDF-":
-            limit, deadline = knl_pdf.MAX_BYTES, deadline - TOTAL_TIMEOUT + PDF_TIMEOUT
+            limit, deadline = knl_pdf.MAX_BYTES, deadline - TOTAL_TIMEOUT + FILE_TIMEOUT
             too_big = AuthError(400, "File PDF ở link này lớn hơn 10 MB nên không đọc được. Tách nhỏ file rồi tải lên.")
+        elif limit == MAX_BYTES and out[:4] == b"PK\x03\x04":
+            limit, deadline = OFFICE_BYTES, deadline - TOTAL_TIMEOUT + FILE_TIMEOUT
+            too_big = AuthError(400, "File ở link này lớn hơn 10 MB nên không đọc được. Bỏ bớt ảnh hoặc tách nhỏ file rồi tải lên.")
         if len(out) > limit:
             raise too_big
     if resp.getheader("Content-Encoding", "").lower() in ("gzip", "deflate"):

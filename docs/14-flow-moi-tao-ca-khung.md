@@ -55,7 +55,7 @@ Hai loại không được trùng tên năng lực. Khi soạn khung Chuyên mô
 ## 4. Tải tài liệu
 
 - Người dùng tải được **cả bộ nhiều file** cùng lúc, hoặc dán nội dung.
-- Đọc trên máy, không gửi đi đâu: `.docx`, `.xlsx` (mỗi hàng một ý), `.txt`, `.md`, `.csv`. `.pdf` chưa đọc được. Tối đa 2 MB mỗi file, 20 file mỗi lần.
+- Đọc trên máy, không gửi đi đâu: `.docx`, `.xlsx` (mỗi hàng một ý), `.txt`, `.md`, `.csv`. `.pdf` đọc qua máy chủ (xem 2026-12-25). Word, Excel, PDF tối đa 10 MB, `.txt`, `.md`, `.csv` tối đa 2 MB, 20 file mỗi lần.
 - Loại tài liệu đoán theo tên file, sửa được trước khi lưu.
 - Ý trùng với tài liệu khác (giống từ 80% theo chữ) không lưu lại.
 - Mỗi tài liệu giữ **lịch sử các lần tải lên** kèm nội dung từng bản.
@@ -291,7 +291,7 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - Máy chủ mở link (`POST /api/link`, `scripts/knl_link.py`). Không vào được (404, cần đăng nhập, chặn máy đọc, trang không có chữ) thì báo rõ lý do, chưa tốn lượt AI.
   - Vào được thì gọi AI **một lần** (`AI_TASKS.link`): đánh giá có hợp làm nguồn không, chọn các dòng cần giữ (AI trả số dòng nên chữ giữ nguyên văn), đoán loại và năm. Ở trang Nguồn, lượt này tìm luôn động từ và từ mơ hồ nên không phải đọc lại. AI thấy không hợp thì vẫn có nút lấy nguyên nội dung.
   - Chỉ lưu phần chữ và tên nội dung, **không lưu link**. Đọc lại cùng link trong phiên thì dùng kết quả cũ.
-  - Google Docs, Sheets, Slides mở công khai thì đọc bản xuất. An toàn: chặn địa chỉ mạng nội bộ kể cả khi chuyển hướng, tối đa 2 MB, 20 giây, 40 link mỗi người mỗi giờ.
+  - Google Docs, Sheets, Slides mở công khai thì đọc bản xuất. An toàn: chặn địa chỉ mạng nội bộ kể cả khi chuyển hướng, trang web tối đa 2 MB, 20 giây (file Word, Excel, PDF tối đa 10 MB, 45 giây), 40 link mỗi người mỗi giờ.
 - **Bỏ nút dư (2026-12-24):** "Bản trước" ở từng ô (dùng Lịch sử của năng lực rồi Khôi phục), "Bỏ qua tất cả" ở bước Lưu (còn ở bước Chỉnh sửa, bấm Xem là tới), "Đóng, làm luôn" trong Hướng dẫn, nút mờ "Đang xem". Chỉ hiện khi cần: Xem lịch sử (từ v2), Kiểm tra lại kết nối (khi AI lỗi), Nhờ AI đọc hàng loạt ở Nguồn (từ 2 tài liệu chưa đọc), Tạo khung mới với nguồn khác (chỉ khi xem lại bước Chọn nguồn).
 - **Rào nguồn: không nhập gì thì AI không soạn (2026-12-25).** Trước đó khung Cốt lõi đi tiếp được khi chỉ có tài liệu Mặc định, khung Chuyên môn chỉ cần tên vị trí, và năng lực AI tự nghĩ ra vẫn được nhận.
   - **Ý thật** (hàm `evidence`): câu rõ ràng trong tài liệu đã chọn, năng lực trong khung cũ đã chọn, câu trả lời dùng được. Câu giống nhau tính một. Tên vị trí, thâm niên, tài liệu Mặc định, và Chiến lược ở khung Chuyên môn không tính.

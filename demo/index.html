@@ -1364,7 +1364,8 @@ function netTree(docs, frames) {
 /* =====================================================================
    ĐỌC FILE TRÊN MÁY: .txt .md .csv đọc thẳng; .docx .xlsx là file nén, giải nén ngay trong trình duyệt
    ===================================================================== */
-const FILE_MAX = 2000000, UNZIP_MAX = 6000000;
+/* Word, Excel hay kèm ảnh nên cho nặng hơn: web chỉ giải nén phần chữ, bỏ qua ảnh. UNZIP_MAX chặn phần chữ quá lớn làm treo trình duyệt */
+const FILE_MAX = 2000000, OFFICE_MAX = 10000000, UNZIP_MAX = 20000000, TOO_LONG = "nội dung quá lớn";
 const unxml = s => s.replace(/&(lt|gt|quot|apos|amp|#(\d+)|#x([0-9a-f]+));/gi, (m, n, d, h) => d || h ? String.fromCodePoint(Math.min(parseInt(d || h, d ? 10 : 16), 0x10ffff)) : ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[n.toLowerCase()]);
 function zipEntries(u8) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -1392,7 +1393,7 @@ async function zipText(u8, ent) {
     const { done, value } = await reader.read();
     if (done) return out + dec.decode();
     total += value.length;
-    if (total > UNZIP_MAX) { reader.cancel(); throw new Error("nội dung quá lớn"); }
+    if (total > UNZIP_MAX) { reader.cancel(); throw new Error(TOO_LONG); }
     out += dec.decode(value, { stream: true });
   }
 }
@@ -1508,13 +1509,14 @@ async function fileText(file) {
     const b = await sendPdf(file);
     return b.error ? { text: "", why: b.error } : pdfText(b);
   }
-  if (file.size > FILE_MAX) return { text: "", why: "File lớn hơn 2 MB. Tách nhỏ rồi tải lại." };
+  const office = /^(docx|xlsx)$/i.test(ext);
+  if (file.size > (office ? OFFICE_MAX : FILE_MAX)) return { text: "", why: `File lớn hơn ${office ? 10 : 2} MB. ${office ? "Bỏ bớt ảnh hoặc tách nhỏ" : "Tách nhỏ"} rồi tải lại.` };
   try {
     if (/^csv$/i.test(ext)) { const t = await file.text(), framed = frameRows(csvRows(t.replace(/^\uFEFF/, ""))); return { text: framed !== null ? framed : t }; }
     if (/^(txt|md)$/i.test(ext)) return { text: await file.text() };
     if (/^docx$/i.test(ext)) return { text: await docxText(new Uint8Array(await file.arrayBuffer())) };
     if (/^xlsx$/i.test(ext)) return { text: await xlsxText(new Uint8Array(await file.arrayBuffer())) };
-  } catch (e) { return { text: "", why: "File bị hỏng, có mật khẩu hoặc không đúng định dạng. Mở thử file, lưu lại rồi tải lên." }; }
+  } catch (e) { return { text: "", why: e.message === TOO_LONG ? "Phần chữ trong file quá dài. Tách nhỏ file rồi tải lại." : "File bị hỏng, có mật khẩu hoặc không đúng định dạng. Mở thử file, lưu lại rồi tải lên." }; }
   const old = { doc: ".docx", xls: ".xlsx" }[String(ext || "").toLowerCase()];
   return { text: "", why: old ? `File .${ext} là định dạng cũ. Mở file, chọn Lưu thành ${old} rồi tải lại.` : `Web chưa đọc được file .${ext || "?"}. Dùng .docx, .xlsx, .pdf, .txt hoặc .csv.` };
 }
@@ -2987,7 +2989,7 @@ function addForm() {
   const total = A.files.filter(fileUsable).length + (A.text.trim() ? 1 : 0);
   return `<section class="box addbox pop"><div class="row between"><h3 class="h3">${A.replace ? "Tải bản mới" : "Thêm tài liệu"}</h3>${btn("add-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
     <div class="drop"><label class="btn btn-p">${ic("upload")}${A.replace ? "Chọn file mới" : "Chọn file (nhiều file được)"}<input class="vh" type="file" data-f="add-file" ${A.replace ? "" : "multiple"} accept=".txt,.md,.csv,.docx,.xlsx,.pdf"></label>
-      <span class="small muted">Đọc được .docx, .xlsx, .pdf, .txt, .csv. AI kiểm tra từng file và báo nếu không đọc được.</span></div>
+      <span class="small muted">Đọc được .docx, .xlsx, .pdf (tối đa 10 MB), .txt, .csv (tối đa 2 MB). AI kiểm tra từng file và báo nếu không đọc được.</span></div>
     <div class="fld"><label class="lbl" for="add-link">Hoặc dán link trang web, Google Docs, file PDF</label><div class="linkin"><input class="in-t" id="add-link" type="url" inputmode="url" data-f="add-link" data-enter="link-read" value="${esc(A.link)}" placeholder="https://…" autocomplete="off" ${A.linkBusy ? "disabled" : ""}>${btn("link-read", A.linkBusy ? "Đang đọc…" : "Đọc link", "", "btn", A.linkBusy || !A.link.trim() ? "disabled" : "")}</div>
       ${A.linkBusy ? `<span class="help" role="status"><span class="spin" aria-hidden="true"></span> ${esc(A.linkBusy)}</span>` : A.linkErr ? `<div class="errt" role="alert">${ic("warn")}<span>${esc(A.linkErr)}${A.linkRaw ? ` ${btn("link-raw", "Vẫn lấy nội dung trang", "", "linkbtn")}` : ""}</span></div>` : `<span class="help">Đọc một lần rồi lưu phần chữ, không lưu link. Link phải mở được mà không cần đăng nhập.</span>`}</div>
     ${A.reading ? `<p class="small muted" role="status"><span class="spin" aria-hidden="true"></span> Đang đọc ${A.reading} file… File PDF scan hoặc có bảng có thể mất khoảng một phút.</p>` : ""}
