@@ -349,3 +349,8 @@ Trên bảng, mỗi năng lực có chữ i luôn hiện cạnh tên để xem n
 - Quay lại bước 1, bảng đang làm được tích sẵn làm nguồn (mã `fw:<id khung>~cu`), tài liệu cũ vẫn tích.
 - Danh sách chọn chia hai nhóm: Khung năng lực và Tài liệu.
 - AI giữ các năng lực của bảng đang làm, bổ sung ý từ tài liệu mới, chỉ gộp khi trùng nghĩa. Bản cũ nằm trong Lịch sử.
+
+## Tên một ý, lỗi chỉ tại ô (2026-12-28)
+
+- Tên năng lực không có chữ “và” hay “&”: hai ý thì tách hai năng lực. AI được yêu cầu làm lại nếu vi phạm; bảng cũ bị gắn cờ.
+- Ô có lỗi được tô đỏ và ghi lý do ngay dưới chữ. “Cần xem” vẫn mở phần cách xử lý.

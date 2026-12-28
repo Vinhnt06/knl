@@ -99,6 +99,7 @@ label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
 .subtabs{margin-top:20px}.subtabs + .ph{margin-top:14px}
 .ph{position:relative;z-index:12}
+.board6 td.bad{background:#fdeeee;box-shadow:inset 3px 0 0 #b42318}.cnote{margin:6px 0 0;font-size:12px;line-height:1.4;color:#b42318}
 .slgroup{padding:10px 12px 4px;font-size:12px;font-weight:700;color:var(--muted)}
 .lblrow{display:flex;align-items:center;gap:2px}
 .htitle{display:flex;align-items:center;gap:4px}
@@ -1962,11 +1963,14 @@ const basisTag = it => { const [n, c] = BASIS[basisOf(it)]; return `<span class=
 /* Năng lực có lý do thay cho câu trích nguồn. Tên tài liệu nền chỉ quản trị viên thấy */
 const hasWhy = it => ["base", "ref", "comp"].includes(it.origin);
 const compDoc = it => { if (it.origin !== "comp" || !AUTH.user || AUTH.user.role !== "admin") return ""; const d = docById(it.comp); return `Tài liệu Mặc định: ${d ? bgName(d) : "AI không ghi rõ tài liệu nào"} (chỉ quản trị viên thấy).`; };
+/* Tên chỉ một ý: có chữ “và” là đang gộp hai năng lực */
+const twoIdeas = name => /(^|\s)(và|&)(\s|$)/.test(String(name || "").toLocaleLowerCase("vi"));
 function itemIssues(it) {
   const R0 = rulesFor(activeGroup()), out = [], noVague = x => !/^Từ mơ hồ/.test(x);
   if (it.unsure) out.push("Đang đánh dấu “Chưa rõ”, cần xem lại.");
   if (!it.from.length && !hasWhy(it)) out.push(it.origin === "chat" || it.origin === "manual" ? "Bạn tự thêm, chưa có nguồn từ tài liệu." : "Không có trong nguồn đã chọn, AI tự thêm.");
   if (!nameKey(it.name)) out.push("Chưa có tên năng lực.");
+  if (twoIdeas(it.name)) out.push("Tên đang gộp hai ý (có chữ “và”).");
   checkDef(it.def, R0).filter(noVague).forEach(x => out.push(`Định nghĩa: ${x}`));
   it.l.forEach((t, i) => checkRow(t, LEVELS[i], R0).filter(noVague).forEach(x => out.push(`${LEVELS[i]}: ${x}`)));
   for (let i = 1; i < 3; i++) { const s = jaccard(it.l[i - 1], it.l[i]); if (s > R0.adj) out.push(`${LEVELS[i]} giống ${LEVELS[i - 1]} ${pct(s)} (ngưỡng ${pct(R0.adj)}), có thể chồng lấn.`); }
@@ -1977,6 +1981,7 @@ function flagFix(r) {
   if (/chưa có nguồn|Không có trong nguồn/.test(r)) return "Đối chiếu với tài liệu. Nếu hợp lý thì Giữ nguyên và ghi lý do, không thì Bỏ năng lực này.";
   if (/Chưa rõ/.test(r)) return "Xem lại nội dung rồi bấm “Đã rõ”, hoặc bỏ năng lực này.";
   if (/Chưa có tên/.test(r)) return "Gõ tên vào ô.";
+  if (/gộp hai ý/.test(r)) return "Đổi tên cho một ý, ý còn lại tách thành năng lực khác. Hoặc vào ⋯, chọn Nguồn đã dùng, bấm AI soạn lại cả bảng.";
   if (/chồng lấn|giống Level/.test(r)) return "Bôi đen câu ở level cao hơn, bảo AI “phân biệt rõ với level liền trước”.";
   if (/^Định nghĩa/.test(r)) return "Sửa trong ô, hoặc bôi đen rồi bảo AI sửa.";
   if (/^Level/.test(r)) return "Sửa trong ô, hoặc bôi đen rồi bảo AI sửa.";
@@ -2665,6 +2670,7 @@ function validateDraft(data, f, input) {
   list.forEach((c, idx) => {
     const fake = { name: String(c.name || ""), def: String(c.definition || ""), l: Array.isArray(c.levels) ? c.levels.map(x => String(x || "")) : ["", "", ""] };
     if (hasEmpty(fake)) errs.push(`Năng lực #${idx + 1} bị thiếu tên, định nghĩa hoặc level.`);
+    if (twoIdeas(fake.name)) errs.push(`Tên “${fake.name}” gộp hai ý: không dùng chữ “và”, tách làm hai năng lực.`);
     const vg = vagueOf(fake);
     if (vg.length) errs.push(`Năng lực “${fake.name || idx + 1}” chứa từ mơ hồ (${vg.join("; ")}).`);
   });
@@ -3352,10 +3358,29 @@ function boardTable(f) {
   const rows = f.items.map(it => {
     const n = flagReasons(f, it).length, code = S.codes[`${f.type === "core" ? "core" : "x"}|${nameKey(it.name)}`], rg = R.regen && R.regen.id === it.id, hs = R.hist && R.hist.id === it.id, more = R.ftip === it.id;
     const extra = more || rg || hs ? `<tr class="regenrow"><td colspan="6">${more ? itemInfo(f, it) : ""}${rg ? regenBox(f, it) : ""}${hs ? histBox(f, it) : ""}</td></tr>` : "";
+    const notes = cellNotes(f, it), bad = k => (notes[k] ? "bad" : ""), why = k => (notes[k] || []).map(t => `<p class="cnote">${esc(t)}</p>`).join("");
     const tools = `<div class="ract">${n ? btn("flag-tip", `Cần xem (${n})`, it.id, "tag t-red flagb", `aria-expanded="${more}"`) : ""}<span class="ricons">${icon("regen-open", "refresh", "AI viết lại", `${it.id}|all`, rg)}${(it.hist || []).length > 1 ? icon("hist-open", "clock", "Lịch sử", it.id, hs) : ""}${icon("item-del", "trash", "Bỏ năng lực này", it.id)}</span></div>`;
-    return `<tbody class="${hlc(it.id)}" id="it-${it.id}">${it.l.map((t, i) => `<tr>${i ? "" : `<td rowspan="3" class="grp">${esc(groupName(f.type))}${code ? ` (${code})` : ""}</td><td rowspan="3"><div class="nmrow">${cell(it, "name", "Tên năng lực", "nmcell")}${icon("flag-tip", "info", "Xem nguồn", it.id, more)}</div>${tools}</td><td rowspan="3">${cell(it, "def", "Định nghĩa")}</td>`}<td class="nw">${LEVELS[i]}</td><td class="sign">${esc(dauChiOf(groupOf(f))[LEVELS[i]])}</td><td>${cell(it, `l${i}`, LEVELS[i])}</td></tr>`).join("")}${extra}</tbody>`;
+    return `<tbody class="${hlc(it.id)}" id="it-${it.id}">${it.l.map((t, i) => `<tr>${i ? "" : `<td rowspan="3" class="grp">${esc(groupName(f.type))}${code ? ` (${code})` : ""}</td><td rowspan="3" class="${bad("name")}"><div class="nmrow">${cell(it, "name", "Tên năng lực", "nmcell")}${icon("flag-tip", "info", "Xem nguồn", it.id, more)}</div>${why("name")}${tools}</td><td rowspan="3" class="${bad("def")}">${cell(it, "def", "Định nghĩa")}${why("def")}</td>`}<td class="nw">${LEVELS[i]}</td><td class="sign">${esc(dauChiOf(groupOf(f))[LEVELS[i]])}</td><td class="${bad(`l${i}`)}">${cell(it, `l${i}`, LEVELS[i])}${why(`l${i}`)}</td></tr>`).join("")}${extra}</tbody>`;
   }).join("");
   return `<div class="tw"><table class="tbl pv board6"><thead><tr>${headNames().map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>${rows}</table></div>`;
+}
+/* Lỗi nằm ở ô nào: name, def, l0..l2, để chỉ ngay tại ô đó */
+function cellNotes(f, it) {
+  const m = {}, put = (k, t) => (m[k] = m[k] || []).push(t.charAt(0).toLocaleUpperCase("vi") + t.slice(1));
+  if (hasEmpty(it)) {
+    if (!nameKey(it.name)) put("name", "Chưa có tên.");
+    if (!it.def.trim()) put("def", "Còn trống.");
+    it.l.forEach((t, i) => { if (!t.trim()) put(`l${i}`, "Còn trống."); });
+    return m;
+  }
+  const vague = new Set(vagueOf(it));
+  flagReasons(f, it).forEach(({ r }) => {
+    const at = r.match(/^(Tên|Định nghĩa|Level ([123]))(: )?/);
+    const k = !at ? "name" : at[2] ? `l${at[2] - 1}` : at[1] === "Định nghĩa" ? "def" : "name";
+    const t = at && at[3] ? r.slice(at[0].length) : r;
+    put(k, vague.has(r) ? `Từ mơ hồ: ${t}` : t);
+  });
+  return m;
 }
 /* Mở dưới một năng lực: vì sao cần xem và cách xử lý, rồi tới nguồn của nó */
 function itemInfo(f, it) {
