@@ -981,7 +981,36 @@ const DAU_CHI = KNL_AI.DAU_CHI;
 const SCOPE = KNL_AI.SCOPE;
 const EXAMPLE = { "Level 1": "Thực hiện kiểm tra thiết bị theo đúng quy trình.", "Level 2": "Phân tích nguyên nhân sự cố và điều phối người xử lý.", "Level 3": "Xây dựng quy trình phòng ngừa sự cố cho cả phòng." };
 /* Hai bộ Level: Cán bộ quản lý (bộ gốc, Level 3 là tạo cách làm chung cho cả phòng/công ty) và Nhân viên (Level 3 là chủ động dẫn dắt nghiệp vụ, khách hàng, tình huống phức tạp) */
-const GROUPS = KNL_AI.GROUPS;
+/* Cấp bậc do quản trị viên đặt (S.cfg.groups). Mỗi cấp bậc có bộ Level riêng hoàn toàn: tên cấp, định nghĩa, động từ, Dấu chỉ.
+   "ql" giữ ở S.cfg.rules và S.cfg.dauChi, "nv" ở rules.nv, các cấp còn lại ở rules.by[id] */
+const GROUPS = { ...KNL_AI.GROUPS };
+const DEFAULT_LD = KNL_AI.DEFAULT_LD;
+const rawBag = g => g === "ql" ? S.cfg.rules : g === "nv" ? S.cfg.rules.nv : (S.cfg.rules.by || {})[g];
+const bag = g => rawBag(g) || (g === "nv" ? DEFAULT_NV : g === "ld" ? DEFAULT_LD : S.cfg.rules);
+const baseDauChi = g => g === "ld" ? DEFAULT_LD.dauChi : DAU_CHI;
+const baseScope = g => g === "nv" ? SCOPE_NV : g === "ld" ? DEFAULT_LD.scope : SCOPE;
+const exampleBase = g => g === "nv" ? EXAMPLE_NV : g === "ld" ? DEFAULT_LD.example : EXAMPLE;
+const dauChiOf = g => g === "ql" ? S.cfg.dauChi : (rawBag(g) || {}).dauChi || (g === "ld" ? DEFAULT_LD.dauChi : S.cfg.dauChi);
+/* Chỉ quản trị viên được ghi vào quy tắc: tạo sẵn bộ riêng cho từng cấp bậc để sửa cấp này không lan sang cấp khác */
+function syncGroups() {
+  if (!S || !S.cfg || !S.cfg.rules) return;
+  if (AUTH.user && AUTH.user.role === "admin") {
+    if (!S.cfg.groups) {
+      S.cfg.groups = Object.entries(KNL_AI.GROUPS).map(([id, name]) => ({ id, name }));
+      if (S.cfg.rules.managers) S.cfg.rules.managers = S.cfg.rules.managers.filter(h => !DEFAULT_LD.titles.includes(h));
+    }
+    S.cfg.groups.forEach(({ id }) => {
+      if (id === "ql") return;
+      if (id === "nv") S.cfg.rules.nv = S.cfg.rules.nv || clone(DEFAULT_NV);
+      else { S.cfg.rules.by = S.cfg.rules.by || {}; S.cfg.rules.by[id] = S.cfg.rules.by[id] || clone(DEFAULT_LD); }
+      const b = rawBag(id);
+      if (!b.dauChi) b.dauChi = { ...(id === "ld" ? DEFAULT_LD.dauChi : S.cfg.dauChi) };
+    });
+  }
+  const list = S.cfg.groups || Object.entries(KNL_AI.GROUPS).map(([id, name]) => ({ id, name }));
+  Object.keys(GROUPS).forEach(k => delete GROUPS[k]);
+  list.forEach(g => { GROUPS[g.id] = g.name; });
+}
 const SCOPE_NV = KNL_AI.SCOPE_NV;
 /* Bản mặc định cũ, đã lưu sẵn trong dữ liệu chung: gặp đúng bản này thì coi như chưa sửa */
 const OLD_SCOPE_NV = KNL_AI.OLD_SCOPE_NV;
@@ -994,19 +1023,27 @@ const SIZE_MAX = { bg: 2000, brief: 200, real: 20, pdf: 60, check: 200 };
 const rangeOf = k => { const v = (S.cfg.rules.size || {})[k] || DEFAULT_SIZE[k]; return [...v].sort((a, b) => a - b); };
 const rangeText = k => [...new Set(rangeOf(k))].join("–");
 const ruleOn = k => S.cfg.rules[k] !== false;   /* period, vagueBlock, inherit: mặc định bật */
-const groupOf = o => (o && o.group === "nv" ? "nv" : "ql");
+const groupOf = o => (o && Object.prototype.hasOwnProperty.call(GROUPS, o.group) ? o.group : "ql");
 /* Bộ quy tắc theo nhóm: dùng chung các ngưỡng, riêng động từ và động từ cấp cao theo nhóm */
-const rulesFor = g => g === "nv" && S.cfg.rules.nv ? { ...S.cfg.rules, verbs: S.cfg.rules.nv.verbs, high: S.cfg.rules.nv.high } : S.cfg.rules;
+const rulesFor = g => g === "ql" ? S.cfg.rules : { ...S.cfg.rules, verbs: bag(g).verbs, high: bag(g).high };
 /* Định nghĩa và ví dụ của từng level: lấy bản quản trị viên đã sửa, ô để trống thì dùng bản mặc định */
-const lvSaved = (g, key) => { const set = ((g === "nv" ? S.cfg.rules.nv : S.cfg.rules) || {})[key]; return set && !(g === "nv" && key === "scope" && LEVELS.every(l => set[l] === OLD_SCOPE_NV[l])) ? set : null; };
-const lvText = (g, key) => { const base = { scope: { ql: SCOPE, nv: SCOPE_NV }, example: { ql: EXAMPLE, nv: EXAMPLE_NV } }[key][g], set = lvSaved(g, key) || {}; return Object.fromEntries(LEVELS.map(l => [l, (set[l] || "").trim() || base[l]])); };
+const lvSaved = (g, key) => { const set = (rawBag(g) || {})[key]; return set && !(g === "nv" && key === "scope" && LEVELS.every(l => set[l] === OLD_SCOPE_NV[l])) ? set : null; };
+const lvText = (g, key) => { const base = key === "scope" ? baseScope(g) : exampleBase(g), set = lvSaved(g, key) || {}; return Object.fromEntries(LEVELS.map(l => [l, (set[l] || "").trim() || base[l]])); };
 const scopeFor = g => lvText(g, "scope"), exampleFor = g => lvText(g, "example");
 /* Nhóm đang làm việc: khung đang mở, nếu không thì form đang điền */
 const activeGroup = () => { const f = typeof cur === "function" && S.ui && TYPES[S.ui.sec] ? cur() : null; return f ? groupOf(f) : groupOf(S.ui && TYPES[S.ui.sec] ? S.forms[S.ui.sec] : null); };
 /* Chức danh quản lý thì mặc định bộ Cán bộ quản lý, còn lại là Nhân viên (người dùng đổi được) */
-const MANAGER_HEADS = ["tổng giám đốc", "phó tổng giám đốc", "giám đốc", "phó giám đốc", "trưởng phòng", "phó trưởng phòng", "phó phòng", "trưởng nhóm", "trưởng ca", "trưởng bộ phận", "tổ trưởng", "quản lý", "trưởng"];
+const MANAGER_HEADS = ["trưởng phòng", "phó trưởng phòng", "phó phòng", "trưởng nhóm", "trưởng ca", "trưởng bộ phận", "tổ trưởng", "quản lý", "trưởng"];
 const managerHeads = () => S.cfg.rules.managers || MANAGER_HEADS;
-const guessGroup = pos => { const low = ` ${String(pos || "").toLocaleLowerCase("vi")} `; return managerHeads().some(h => low.startsWith(` ${h} `)) ? "ql" : "nv"; };
+const headsOf = g => g === "ql" ? managerHeads() : bag(g).titles || [];
+const setHeads = (g, list) => { if (g === "ql") S.cfg.rules.managers = list; else rawBag(g).titles = list; };
+/* Chức danh khớp dài nhất thắng; không khớp cấp nào thì là Nhân viên */
+const guessGroup = pos => {
+  const low = ` ${String(pos || "").toLocaleLowerCase("vi")} `;
+  let best = "", len = 0;
+  Object.keys(GROUPS).forEach(g => headsOf(g).forEach(h => { if (h.length > len && low.startsWith(` ${h} `)) { best = g; len = h.length; } }));
+  return best || (GROUPS.nv ? "nv" : "ql");
+};
 const TYPES = {
   core: { label: "Cốt lõi", group: "NL Cốt lõi", prefix: "CL", sources: ["vanhoa", "chienluoc", "khungcu", "khac"], rec: ["vanhoa", "chienluoc"],
     about: "Năng lực chung cho mọi nhân viên." },
@@ -1116,6 +1153,7 @@ function migrate() {
   Object.entries(OLD_ASK).forEach(([k, v]) => { const q = askAt(k); if (q && q.text === v) q.text = askAt(k, DEFAULT_ASK.q).text; });
   if (S.cfg.rules.dupAct === undefined) S.cfg.rules.dupAct = DEFAULT_RULES.dupAct;
   if (!S.cfg.rules.nv) S.cfg.rules.nv = clone(DEFAULT_NV);
+  syncGroups();
   if (!S.forms) S.forms = { core: newForm("core"), cm: newForm("cm") };
   delete S.form;
   if (!S.cur || typeof S.cur !== "object") { const f = frameById(S.cur); S.cur = { core: null, cm: null }; if (f) S.cur[f.type] = f.id; }
@@ -2182,7 +2220,7 @@ const verMap = sel => Object.fromEntries(sel.map(docById).filter(Boolean).map(d 
 function snapshotOf(f) {
   return clone({ type: f.type, name: f.name.trim(), dept: f.dept.trim(), pos: f.pos.trim(), senior: f.senior.trim(), sel: f.sel,
     items: f.items.map(i => ({ id: i.id, name: i.name.trim(), def: i.def.trim(), l: i.l.map(t => t.trim()), from: i.from, origin: i.origin, ...(i.unsure ? { unsure: true } : {}), ...(i.why ? { why: i.why } : {}), ...(i.comp ? { comp: i.comp } : {}), acc: i.acc, accWhy: i.accWhy, accFlags: i.accFlags })),
-    skip: f.skip, keep: f.keep, ...(Object.keys(f.must || {}).length ? { must: f.must } : {}), ...(groupOf(f) === "nv" ? { group: "nv" } : {}) });
+    skip: f.skip, keep: f.keep, ...(Object.keys(f.must || {}).length ? { must: f.must } : {}), ...(groupOf(f) !== "ql" ? { group: groupOf(f) } : {}) });
 }
 function dirty(f) {
   const v = latest(f); if (!v) return true;
@@ -2202,7 +2240,7 @@ function codeOf(type, name) {
 }
 function pushVersion(f, snap, note, mark = nextSeq()) {
   snap.items.forEach(i => { i.code = codeOf(snap.type, i.name); });
-  snap.sources = snap.sel.map(srcName); snap.dauChi = { ...S.cfg.dauChi }; stampNames(snap); snap.sourceDates = snap.sel.map(srcDate);
+  snap.sources = snap.sel.map(srcName); snap.dauChi = { ...dauChiOf(groupOf(f)) }; stampNames(snap); snap.sourceDates = snap.sel.map(srcDate);
   /* Bản chép từ phiên bản cũ giữ nguyên số bản tài liệu đã rà soát */
   snap.srcVer = snap.srcVer || verMap(snap.sel);
   f.versions.push({ v: f.versions.length + 1, at: nowStamp(), mark, note, snap });
@@ -2359,8 +2397,7 @@ const AI_TASKS = KNL_AI.AI_TASKS;
 /* Quản trị viên đã viết định nghĩa riêng mà phần mô tả của Dấu chỉ vẫn là bản mặc định: chỉ gửi tên cấp,
    để mô tả cũ không trái với định nghĩa mới. Mô tả đã sửa ở Khuôn đầu ra thì vẫn gửi */
 const dauChiDesc = t => String(t || "").split(":").slice(1).join(":").trim();
-const dauChiForAI = (g, l) => ((lvSaved(g, "scope") || {})[l] || "").trim() && scopeFor(g)[l] !== ({ ql: SCOPE, nv: SCOPE_NV })[g][l] && dauChiDesc(S.cfg.dauChi[l]) === dauChiDesc(DAU_CHI[l]) ? lvName(l).trim() || l : S.cfg.dauChi[l];
-/* Luật bắt buộc, dựng từ cấu hình quản trị: đổi ở Quy tắc AI là lệnh đổi theo */
+const dauChiForAI = (g, l) => ((lvSaved(g, "scope") || {})[l] || "").trim() && scopeFor(g)[l] !== baseScope(g)[l] && dauChiDesc(dauChiOf(g)[l]) === dauChiDesc(baseDauChi(g)[l]) ? lvName(l, g).trim() || l : dauChiOf(g)[l];
 function aiRules(group = "ql") {
   const B = rulesFor(group), A = S.cfg.ask, SC = scopeFor(group);
   return {
@@ -2410,7 +2447,7 @@ const fillSchema = (x, r) => JSON.parse(JSON.stringify(x).replace(/"\{max\}"/g, 
 /* Gen lại một phần thì trường của phần đó là bắt buộc, tránh AI trả thiếu rồi coi như không đổi */
 const REGEN_REQ = KNL_AI.REGEN_REQ;
 function promptFor(task, input) {
-  const g = input && input.levelGroup === "nv" ? "nv" : "ql", r = aiRules(g), schema = fillSchema(AI_TASKS[task].schema, r);
+  const g = input && GROUPS[input.levelGroup] ? input.levelGroup : "ql", r = aiRules(g), schema = fillSchema(AI_TASKS[task].schema, r);
   if (task === "regen" && input && REGEN_REQ[input.partKey]) schema.required = REGEN_REQ[input.partKey];
   return { task, system: systemText(task, g), input, schema };
 }
@@ -2539,7 +2576,7 @@ const errLine = (m, tail) => `${aiErrText(m)} ${tail}`;
 /* Kết quả AI đã có thì cất lại (theo từng người dùng, trên máy đó) để bấm qua lại không tốn lượt.
    Khóa gồm mọi thứ làm kết quả khác đi: nguồn, vị trí, nhóm, quy tắc. Đổi một thứ là khóa khác, AI mới chạy lại */
 const LOG_MAX = 8;
-const rulesSig = () => JSON.stringify([S.cfg.ask, S.cfg.rules, S.cfg.prompts || {}, S.cfg.glossary]);
+const rulesSig = () => JSON.stringify([S.cfg.ask, S.cfg.rules, S.cfg.groups || [], S.cfg.dauChi, S.cfg.prompts || {}, S.cfg.glossary]);
 const logGet = (box, k) => ((S.aiLog || {})[box] || []).find(x => x.k === k) || null;
 function logPut(box, k, val) {
   S.aiLog = S.aiLog || {};
@@ -3020,6 +3057,7 @@ const AI_SECS = ["suggest", "ask", "mece", "quality", "verbs", "glossary", "temp
 /* Giải thích nằm sau chữ i: rê chuột hoặc bấm vào mới hiện */
 const tip = (html, cls = "") => `<span class="tip ${cls}"><button type="button" class="tip-i" aria-label="Giải thích">${ic("info")}</button><span class="tip-b"><span class="tip-c">${html}</span></span></span>`;
 function render(anim) {
+  syncGroups();
   const a = document.activeElement;
   let f = null, aa = null, ss = null, se = null;
   if (a && a.dataset && a.dataset.f) { f = a.dataset.f; aa = a.dataset.a ?? null; try { ss = a.selectionStart; se = a.selectionEnd; } catch (e) { /* ô không có con trỏ */ } }
@@ -3043,9 +3081,9 @@ const note = (cls, icon, title, body = "") => `<div class="note ${cls}">${ic(ico
 const kindBadge = t => `<span class="kind k-${t}">${TYPES[t].label}</span>`;
 const scopeLine = f => f.type === "core" ? "Năng lực chung cho nhân viên" : [f.pos || f.dept || "Chưa có vị trí", f.senior && `Thâm niên: ${f.senior}`, GROUPS[groupOf(f)]].filter(Boolean).map(esc).join(" · ");
 /* Tên cấp là phần trước dấu hai chấm của Dấu chỉ, nên đổi tên ở đâu thì cột Dấu chỉ của file cũng đổi theo */
-const lvName = l => (S.cfg.dauChi[l] || "").split(":")[0];
-const setLvName = (l, v) => { const rest = (S.cfg.dauChi[l] || "").split(":").slice(1).join(":").trim(), name = String(v).replace(/[:\n]/g, " ").replace(/^\s+/, ""); S.cfg.dauChi[l] = rest ? `${name}: ${rest}` : name; };
-const lvShort = l => (S.cfg.dauChi[l] || "").split(":")[0] || l;
+const lvName = (l, g) => (dauChiOf(g)[l] || "").split(":")[0];
+const setLvName = (g, l, v) => { const set = dauChiOf(g), rest = (set[l] || "").split(":").slice(1).join(":").trim(), name = String(v).replace(/[:\n]/g, " ").replace(/^\s+/, ""); set[l] = rest ? `${name}: ${rest}` : name; };
+const lvShort = (l, g) => (dauChiOf(g)[l] || "").split(":")[0] || l;
 const lvBadge = l => { const n = LEVELS.indexOf(l) + 1; return `<span class="lvb l${n}"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>${esc(l)}</span>`; };
 const empty = (icon, title, text, actions = "") => `<div class="empty"><div class="bub">${ic(icon)}</div><b>${title}</b><p>${text}</p>${actions ? `<div class="row">${actions}</div>` : ""}</div>`;
 function shell() {
@@ -3291,7 +3329,7 @@ function boardTable(f) {
     const n = flagReasons(f, it).length, code = S.codes[`${f.type === "core" ? "core" : "x"}|${nameKey(it.name)}`], rg = R.regen && R.regen.id === it.id, hs = R.hist && R.hist.id === it.id, more = R.ftip === it.id;
     const extra = more || rg || hs ? `<tr class="regenrow"><td colspan="6">${more ? itemInfo(f, it) : ""}${rg ? regenBox(f, it) : ""}${hs ? histBox(f, it) : ""}</td></tr>` : "";
     const tools = `<div class="ract">${n ? btn("flag-tip", `Cần xem (${n})`, it.id, "tag t-red flagb", `aria-expanded="${more}"`) : ""}<span class="ricons">${icon("regen-open", "refresh", "AI viết lại", `${it.id}|all`, rg)}${(it.hist || []).length > 1 ? icon("hist-open", "clock", "Lịch sử", it.id, hs) : ""}${icon("item-del", "trash", "Bỏ năng lực này", it.id)}</span></div>`;
-    return `<tbody class="${hlc(it.id)}" id="it-${it.id}">${it.l.map((t, i) => `<tr>${i ? "" : `<td rowspan="3" class="grp">${esc(groupName(f.type))}${code ? ` (${code})` : ""}</td><td rowspan="3"><div class="nmrow">${cell(it, "name", "Tên năng lực", "nmcell")}${icon("flag-tip", "info", "Xem nguồn", it.id, more)}</div>${tools}</td><td rowspan="3">${cell(it, "def", "Định nghĩa")}</td>`}<td class="nw">${LEVELS[i]}</td><td class="sign">${esc(S.cfg.dauChi[LEVELS[i]])}</td><td>${cell(it, `l${i}`, LEVELS[i])}</td></tr>`).join("")}${extra}</tbody>`;
+    return `<tbody class="${hlc(it.id)}" id="it-${it.id}">${it.l.map((t, i) => `<tr>${i ? "" : `<td rowspan="3" class="grp">${esc(groupName(f.type))}${code ? ` (${code})` : ""}</td><td rowspan="3"><div class="nmrow">${cell(it, "name", "Tên năng lực", "nmcell")}${icon("flag-tip", "info", "Xem nguồn", it.id, more)}</div>${tools}</td><td rowspan="3">${cell(it, "def", "Định nghĩa")}</td>`}<td class="nw">${LEVELS[i]}</td><td class="sign">${esc(dauChiOf(groupOf(f))[LEVELS[i]])}</td><td>${cell(it, `l${i}`, LEVELS[i])}</td></tr>`).join("")}${extra}</tbody>`;
   }).join("");
   return `<div class="tw"><table class="tbl pv board6"><thead><tr>${headNames().map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>${rows}</table></div>`;
 }
@@ -3470,8 +3508,8 @@ function pageDetail(f) {
    QUẢN TRỊ VIÊN
    ===================================================================== */
 /* Nhóm cấp bậc mà động từ trong tài liệu này áp dụng: theo vị trí của tài liệu, tài liệu chung thì cả hai */
-const verbSet = g => g === "nv" ? S.cfg.rules.nv.verbs : S.cfg.rules.verbs;
-const docGroups = d => d.pos ? [guessGroup(d.pos)] : ["ql", "nv"];
+const verbSet = g => bag(g).verbs;
+const docGroups = d => d.pos ? [guessGroup(d.pos)] : Object.keys(GROUPS);
 const hasVerb = (g, w) => LEVELS.some(l => verbSet(g)[l].some(x => key(x) === key(w)));
 const knownVague = w => S.cfg.rules.vague.some(x => key(x) === key(w));
 /* AI đã đọc đúng bản đang dùng của tài liệu */
@@ -3536,7 +3574,7 @@ function readBefore(d) {
 function takeWords(d, data, lines, verbs, vague, known0 = () => false) {
   const clean = w => String(w || "").toLocaleLowerCase("vi").replace(/\s+/g, " ").replace(/^[\s.,;:“”"'()-]+|[\s.,;:“”"'()-]+$/g, "");
   const at = w => { const n = words(w).length; return n >= 1 && n <= 4 ? lines.find(t => hasTerm(t, w)) : ""; };
-  (data.vague || []).forEach(v => { const w = clean(v), line = at(w); if (line && !known0(w) && !knownVague(w) && !hasVerb("ql", w) && !hasVerb("nv", w) && !vague.some(x => key(x.word) === key(w))) vague.push({ word: w, line }); });
+  (data.vague || []).forEach(v => { const w = clean(v), line = at(w); if (line && !known0(w) && !knownVague(w) && !Object.keys(GROUPS).some(g => hasVerb(g, w)) && !vague.some(x => key(x.word) === key(w))) vague.push({ word: w, line }); });
   (data.verbs || []).forEach(v => { const w = clean((v || {}).word), line = at(w); if (line && !known0(w) && LEVELS.includes(v.level) && !knownVague(w) && !vague.some(x => key(x.word) === key(w)) && !verbs.some(x => key(x.word) === key(w)) && docGroups(d).some(g => !hasVerb(g, w))) verbs.push({ word: w, level: v.level, line }); });
 }
 /* Lượt AI đọc link đã tìm luôn động từ, từ mơ hồ: lưu lại để khỏi gọi AI lần nữa */
@@ -3785,10 +3823,10 @@ function pageSuggest() {
 const chipList = (arr, kind, lv = "") => `<div class="chips">${arr.map((w, i) => `<span class="chip">${esc(w)}${btn("a-chipdel", ic("x"), `${kind}|${lv}|${i}`, "", `aria-label="Bỏ ${esc(w)}"`)}</span>`).join("") || `<span class="small muted">Chưa có.</span>`}</div>`;
 const addRow = (f, act, val, label, a = "") => `<div class="addrow" style="margin-top:10px"><input class="in-t" type="text" data-f="${f}" data-a="${a}" data-enter="${act}" value="${esc(val)}" placeholder="${label}" aria-label="${label} ${a}">${btn(act, `${ic("plus")}Thêm`, a, "btn btn-sm")}</div>`;
 /* Bộ động từ đang sửa ở trang quản trị: Cán bộ quản lý (mặc định) hoặc Nhân viên */
-const vg = () => R.a.vg === "nv" ? "nv" : "ql";
+const vg = () => GROUPS[R.a.vg] ? R.a.vg : "ql";
 /* Động từ phải khớp tên cấp và định nghĩa. Nhớ bản đã khớp gần nhất, lệch là nhắc đổi động từ */
-const fitSig = g => JSON.stringify(LEVELS.map(l => [lvShort(l).trim(), scopeFor(g)[l]]));
-const fitBase = g => JSON.stringify(LEVELS.map(l => [DAU_CHI[l].split(":")[0], (g === "nv" ? SCOPE_NV : SCOPE)[l]]));
+const fitSig = g => JSON.stringify(LEVELS.map(l => [lvShort(l, g).trim(), scopeFor(g)[l]]));
+const fitBase = g => JSON.stringify(LEVELS.map(l => [baseDauChi(g)[l].split(":")[0], baseScope(g)[l]]));
 const fitOk = g => fitSig(g) === ((S.cfg.fit || {})[g] || fitBase(g));
 const setFit = g => { S.cfg.fit = { ...S.cfg.fit, [g]: fitSig(g) }; };
 async function runFit(g) {
@@ -3796,17 +3834,21 @@ async function runFit(g) {
   const clean = a => [...new Set((Array.isArray(a) ? a : []).map(w => String(w || "").toLocaleLowerCase("vi").replace(/\s+/g, " ").replace(/[.,;:“”"]/g, "").trim()).filter(w => w && words(w).length <= 4 && !knownVague(w)))];
   const parse = d => { const used = new Set(), out = {}; LEVELS.forEach((l, i) => { out[l] = clean(d[`level${i + 1}`]).filter(w => !used.has(key(w)) && used.add(key(w))); }); return out; };
   try {
-    const { data } = await callPart("verbs", { levelGroup: g, levels: LEVELS.map(l => ({ level: l, name: lvShort(l).trim(), definition: scopeFor(g)[l] })), currentVerbs: B.verbs, currentHigh: B.high, forbiddenWords: B.vague }, d => LEVELS.every(l => parse(d)[l].length >= 3) ? "" : "Mỗi level cần ít nhất 3 động từ, một động từ chỉ nằm ở một level.");
+    const { data } = await callPart("verbs", { levelGroup: g, levels: LEVELS.map((l, i) => { const name = lvShort(l, g).trim(), old = JSON.parse((S.cfg.fit || {})[g] || fitBase(g))[i][0]; return { level: l, name, ...(old !== name ? { previousName: old } : {}), definition: scopeFor(g)[l] }; }), currentVerbs: B.verbs, currentHigh: B.high, forbiddenWords: B.vague }, d => LEVELS.every(l => parse(d)[l].length >= 3) ? "" : "Mỗi level cần ít nhất 3 động từ, một động từ chỉ nằm ở một level.");
     const verbs = parse(data), one = new Set(verbs["Level 1"].map(key));
     if (!LEVELS.every(l => verbs[l].length >= 3)) throw new Error("AI trả thiếu động từ");
     /* Đã đăng xuất, hoặc định nghĩa lại đổi trong lúc chờ: bỏ kết quả này, lượt sau làm theo bản mới */
     if (R.fit !== mine) return;
     R.fit = null;
     if (mine.sig === fitSig(g)) {
-      const to = g === "nv" ? S.cfg.rules.nv : S.cfg.rules;
+      const to = rawBag(g);
+      const flat = v => LEVELS.flatMap(l => v[l].map(w => `${key(w)}|${l}`)), was = new Set(flat(to.verbs)), now = new Set(flat(verbs));
+      const added = LEVELS.flatMap(l => verbs[l].filter(w => !was.has(`${key(w)}|${l}`)).map(w => `${w} (${l})`)), gone = LEVELS.flatMap(l => to.verbs[l].filter(w => !now.has(`${key(w)}|${l}`)));
       R.fitUndo = { ...R.fitUndo, [g]: { verbs: clone(to.verbs), high: [...to.high], sig: mine.sig } };
       Object.assign(to, { verbs, high: clean(data.high).filter(w => !one.has(key(w))) });
-      setFit(g); save(); toast(`Đã tự đổi động từ nhóm ${GROUPS[g]} theo định nghĩa mới.`);
+      const note = added.length || gone.length ? `AI vừa cập nhật${added.length ? `: thêm ${added.join(", ")}` : ""}${gone.length ? `; bỏ hoặc chuyển ${gone.join(", ")}` : ""}.` : "AI đã xét lại: động từ đang có vẫn khớp, không đổi.";
+      R.fitNote = { ...R.fitNote, [g]: { note, sig: mine.sig } };
+      setFit(g); save(); toast(`Đã cập nhật động từ cấp bậc ${GROUPS[g]}.`);
     }
   } catch (e) {
     if (R.fit !== mine) return;
@@ -3814,7 +3856,7 @@ async function runFit(g) {
   }
   render();
 }
-/* Quản trị viên đổi tên cấp hoặc định nghĩa thì AI tự đổi động từ, không hỏi. Chờ gõ xong (rời ô) rồi mới gọi.
+/* Quản trị viên đổi tên cấp hoặc định nghĩa thì AI tự đổi động từ, không hỏi. Ngừng gõ 2,5 giây là gọi, không đợi rời ô.
    Lỗi thì không gọi lại cho đúng bản đó, tránh đốt lượt; bấm Thử lại để gọi tiếp */
 /* Từ tìm được trong tài liệu được AI xếp Level theo định nghĩa lúc đọc (scan.fit). Đổi định nghĩa thì xếp lại.
    Tài liệu đọc từ trước khi có scan.fit coi như xếp theo định nghĩa mặc định. Tài liệu chung theo định nghĩa nhóm đầu, như lúc đọc */
@@ -3823,7 +3865,7 @@ const relevelDocs = g => S.docs.filter(d => d.scan && d.scan.verbs.length && doc
 async function runRelevel(g) {
   const sig = fitSig(g), mine = R.rel = { g, sig, loading: true, err: "" };
   const words = [...new Map(relevelDocs(g).flatMap(d => d.scan.verbs).map(v => [key(v.word), { word: v.word, line: v.line }])).values()];
-  const levels = LEVELS.map(l => ({ level: l, name: lvShort(l).trim(), definition: scopeFor(g)[l] })), found = new Map();
+  const levels = LEVELS.map(l => ({ level: l, name: lvShort(l, g).trim(), definition: scopeFor(g)[l] })), found = new Map();
   render();
   try {
     for (let i = 0; i < words.length; i += RELEVEL_BATCH) {
@@ -3865,14 +3907,12 @@ function scheduleFit() {
   clearTimeout(fitTimer);
   fitTimer = setTimeout(() => {
     if (!AUTH.user || AUTH.user.role !== "admin" || !SYNC.base || !aiActive() || (R.fit && R.fit.loading) || (R.rel && R.rel.loading)) return;
-    const a = document.activeElement;
-    if (a && a.dataset && ["a-lvname", "a-lvtext", "a-dc"].includes(a.dataset.f)) return scheduleFit();
     const g = Object.keys(GROUPS).find(k => !fitOk(k) && (R.fitFail || {})[k] !== fitSig(k));
     if (g) return runFit(g);
     /* Động từ xong rồi mới xếp lại Level của từ đề xuất */
     const r = Object.keys(GROUPS).find(k => relevelDocs(k).length && (R.relFail || {})[k] !== fitSig(k));
     if (r) runRelevel(r);
-  }, 1500);
+  }, 2500);
 }
 function fitPanel(g) {
   const name = GROUPS[g];
@@ -3882,10 +3922,10 @@ function fitPanel(g) {
     if (failed) return `<div class="fitbar on">${ic("warn")}<span><b class="small">Chưa đổi được động từ.</b><br><span class="small">${esc(R.fit.err)}</span></span><span class="row">${btn("a-fit", "Thử lại", "", "btn btn-sm btn-p")}</span></div>`;
     if (!aiActive()) return `<div class="fitbar on">${ic("warn")}<span class="small">Chưa nối AI nên động từ chưa tự đổi. Bạn tự sửa ở dưới.</span></div>`;
   }
-  const u = (R.fitUndo || {})[g];
-  return `<div class="fitbar">${ic("check")}<span class="small muted">Đổi tên cấp hay định nghĩa thì AI tự đổi động từ cho khớp.</span>${u && u.sig === fitSig(g) ? `<span class="row">${btn("a-fitundo", `Lấy lại động từ cũ (${name})`, "", "btn btn-sm btn-q")}</span>` : ""}</div>`;
+  const u = (R.fitUndo || {})[g], n = (R.fitNote || {})[g];
+  return `<div class="fitbar">${ic("check")}<span class="small muted">${n && n.sig === fitSig(g) ? esc(n.note) : "Đổi tên cấp hay định nghĩa thì AI tự đổi động từ cho khớp."}</span>${u && u.sig === fitSig(g) ? `<span class="row">${btn("a-fitundo", `Lấy lại động từ cũ (${name})`, "", "btn btn-sm btn-q")}</span>` : ""}</div>`;
 }
-const vset = () => vg() === "nv" ? S.cfg.rules.nv : S.cfg.rules;
+const vset = () => rawBag(vg());
 const groupTabs = () => `<div class="seg" role="group" aria-label="Nhóm cấp bậc" style="margin:0 0 14px">${Object.entries(GROUPS).map(([k, n]) => btn("a-vg", n, k, "", `aria-pressed="${vg() === k}"`)).join("")}</div>`;
 const PAGES = {
   core: () => pageFrames("core"), cm: () => pageFrames("cm"), mine: pageMine, sources: pageSources, suggest: pageSuggest,
@@ -3914,13 +3954,15 @@ const PAGES = {
   },
   verbs() {
     const g = vg(), B = rulesFor(g), A = R.a, sb = checkRow(A.sbText, A.sbLevel, B), hint = verbHint(A.sbText, A.sbLevel, B), SC = scopeFor(g), EX = exampleFor(g);
-    const own = { scope: lvSaved(g, "scope"), example: lvSaved(g, "example") }, edited = !!(own.scope || own.example), raw = (k, l, v) => own[k] && own[k][l] !== undefined ? own[k][l] : v;
+    const own = { scope: lvSaved(g, "scope"), example: lvSaved(g, "example") }, edited = !!(own.scope && LEVELS.some(l => own.scope[l] !== baseScope(g)[l])) || !!(own.example && LEVELS.some(l => own.example[l] !== exampleBase(g)[l])), raw = (k, l, v) => own[k] && own[k][l] !== undefined ? own[k][l] : v;
     const lvEdit = (k, l, label, v) => `<div class="fld"><label class="lbl" for="lv-${k}-${l.slice(-1)}">${label}</label><textarea class="in-t" id="lv-${k}-${l.slice(-1)}" data-f="a-lvtext" data-a="${k}|${l}" style="min-height:${k === "scope" ? 150 : 84}px">${esc(raw(k, l, v))}</textarea>${raw(k, l, v).trim() ? "" : `<span class="help">Để trống thì dùng bản mặc định.</span>`}</div>`;
-    return `${head("Quy tắc AI", "Động từ theo Level", "Sửa thẳng tên cấp, định nghĩa, ví dụ và động từ của từng level. AI soạn theo định nghĩa ở đây. Động từ chỉ để gợi ý. Ví dụ không gửi cho AI để tránh bị chép lại.", edited ? btn("a-lvreset", `${ic("refresh")}${R.arm === "lvreset" ? "Bấm lần nữa để khôi phục" : "Khôi phục định nghĩa mặc định"}`) : "")}
-    ${groupTabs()}<p class="small muted" style="margin:8px 0 14px">${g === "nv" ? "Dùng cho khung Chuyên môn của nhân viên." : "Dùng cho khung Cốt lõi và khung Chuyên môn của cán bộ quản lý."} Tên cấp dùng chung cho cả hai nhóm và ghi vào cột Dấu chỉ của file. Phần mô tả của Dấu chỉ sửa ở ${btn("sec", "Khuôn đầu ra", "template", "linkbtn")}.</p>
+    return `${head("Quy tắc AI", "Động từ theo Level", "Sửa thẳng tên cấp, định nghĩa, ví dụ và động từ của từng level. AI soạn theo định nghĩa ở đây. Động từ chỉ để gợi ý. Ví dụ không gửi cho AI để tránh bị chép lại.", edited && ["ql", "nv", "ld"].includes(g) ? btn("a-lvreset", `${ic("refresh")}${R.arm === "lvreset" ? "Bấm lần nữa để khôi phục" : "Khôi phục định nghĩa mặc định"}`) : "")}
+    ${groupTabs()}${addRow("a-grpin", "a-grpadd", A.grpIn || "", "Thêm cấp bậc")}
+    <div class="row" style="margin-top:14px;align-items:flex-end"><div class="fld" style="margin:0;flex:0 1 320px"><label class="lbl" for="grp-name">Tên cấp bậc đang sửa</label><input class="in-t" id="grp-name" type="text" maxlength="40" data-f="a-grpname" value="${esc(GROUPS[g])}"></div>${g === "ql" ? "" : btn("a-grpdel", R.arm === "grpdel" ? "Bấm lần nữa để xóa" : "Xóa cấp bậc này", "", "btn btn-sm btn-q")}</div>
+    <p class="small muted" style="margin:8px 0 14px">${g === "ql" ? "Dùng cho khung Cốt lõi và khung Chuyên môn của cấp bậc này." : "Dùng cho khung Chuyên môn của cấp bậc này."} Tên cấp, định nghĩa và động từ ở đây là của riêng cấp bậc này, ghi vào cột Dấu chỉ của file. Phần mô tả của Dấu chỉ sửa ở ${btn("sec", "Khuôn đầu ra", "template", "linkbtn")}.</p>
     ${fitPanel(g)}${relevelBar()}
-    <div class="ladder">${LEVELS.map((l, i) => `<section class="panel pad lad l${i + 1}">${lvBadge(l)}<div class="fld"><label class="lbl" for="lv-name-${i + 1}">Tên cấp</label><input class="in-t lad-t" id="lv-name-${i + 1}" type="text" maxlength="40" data-f="a-lvname" data-a="${l}" value="${esc(lvName(l))}">${lvName(l).trim() ? "" : `<span class="help">Để trống thì chỉ hiện “${l}”.</span>`}<span class="help">Ghi trong file: “${esc(S.cfg.dauChi[l] || l)}”</span></div>${lvEdit("scope", l, "Định nghĩa", SC[l])}${lvEdit("example", l, "Ví dụ (cho người đọc)", EX[l])}<span class="lbl">Động từ</span>${chipList(B.verbs[l], "verb", l)}${addRow("a-verbin", "a-verbadd", A.verbIn[l] || "", "Thêm động từ", l)}</section>`).join("")}</div>
-    ${g === "ql" ? `<section class="panel pad" style="margin-top:16px"><h2 class="h3">Chức danh tính là cán bộ quản lý</h2><p class="small muted" style="margin:0 0 10px">Vị trí bắt đầu bằng một trong các cụm này thì web tự chọn Cán bộ quản lý. Người dùng vẫn đổi được.</p>${chipList(managerHeads(), "mgr")}${addRow("a-mgrin", "a-mgradd", A.mgrIn || "", "Thêm chức danh")}</section>` : ""}
+    <div class="ladder">${LEVELS.map((l, i) => `<section class="panel pad lad l${i + 1}">${lvBadge(l)}<div class="fld"><label class="lbl" for="lv-name-${i + 1}">Tên cấp</label><input class="in-t lad-t" id="lv-name-${i + 1}" type="text" maxlength="40" data-f="a-lvname" data-a="${l}" value="${esc(lvName(l, g))}">${lvName(l, g).trim() ? "" : `<span class="help">Để trống thì chỉ hiện “${l}”.</span>`}<span class="help">Ghi trong file: “${esc(dauChiOf(g)[l] || l)}”</span></div>${lvEdit("scope", l, "Định nghĩa", SC[l])}${lvEdit("example", l, "Ví dụ (cho người đọc)", EX[l])}<span class="lbl">Động từ</span>${chipList(B.verbs[l], "verb", l)}${addRow("a-verbin", "a-verbadd", A.verbIn[l] || "", "Thêm động từ", l)}</section>`).join("")}</div>
+    ${g === "nv" ? "" : `<section class="panel pad" style="margin-top:16px"><h2 class="h3">Chức danh tính là ${esc(GROUPS[g])}</h2><p class="small muted" style="margin:0 0 10px">Vị trí bắt đầu bằng một trong các cụm này thì web tự chọn cấp bậc này. Người dùng vẫn đổi được.</p>${chipList(headsOf(g), "mgr")}${addRow("a-mgrin", "a-mgradd", A.mgrIn || "", "Thêm chức danh")}</section>`}
     <section class="panel pad" style="margin-top:16px"><h2 class="h3">Thử một câu</h2><div class="two" style="margin:8px 0 0"><div><div class="seg" style="margin-bottom:10px">${LEVELS.map(l => btn("a-sblv", l, l, "", `aria-pressed="${A.sbLevel === l}"`)).join("")}</div><textarea class="in-t" data-f="a-sbtext" aria-label="Câu thử">${esc(A.sbText)}</textarea></div>
       <div>${sb.length ? `<ul class="qa" style="margin:0">${sb.map(x => `<li>${ic("flag", "no")}<span>${esc(x)}</span></li>`).join("")}</ul>` : note("n-green", "check", "Không bị gắn cờ")}${hint ? `<div style="margin-top:8px">${note("n-blue", "info", "Gợi ý, không bắt buộc", `<p>${esc(hint)}</p>`)}</div>` : ""}</div></div></section>`;
   },
@@ -3993,7 +4035,7 @@ const PAGES = {
       ${span("pdf", "File PDF AI đọc tối đa (số trang)", "Chỉ tính khi AI phải tự đọc cả file: file scan, lỗi font hoặc có bảng. Nhiều trang hơn thì lâu và tốn lượt hơn.")}
       ${span("check", "Kiểm tra file mới tải: số dòng AI xem", "AI xem từng này dòng của mỗi file để biết có đọc được không.")}</div>
       <label class="chk"><input class="sw" type="checkbox" data-f="a-rule" data-a="inherit" ${ruleOn("inherit") ? "checked" : ""}><span>Có chọn khung cũ thì AI phải kế thừa ít nhất 1 năng lực</span></label></section>
-    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Dấu chỉ theo level</h2><p class="small muted" style="margin:0 0 14px">Định dạng: <span class="mono">Tên cấp: mô tả</span>.</p><div class="lvlcol">${LEVELS.map(l => `<div><b class="strong">${l}</b><textarea class="in-t" data-f="a-dc" data-a="${l}" style="min-height:96px;margin-top:8px" aria-label="Dấu chỉ ${l}">${esc(S.cfg.dauChi[l])}</textarea>${!(S.cfg.dauChi[l] || "").trim() ? `<div class="errt">${ic("warn")}Chưa có Dấu chỉ</div>` : ""}</div>`).join("")}</div></section>`;
+    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Dấu chỉ theo level</h2><p class="small muted" style="margin:0 0 14px">Định dạng: <span class="mono">Tên cấp: mô tả</span>. Mỗi cấp bậc có Dấu chỉ riêng.</p>${groupTabs()}<div class="lvlcol">${LEVELS.map(l => `<div><b class="strong">${l}</b><textarea class="in-t" data-f="a-dc" data-a="${l}" style="min-height:96px;margin-top:8px" aria-label="Dấu chỉ ${l}">${esc(dauChiOf(vg())[l])}</textarea>${!(dauChiOf(vg())[l] || "").trim() ? `<div class="errt">${ic("warn")}Chưa có Dấu chỉ</div>` : ""}</div>`).join("")}</div></section>`;
   }
 };
 
@@ -4243,15 +4285,36 @@ const ACT = {
   restore(a) { const [id, v] = split(a), f = frameById(id); if (!f || !armed(`restore:${v}`)) return; restoreVersion(f, +v); ACT.edit(f.id); },
   "fw-del"(id) { const f = frameById(id); if (!f || !canDelete(f) || !armed(`del:${id}`)) return; S.frames = S.frames.filter(x => x.id !== id); delete S.forms.cm.pick[`fw:${id}`]; if (S.cur[f.type] === id) S.cur[f.type] = null; S.view = null; render(true); scrollTop(); },
   "a-lvreset"() { if (!armed("lvreset")) return; const o = vset(); delete o.scope; delete o.example; render(); },
-  "a-dcreset"() { if (!armed("dcreset")) return; S.cfg.dauChi = { ...DAU_CHI }; delete S.cfg.cols; delete S.cfg.groupNames; delete S.cfg.rules.size; delete S.cfg.rules.inherit; render(); },
-  "a-chipdel"(a) { const [kind, lv, i] = split(a), B = S.cfg.rules; if (kind === "mgr") B.managers = [...managerHeads()]; (kind === "mgr" ? B.managers : kind === "verb" ? vset().verbs[lv] : kind === "vague" ? B.vague : kind === "wide" ? S.cfg.ask.wide : vset().high).splice(+i, 1); render(); },
+  "a-dcreset"() { if (!armed("dcreset")) return; S.cfg.dauChi = { ...DAU_CHI }; (S.cfg.groups || []).forEach(x => { const b = x.id === "ql" ? null : rawBag(x.id); if (b) b.dauChi = { ...baseDauChi(x.id) }; }); delete S.cfg.cols; delete S.cfg.groupNames; delete S.cfg.rules.size; delete S.cfg.rules.inherit; render(); },
+  "a-chipdel"(a) { const [kind, lv, i] = split(a), B = S.cfg.rules; if (kind === "mgr") setHeads(vg(), [...headsOf(vg())]); (kind === "mgr" ? headsOf(vg()) : kind === "verb" ? vset().verbs[lv] : kind === "vague" ? B.vague : kind === "wide" ? S.cfg.ask.wide : vset().high).splice(+i, 1); render(); },
   "a-fit"() { R.fitFail = {}; runFit(vg()); },
   "a-relevel"() { R.relFail = {}; R.rel = null; render(); },
   "a-fitundo"() { const g = vg(), u = (R.fitUndo || {})[g]; if (!u) return; Object.assign(vset(), { verbs: clone(u.verbs), high: [...u.high] }); delete R.fitUndo[g]; toast("Đã lấy lại động từ cũ."); render(); },
-  "a-vg"(k) { R.a.vg = k === "nv" ? "nv" : "ql"; render(); },
+  "a-vg"(k) { R.a.vg = k; render(); },
+  "a-grpadd"() {
+    const name = (R.a.grpIn || "").trim().replace(/\s+/g, " "), from = vg();
+    if (!name) return;
+    if (Object.values(GROUPS).some(n => sameName(n, name))) return toast("Đã có cấp bậc tên này.", true);
+    /* Cấp bậc mới chép bộ Level của tab đang xem làm điểm bắt đầu, sau đó hai bên độc lập */
+    const id = `g${uid()}`;
+    S.cfg.rules.by = { ...S.cfg.rules.by, [id]: { verbs: clone(bag(from).verbs), high: [...bag(from).high], scope: { ...scopeFor(from) }, example: { ...exampleFor(from) }, dauChi: { ...dauChiOf(from) }, titles: [] } };
+    S.cfg.groups = [...S.cfg.groups, { id, name }];
+    syncGroups(); setFit(id); R.a.vg = id; R.a.grpIn = ""; render();
+    toast(`Đã thêm cấp bậc “${name}”. Sửa tên cấp và định nghĩa, AI tự đổi động từ.`);
+  },
+  "a-grpdel"() {
+    const g = vg(); if (g === "ql") return;
+    const used = S.frames.filter(f => f.group === g).length;
+    if (used) return toast(`Còn ${used} khung dùng cấp bậc này nên chưa xóa được.`, true);
+    if (!armed("grpdel")) return;
+    S.cfg.groups = S.cfg.groups.filter(x => x.id !== g);
+    if (S.cfg.rules.by) delete S.cfg.rules.by[g];
+    if (S.cfg.fit) delete S.cfg.fit[g];
+    syncGroups(); R.a.vg = "ql"; render();
+  },
   "a-verbadd"(lv) { addChip(vset().verbs[lv], R.a.verbIn[lv] || ""); R.a.verbIn[lv] = ""; render(); },
   "a-vagueadd"() { addChip(S.cfg.rules.vague, R.a.vagueIn); R.a.vagueIn = ""; render(); },
-  "a-mgradd"() { const l = [...managerHeads()]; addChip(l, R.a.mgrIn || ""); S.cfg.rules.managers = l; R.a.mgrIn = ""; render(); },
+  "a-mgradd"() { const l = [...headsOf(vg())]; addChip(l, R.a.mgrIn || ""); setHeads(vg(), l); R.a.mgrIn = ""; render(); },
   "a-prreset"(k) { if (!armed(`pr:${k}`)) return; if (S.cfg.prompts) delete S.cfg.prompts[k]; render(); },
   "a-highadd"() { addChip(vset().high, R.a.highIn); R.a.highIn = ""; render(); },
   "a-sblv"(lv) { R.a.sbLevel = lv; render(); },
@@ -4270,7 +4333,7 @@ const F = {
   /* Gõ vị trí: tự nhận nhóm để tìm tài liệu liên quan; đổi sang nhóm khác thì chọn lại tài liệu theo mặc định */
   "f-pos": v => { R.unpicked = {}; const F0 = form(), d = deptFromPos(v); F0.pos = v; F0.dept = d; F0.stage = 1; if (!F0.groupSet) F0.group = guessGroup(v); },
   "f-senior": v => { form().senior = v; },
-  "f-group": v => { const F0 = form(); F0.group = v === "ql" ? "ql" : "nv"; F0.groupSet = true; },
+  "f-group": v => { const F0 = form(); F0.group = GROUPS[v] ? v : "nv"; F0.groupSet = true; },
   "ask-q": v => { if (R.ask) { R.ask.q = v; R.ask.err = ""; } },
   pick: (v, id) => { form().pick[id] = v; if (!v) R.unpicked[id] = true; },
   "add-link": v => { R.add.link = v; R.add.linkErr = ""; R.add.linkRaw = null; },
@@ -4299,8 +4362,10 @@ const F = {
   "a-col": (v, i) => { const c = HEAD.map((_, n) => (S.cfg.cols || [])[n] || ""); c[+i] = v; S.cfg.cols = c; },
   "a-grp": (v, t) => { S.cfg.groupNames = { ...S.cfg.groupNames, [t]: v }; },
   "a-size": (v, a) => { const [k, i] = split(a), n = parseInt(v, 10); if (Number.isNaN(n)) return; const x = [...((S.cfg.rules.size || {})[k] || DEFAULT_SIZE[k])]; x[+i] = Math.min(SIZE_MAX[k] || 50, Math.max(k === "plat" ? 0 : 1, n)); S.cfg.rules.size = { ...S.cfg.rules.size, [k]: x }; },
-  "a-lvname": (v, l) => setLvName(l, v),
-  "a-dc": (v, l) => { S.cfg.dauChi[l] = v; },
+  "a-lvname": (v, l) => setLvName(vg(), l, v),
+  "a-dc": (v, l) => { dauChiOf(vg())[l] = v; },
+  "a-grpname": v => { const g = (S.cfg.groups || []).find(x => x.id === vg()); if (g && v.trim()) g.name = v.replace(/^\s+/, ""); },
+  "a-grpin": v => { R.a.grpIn = v; },
   "q-on": (v, k) => { if (askAt(k)) askAt(k).on = v; }, "q-text": (v, k) => { if (askAt(k)) askAt(k).text = v; },
   "q-max": v => { const n = parseInt(v, 10); S.cfg.ask.max = Math.min(MAX_ASK, Math.max(0, Number.isNaN(n) ? DEFAULT_ASK.max : n)); },
   "q-short": v => setShort("short", v), "q-shortkpi": v => setShort("shortKpi", v),
@@ -4436,7 +4501,7 @@ function addLink(A, x) {
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
   if (R.fmenu && !(el && el.dataset.act === "fmenu") && !e.target.closest(".mnu label")) { R.fmenu = false; if (!el) return render(); }
-  const keepArm = el && ["reset", "doc-del", "fw-del", "restore", "push-other", "q-reset", "a-dcreset", "a-lvreset", "a-prreset", "acct-del", "gap-skip-all", "gl-del-empty"].includes(el.dataset.act);
+  const keepArm = el && ["reset", "doc-del", "fw-del", "restore", "push-other", "q-reset", "a-dcreset", "a-lvreset", "a-grpdel", "a-prreset", "acct-del", "gap-skip-all", "gl-del-empty"].includes(el.dataset.act);
   if (R.arm && !keepArm) { R.arm = null; if (!el) { if (!e.target.closest("label")) render(); return; } }
   if (!el || el.disabled) return;
   const fn = ACT[el.dataset.act];

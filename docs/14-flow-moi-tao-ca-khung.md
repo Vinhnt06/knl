@@ -332,3 +332,9 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
 
 Trên bảng, mỗi năng lực có chữ i luôn hiện cạnh tên để xem nguồn (người dùng thường chỉ thấy “tài liệu chung của công ty”). Nút **Thêm tài liệu** soạn lại cả bảng từ đầu, bản cũ nằm trong Lịch sử. Đã bỏ nút Thêm năng lực dưới bảng.
 
+## Cấp bậc (2026-12-28)
+
+- Có sẵn Lãnh đạo, Cán bộ quản lý, Nhân viên. Quản trị viên thêm, đổi tên, xóa ở Quy tắc AI → Động từ theo Level. Cán bộ quản lý không xóa được (khung Cốt lõi dùng). Cấp đang có khung dùng thì chưa xóa được.
+- Mỗi cấp có tên cấp, định nghĩa, động từ, Dấu chỉ và chức danh riêng. Sửa cấp này không đổi cấp khác.
+- Đổi tên cấp hoặc định nghĩa thì ngừng gõ 2,5 giây là AI cập nhật động từ, thanh trên báo đã thêm, bỏ gì.
+

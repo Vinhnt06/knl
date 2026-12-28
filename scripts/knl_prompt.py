@@ -46,10 +46,29 @@ def _range_text(cfg: dict[str, Any], key: str) -> str:
     return "–".join(dict.fromkeys(str(x) for x in _range(cfg, key)))
 
 
+def _groups(cfg: dict[str, Any]) -> dict[str, str]:
+    """Các cấp bậc quản trị viên đặt; chưa đặt thì dùng bản mặc định."""
+    saved = cfg.get("groups")
+    out = {str(g.get("id")): str(g.get("name") or g.get("id")) for g in saved or [] if isinstance(g, dict) and g.get("id")}
+    return out or dict(SHARED["GROUPS"])
+
+
+def _bag(cfg: dict[str, Any], group: str) -> dict[str, Any]:
+    """Bộ Level riêng của một cấp bậc: định nghĩa, động từ, động từ cấp cao, Dấu chỉ."""
+    rules = cfg["rules"]
+    if group == "ql":
+        return rules
+    if group == "nv":
+        return {**SHARED["DEFAULT_NV"], **_dict(rules.get("nv"))}
+    own = _dict(_dict(rules.get("by")).get(group))
+    return {**(SHARED["DEFAULT_LD"] if group == "ld" else rules), **own}
+
+
 def _saved_levels(cfg: dict[str, Any], group: str) -> dict[str, Any]:
     """Định nghĩa level quản trị viên đã tự viết; bản mặc định cũ lưu sẵn thì coi như chưa sửa."""
     rules = cfg["rules"]
-    saved = _dict(_dict(rules.get("nv") if group == "nv" else rules).get("scope"))
+    raw = rules if group == "ql" else _dict(rules.get("nv")) if group == "nv" else _dict(_dict(rules.get("by")).get(group))
+    saved = _dict(raw.get("scope"))
     if group == "nv" and saved and all(saved.get(l) == SHARED["OLD_SCOPE_NV"][l] for l in LEVELS):
         return {}
     return saved
@@ -60,9 +79,11 @@ def _desc(text: Any) -> str:
 
 
 def _variables(cfg: dict[str, Any], group: str) -> dict[str, str]:
-    rules, ask, dau_chi = cfg["rules"], cfg["ask"], cfg["dauChi"]
-    own = {**SHARED["DEFAULT_NV"], **_dict(rules.get("nv"))} if group == "nv" else rules
-    base = SHARED["SCOPE_NV"] if group == "nv" else SHARED["SCOPE"]
+    rules, ask = cfg["rules"], cfg["ask"]
+    own = _bag(cfg, group)
+    base = {"nv": SHARED["SCOPE_NV"], "ld": SHARED["DEFAULT_LD"]["scope"]}.get(group, SHARED["SCOPE"])
+    base_sign = SHARED["DEFAULT_LD"]["dauChi"] if group == "ld" else SHARED["DAU_CHI"]
+    dau_chi = cfg["dauChi"] if group == "ql" else own.get("dauChi") or (base_sign if group == "ld" else cfg["dauChi"])
     saved = _saved_levels(cfg, group)
 
     levels = []
@@ -71,7 +92,7 @@ def _variables(cfg: dict[str, Any], group: str) -> dict[str, str]:
         scope = written or base[l]
         sign = dau_chi.get(l, "")
         # Định nghĩa đã viết riêng mà mô tả Dấu chỉ vẫn mặc định: chỉ gửi tên cấp, tránh hai mô tả trái nhau
-        if written and scope != base[l] and _desc(sign) == _desc(SHARED["DAU_CHI"][l]):
+        if written and scope != base[l] and _desc(sign) == _desc(base_sign[l]):
             sign = str(sign).split(":")[0].strip() or l
         levels.append(f"- {l} ({sign}): {scope} Động từ nên dùng: {', '.join(own['verbs'][l])}.")
 
@@ -88,7 +109,7 @@ def _variables(cfg: dict[str, Any], group: str) -> dict[str, str]:
     terms = [g for g in cfg.get("glossary") or [] if str(g.get("meaning") or "").strip()]
     return {
         "{tên cột}": " | ".join(head),
-        "{nhóm cấp bậc}": SHARED["GROUPS"][group],
+        "{nhóm cấp bậc}": _groups(cfg)[group],
         "{3 level}": "\n".join(levels),
         "{từ mơ hồ}": ", ".join(rules["vague"]),
         "{động từ cấp cao}": ", ".join(own["high"]),
@@ -128,7 +149,8 @@ def build(task: str, user_input: Any, data: Any = None) -> tuple[str, dict[str, 
         return _text(cfg, "term"), copy.deepcopy(SHARED["TERM_SCHEMA"])
 
     inp = _dict(user_input)
-    variables = _variables(cfg, "nv" if inp.get("levelGroup") == "nv" else "ql")
+    wanted = str(inp.get("levelGroup") or "")
+    variables = _variables(cfg, wanted if wanted in _groups(cfg) else "ql")
     system = _fill(_text(cfg, task), variables)
     if task not in SHARED["READ_TASKS"]:
         system = f"{_fill(_text(cfg, 'general'), variables)}\n\nVIỆC CẦN LÀM: {system}"
