@@ -3522,7 +3522,7 @@ function takeWords(d, data, lines, verbs, vague, known0 = () => false) {
 function scanFromLink(d, f) {
   if (S.ui.sec !== "sources" || !f.words || !docGroups(d).includes(f.words.group)) return;
   const verbs = [], vague = [], cap = rangeOf("scan")[0]; takeWords(d, f.words, d.lines.map(l => l.t), verbs, vague);
-  d.scan = { ver: d.ver, at: nowStamp(), verbs: verbs.slice(0, cap), vague: vague.slice(0, cap) };
+  d.scan = { ver: d.ver, at: nowStamp(), fit: fitSig(f.words.group), verbs: verbs.slice(0, cap), vague: vague.slice(0, cap) };
 }
 async function runScans() {
   if (R.scanning || !aiActive()) return;
@@ -3541,7 +3541,7 @@ async function runScans() {
         job.at++; if (R === mine && job.at <= job.of) render();
       }
       if (R !== mine) return;
-      const now = docById(d.id); if (now) { now.scan = { ver, at: nowStamp(), verbs: [...was.verbs, ...verbs.slice(0, cap)], vague: [...was.vague, ...vague.slice(0, cap)] }; save(); }
+      const now = docById(d.id); if (now) { now.scan = { ver, at: nowStamp(), fit: fitSig(group), verbs: [...was.verbs, ...verbs.slice(0, cap)], vague: [...was.vague, ...vague.slice(0, cap)] }; save(); }
     } catch (e) {
       if (R !== mine) return;
       /* Gemini lỗi thì dừng cả hàng: các tài liệu sau vẫn ở trạng thái chưa đọc, bấm lại được */
@@ -3757,7 +3757,7 @@ function pageSuggest() {
   const sug = ruleSuggestions(), tab = SUG_TABS[R.a.sugTab] ? R.a.sugTab : "verb", list = sug.filter(x => x.kind === tab), n = k => sug.filter(x => x.kind === k).length;
   const none = { verb: "Không có động từ mới", vague: "Không có từ mơ hồ mới", term: "Không có thuật ngữ mới" }[tab];
   return `${head("Quy tắc AI", "Đề xuất từ nguồn", "Từ mới tìm thấy trong tài liệu ở trang Nguồn. Bạn đồng ý thì mới đưa vào quy tắc.")}${emptyTermNote() ? `<div style="margin-bottom:12px">${emptyTermNote()}</div>` : ""}
-  ${readStatus()}
+  ${readStatus()}${relevelBar()}
   <div class="seg tabs">${Object.entries(SUG_TABS).map(([k, t]) => btn("sug-tab", `${t} <span class="mono">${n(k)}</span>`, k, "", `aria-pressed="${tab === k}"`)).join("")}</div>
   <section class="panel pad">${!S.docs.length ? empty("search", "Chưa có tài liệu", "Tải tài liệu ở mục Nguồn, từ tìm thấy sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources")) : !list.length ? empty("search", none, "Từ đã có trong quy tắc thì không đề xuất lại. Mở “Xem từng tài liệu ra được từ gì” ở trên để thấy đủ.") : tab === "verb" ? LEVELS.map(l => [l, list.filter(x => x.extra === l)]).filter(x => x[1].length).map(([l, xs]) => `<div class="wsec"><h2 class="h3">${l} <span class="small muted">(${xs.length})</span></h2>${xs.map(x => sugRow(x)).join("")}</div>`).join("") : `${tab === "term" ? `<p class="small muted" style="margin:0 0 8px">Thuật ngữ phải điền nghĩa mới đưa vào được.</p>` : ""}${list.map(x => sugRow(x)).join("")}`}</section>`;
 }
@@ -3795,15 +3795,62 @@ async function runFit(g) {
 }
 /* Quản trị viên đổi tên cấp hoặc định nghĩa thì AI tự đổi động từ, không hỏi. Chờ gõ xong (rời ô) rồi mới gọi.
    Lỗi thì không gọi lại cho đúng bản đó, tránh đốt lượt; bấm Thử lại để gọi tiếp */
+/* Từ tìm được trong tài liệu được AI xếp Level theo định nghĩa lúc đọc (scan.fit). Đổi định nghĩa thì xếp lại.
+   Tài liệu đọc từ trước khi có scan.fit coi như xếp theo định nghĩa mặc định. Tài liệu chung theo định nghĩa nhóm đầu, như lúc đọc */
+const RELEVEL_BATCH = 60;
+const relevelDocs = g => S.docs.filter(d => d.scan && d.scan.verbs.length && docGroups(d)[0] === g && (d.scan.fit || fitBase(g)) !== fitSig(g));
+async function runRelevel(g) {
+  const sig = fitSig(g), mine = R.rel = { g, sig, loading: true, err: "" };
+  const words = [...new Map(relevelDocs(g).flatMap(d => d.scan.verbs).map(v => [key(v.word), { word: v.word, line: v.line }])).values()];
+  const levels = LEVELS.map(l => ({ level: l, name: lvShort(l).trim(), definition: scopeFor(g)[l] })), found = new Map();
+  render();
+  try {
+    for (let i = 0; i < words.length; i += RELEVEL_BATCH) {
+      const part = words.slice(i, i + RELEVEL_BATCH);
+      const read = d => new Map((Array.isArray(d.words) ? d.words : []).filter(x => x && LEVELS.includes(x.level)).map(x => [key(String(x.word || "")), x.level]));
+      const { data } = await callPart("relevel", { levelGroup: g, levels, words: part }, d => { const got = read(d); return part.every(w => got.has(key(w.word))) ? "" : "Thiếu Level của một số từ."; });
+      if (R.rel !== mine || sig !== fitSig(g)) break;
+      read(data).forEach((l, w) => found.set(w, l));
+    }
+    if (R.rel !== mine) return;
+    R.rel = null;
+    if (sig === fitSig(g)) {
+      if (!words.every(w => found.has(key(w.word)))) throw new Error("AI trả thiếu Level");
+      relevelDocs(g).forEach(d => {
+        d.scan = { ...d.scan, fit: sig, verbs: d.scan.verbs.map(v => {
+          const level = found.get(key(v.word));
+          /* Từ đã bỏ qua thì vẫn bỏ qua sau khi đổi Level */
+          if (S.dismiss[`verb|${v.level}|${nameKey(v.word)}`]) S.dismiss[`verb|${level}|${nameKey(v.word)}`] = true;
+          return { ...v, level };
+        }) };
+      });
+      save(); toast(`Đã xếp lại Level cho ${words.length} từ đề xuất theo định nghĩa mới.`);
+    }
+  } catch (e) {
+    if (R.rel && R.rel !== mine) return;
+    R.rel = { ...mine, loading: false, err: aiErrText(e.message) }; R.relFail = { ...R.relFail, [g]: sig };
+  }
+  render();
+}
+function relevelBar() {
+  const x = R.rel;
+  if (!x) return "";
+  if (x.loading) return `<div class="fitbar on" role="status"><span class="spin" aria-hidden="true"></span><b class="small">AI đang xếp lại Level các từ theo định nghĩa mới…</b></div>`;
+  if ((R.relFail || {})[x.g] !== fitSig(x.g)) return "";
+  return `<div class="fitbar on">${ic("warn")}<span><b class="small">Chưa xếp lại được Level. Level đang hiện có thể theo định nghĩa cũ.</b><br><span class="small">${esc(x.err)}</span></span><span class="row">${btn("a-relevel", "Thử lại", "", "btn btn-sm btn-p")}</span></div>`;
+}
 let fitTimer = null;
 function scheduleFit() {
   clearTimeout(fitTimer);
   fitTimer = setTimeout(() => {
-    if (!AUTH.user || AUTH.user.role !== "admin" || !SYNC.base || !aiActive() || (R.fit && R.fit.loading)) return;
+    if (!AUTH.user || AUTH.user.role !== "admin" || !SYNC.base || !aiActive() || (R.fit && R.fit.loading) || (R.rel && R.rel.loading)) return;
     const a = document.activeElement;
     if (a && a.dataset && ["a-lvname", "a-lvtext", "a-dc"].includes(a.dataset.f)) return scheduleFit();
     const g = Object.keys(GROUPS).find(k => !fitOk(k) && (R.fitFail || {})[k] !== fitSig(k));
-    if (g) runFit(g);
+    if (g) return runFit(g);
+    /* Động từ xong rồi mới xếp lại Level của từ đề xuất */
+    const r = Object.keys(GROUPS).find(k => relevelDocs(k).length && (R.relFail || {})[k] !== fitSig(k));
+    if (r) runRelevel(r);
   }, 1500);
 }
 function fitPanel(g) {
@@ -3850,7 +3897,7 @@ const PAGES = {
     const lvEdit = (k, l, label, v) => `<div class="fld"><label class="lbl" for="lv-${k}-${l.slice(-1)}">${label}</label><textarea class="in-t" id="lv-${k}-${l.slice(-1)}" data-f="a-lvtext" data-a="${k}|${l}" style="min-height:${k === "scope" ? 150 : 84}px">${esc(raw(k, l, v))}</textarea>${raw(k, l, v).trim() ? "" : `<span class="help">Để trống thì dùng bản mặc định.</span>`}</div>`;
     return `${head("Quy tắc AI", "Động từ theo Level", "Sửa thẳng tên cấp, định nghĩa, ví dụ và động từ của từng level. AI soạn theo định nghĩa ở đây. Động từ chỉ để gợi ý. Ví dụ không gửi cho AI để tránh bị chép lại.", edited ? btn("a-lvreset", `${ic("refresh")}${R.arm === "lvreset" ? "Bấm lần nữa để khôi phục" : "Khôi phục định nghĩa mặc định"}`) : "")}
     ${groupTabs()}<p class="small muted" style="margin:8px 0 14px">${g === "nv" ? "Dùng cho khung Chuyên môn của nhân viên." : "Dùng cho khung Cốt lõi và khung Chuyên môn của cán bộ quản lý."} Tên cấp dùng chung cho cả hai nhóm và ghi vào cột Dấu chỉ của file. Phần mô tả của Dấu chỉ sửa ở ${btn("sec", "Khuôn đầu ra", "template", "linkbtn")}.</p>
-    ${fitPanel(g)}
+    ${fitPanel(g)}${relevelBar()}
     <div class="ladder">${LEVELS.map((l, i) => `<section class="panel pad lad l${i + 1}">${lvBadge(l)}<div class="fld"><label class="lbl" for="lv-name-${i + 1}">Tên cấp</label><input class="in-t lad-t" id="lv-name-${i + 1}" type="text" maxlength="40" data-f="a-lvname" data-a="${l}" value="${esc(lvName(l))}">${lvName(l).trim() ? "" : `<span class="help">Để trống thì chỉ hiện “${l}”.</span>`}<span class="help">Ghi trong file: “${esc(S.cfg.dauChi[l] || l)}”</span></div>${lvEdit("scope", l, "Định nghĩa", SC[l])}${lvEdit("example", l, "Ví dụ (cho người đọc)", EX[l])}<span class="lbl">Động từ</span>${chipList(B.verbs[l], "verb", l)}${addRow("a-verbin", "a-verbadd", A.verbIn[l] || "", "Thêm động từ", l)}</section>`).join("")}</div>
     ${g === "ql" ? `<section class="panel pad" style="margin-top:16px"><h2 class="h3">Chức danh tính là cán bộ quản lý</h2><p class="small muted" style="margin:0 0 10px">Vị trí bắt đầu bằng một trong các cụm này thì web tự chọn Cán bộ quản lý. Người dùng vẫn đổi được.</p>${chipList(managerHeads(), "mgr")}${addRow("a-mgrin", "a-mgradd", A.mgrIn || "", "Thêm chức danh")}</section>` : ""}
     <section class="panel pad" style="margin-top:16px"><h2 class="h3">Thử một câu</h2><div class="two" style="margin:8px 0 0"><div><div class="seg" style="margin-bottom:10px">${LEVELS.map(l => btn("a-sblv", l, l, "", `aria-pressed="${A.sbLevel === l}"`)).join("")}</div><textarea class="in-t" data-f="a-sbtext" aria-label="Câu thử">${esc(A.sbText)}</textarea></div>
@@ -4173,6 +4220,7 @@ const ACT = {
   "a-dcreset"() { if (!armed("dcreset")) return; S.cfg.dauChi = { ...DAU_CHI }; delete S.cfg.cols; delete S.cfg.groupNames; delete S.cfg.rules.size; delete S.cfg.rules.inherit; render(); },
   "a-chipdel"(a) { const [kind, lv, i] = split(a), B = S.cfg.rules; if (kind === "mgr") B.managers = [...managerHeads()]; (kind === "mgr" ? B.managers : kind === "verb" ? vset().verbs[lv] : kind === "vague" ? B.vague : kind === "wide" ? S.cfg.ask.wide : vset().high).splice(+i, 1); render(); },
   "a-fit"() { R.fitFail = {}; runFit(vg()); },
+  "a-relevel"() { R.relFail = {}; R.rel = null; render(); },
   "a-fitundo"() { const g = vg(), u = (R.fitUndo || {})[g]; if (!u) return; Object.assign(vset(), { verbs: clone(u.verbs), high: [...u.high] }); delete R.fitUndo[g]; toast("Đã lấy lại động từ cũ."); render(); },
   "a-vg"(k) { R.a.vg = k === "nv" ? "nv" : "ql"; render(); },
   "a-verbadd"(lv) { addChip(vset().verbs[lv], R.a.verbIn[lv] || ""); R.a.verbIn[lv] = ""; render(); },
