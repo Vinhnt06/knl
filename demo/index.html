@@ -99,6 +99,7 @@ label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
 .subtabs{margin-top:20px}.subtabs + .ph{margin-top:14px}
 .ph{position:relative;z-index:12}
+.lblrow{display:flex;align-items:center;gap:2px}
 .htitle{display:flex;align-items:center;gap:4px}
 .title{font-size:24px;line-height:1.2;letter-spacing:-.02em;color:var(--strong);margin:0;font-weight:650}
 .h3{font-size:15px;font-weight:650;color:var(--strong);margin:0 0 6px}
@@ -1834,7 +1835,7 @@ function analysis(type, F0, sel) {
 /* =====================================================================
    RÀO NGUỒN: AI chỉ được soạn khi người dùng đã đưa vào đủ ý thật
    Tính: câu rõ ràng trong tài liệu đã chọn, năng lực trong khung cũ đã chọn, câu trả lời dùng được.
-   Không tính: tên vị trí, thâm niên, tài liệu Mặc định, và Chiến lược ở khung Chuyên môn (chỉ để tham khảo).
+   Không tính: tên vị trí, thâm niên và tài liệu Mặc định.
    Máy chủ kiểm tra lại lần nữa (guard_input trong server.py)
    ===================================================================== */
 const realNeed = () => Math.max(1, rangeOf("real")[0]);
@@ -1844,7 +1845,7 @@ const hasDefault = () => AUTH.user && AUTH.user.role === "admin" ? S.docs.some(d
 const fromDefault = (sel, answers = []) => !sel.length && !answers.length && hasDefault();
 function evidence(type, sel, answers = []) {
   const keys = new Set(), add = t => { const k = lineKey(t); if (k) keys.add(k); };
-  sel.map(docById).filter(d => d && !isBg(d) && !(type === "cm" && d.type === "chienluoc")).forEach(d => contentLines(d).forEach(l => {
+  sel.map(docById).filter(d => d && !isBg(d)).forEach(d => contentLines(d).forEach(l => {
     if (isRef(d) ? words(l.t).length >= S.cfg.ask.short : readLine(l.t, d.type, type).clear) add(l.t);
   }));
   sel.filter(i => i.startsWith("fw:")).map(i => latest(frameById(i.slice(3)))).filter(Boolean).forEach(v => v.snap.items.forEach(i => add(i.name)));
@@ -1894,8 +1895,8 @@ const VARIANTS = {
 const variantText = (name, field, i) => VARIANTS[field][i % 3](lowerFirst(name.trim()) || "này");
 const templateComp = name => ({ name, def: variantText(name, "def", 0), l: [0, 1, 2].map(i => variantText(name, `l${i}`, 0)) });
 const makeItem = (c, from, origin) => ({ id: uid(), name: c.name, def: c.def, l: [...c.l], from: from.map(x => ({ ...x })), origin, acc: false, accWhy: "", accFlags: [], prev: {}, n: {} });
-/* Dòng nào bắt buộc phủ: tài liệu mẫu ghi sẵn; Chiến lược người dùng đưa vào chỉ tham khảo cho khung Chuyên môn */
-const lineFor = (l, type, d) => l.must ? l.must.includes(type) : !(type === "cm" && d.type === "chienluoc");
+/* Dòng nào bắt buộc phủ: tài liệu mẫu ghi sẵn; còn lại mọi tài liệu người dùng đưa vào đều phải phủ, kể cả Chiến lược */
+const lineFor = (l, type) => l.must ? l.must.includes(type) : true;
 const addFrom = (it, refs) => refs.forEach(r => { if (!it.from.some(x => x.doc === r.doc && lineKey(x.text) === lineKey(r.text))) it.from.push({ ...r }); });
 function frameName(F0) {
   const base = F0.type === "core" ? `Khung Cốt lõi · ${(AUTH.user && (AUTH.user.name || AUTH.user.username)) || "chung"}` : [`Khung ${TYPES[F0.type].label}`, F0.pos.trim() || F0.dept.trim(), F0.senior.trim()].filter(Boolean).join(" · ");
@@ -2029,7 +2030,6 @@ function whyOut(f, x) {
   const r = readLine(x.text, x.doc.type, f.type);
   if (r.soft) return "Thái độ, kỹ năng chung: thuộc khung Cốt lõi";
   if (r.vague.length || r.short) return "Câu chung chung hoặc quá ngắn, không đo được";
-  if (f.type === "cm" && x.doc.type === "chienluoc") return "Chiến lược chỉ để tham khảo cho khung Chuyên môn";
   return "Ngoài phạm vi của khung này";
 }
 const outLines = f => pickedLines(f).filter(x => x.skip !== HEADING && !required(f, x) && !covered(f, x.key)).map(x => ({ ...x, why: whyOut(f, x) }));
@@ -2642,7 +2642,7 @@ function validateDraft(data, f, input) {
   const errs = [], answers = (input && input.answers) || [], facts = evidence(f.type, f.sel, answers.map(a => a.answer)).total;
   /* Năng lực không có nguồn tự bị bỏ khi nhận. Chỉ hỏi lại AI khi bỏ xong còn quá ít, để đỡ tốn lượt. Nguồn ít ý thì chấp nhận ít năng lực */
   const { items, dropped } = mapAICompetencies(f, list, answers), free = fromDefault(f.sel, answers), least = free ? rangeOf(f.type)[0] : Math.min(rangeOf(f.type)[0], Math.max(Math.ceil(facts / 2), facts - 2));
-  if (items.length < least) errs.push(`Mới có ${items.length} năng lực dùng được, cần ít nhất ${least}.${dropped.length ? ` Không nhận ${dropped.slice(0, 4).map(n => `“${n}”`).join(", ")} vì không có nguồn: basis source thì from phải chép nguyên văn một dòng trong sources[].lines hoặc answers[].answer; platform và company không được nhiều hơn số năng lực rút từ nguồn.` : ""}`);
+  if (items.length < least) errs.push(`Mới có ${items.length} năng lực dùng được, cần ít nhất ${least}.${dropped.length ? ` Không nhận ${dropped.slice(0, 4).map(n => `“${n}”`).join(", ")} vì không có nguồn: basis source thì from phải chép nguyên văn một dòng trong sources[].lines hoặc answers[].answer; platform không được nhiều hơn số năng lực rút từ nguồn.` : ""}`);
   const pLo = rangeOf("plat")[0], nPlat = list.filter(c => c.basis === "platform").length;
   if (!free && f && f.type === "cm" && nPlat < pLo) errs.push(`Thiếu năng lực nền tảng (basis platform): thêm cho đủ ít nhất ${pLo} năng lực vị trí này cần mà nguồn không viết ra.`);
   if (f && ruleOn("inherit") && referencePayload(f.sel).length && !list.some(c => c.basis === "reference" || refOrigin(f, String(c.name || "")))) errs.push("Chưa kế thừa năng lực nào từ referenceFrameworks: chọn ít nhất 1 năng lực của khung cũ còn phù hợp, giữ tên và cách viết, ghi basis reference.");
@@ -2687,7 +2687,7 @@ function refOrigin(f, name) {
    - nền tảng theo vị trí (chỉ Chuyên môn), theo định hướng công ty: nhận có hạn, không bao giờ nhiều hơn phần có nguồn
    - còn lại là AI tự nghĩ ra: bỏ, và báo cho người dùng biết đã bỏ gì */
 function mapAICompetencies(f, list, answers = []) {
-  const made = [], dropped = [], extra = it => ["base", "comp"].includes(it.origin), free = fromDefault(f.sel, answers);
+  const made = [], dropped = [], extra = it => it.origin === "base", free = fromDefault(f.sel, answers);
   list.forEach(c => {
     const name = String(c.name || "").trim();
     const def = cleanDef(c.definition);
@@ -2711,8 +2711,8 @@ function mapAICompetencies(f, list, answers = []) {
   let room = made.filter(it => !extra(it)).length, plat = rangeOf("plat")[1];
   const items = made.filter(it => {
     if (free || !extra(it)) return true;
-    const ok = room > 0 && (it.origin !== "base" || plat > 0);
-    if (ok) { room--; if (it.origin === "base") plat--; } else dropped.push(it.name);
+    const ok = room > 0 && plat > 0;
+    if (ok) { room--; plat--; } else dropped.push(it.name);
     return ok;
   });
   return { items, dropped };
@@ -3062,6 +3062,15 @@ const AI_MENU = [{ name: "Đề xuất", pages: { suggest: "" } }, { name: "Leve
   { name: "Khuôn và câu hỏi", pages: { template: "Khuôn file", ask: "Câu hỏi", prompt: "Nâng cao" } }];
 const subTabs = sec => { const m = AI_MENU.find(x => sec in x.pages); return m && Object.keys(m.pages).length > 1 ? `<div class="seg subtabs" role="group" aria-label="${m.name}">${Object.entries(m.pages).map(([id, n]) => btn("sec", n, id, "", `aria-pressed="${sec === id}"`)).join("")}</div>` : ""; };
 /* Giải thích nằm sau chữ i: rê chuột hoặc bấm vào mới hiện */
+/* Chú thích dưới ô nhập (.help) gom vào chữ i cạnh nhãn của ô đó */
+function tidyHelp(root) {
+  root.querySelectorAll("span.help").forEach(h => {
+    const box = h.closest(".fld") || h.parentElement, label = box.querySelector(":scope > .lbl, :scope > label.lbl");
+    const t = document.createElement("template"); t.innerHTML = tip(h.innerHTML);
+    if (!label) return h.replaceWith(t.content);
+    const row = document.createElement("span"); row.className = "lblrow"; label.replaceWith(row); row.append(label, t.content); h.remove();
+  });
+}
 const tip = (html, cls = "") => `<span class="tip ${cls}"><button type="button" class="tip-i" aria-label="Giải thích">${ic("info")}</button><span class="tip-b"><span class="tip-c">${html}</span></span></span>`;
 function render(anim) {
   syncGroups();
@@ -3076,7 +3085,7 @@ function render(anim) {
     const el = root.querySelector(sel);
     if (el) { el.focus({ preventScroll: true }); if (ss !== null && el.setSelectionRange) { try { el.setSelectionRange(ss, se); } catch (e) { /* ô số, ngày */ } } }
   }
-  growCells(); updateAIBadge(); updateUserBox(); scheduleFit();
+  tidyHelp(root); growCells(); updateAIBadge(); updateUserBox(); scheduleFit();
 }
 /* Ô trong bảng cao theo chữ. Trình duyệt mới tự làm bằng CSS, bản cũ thì đo tay */
 const GROWS = !!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
@@ -3297,9 +3306,8 @@ function stepChoose(type) {
   const txt = (f, label, ph) => `<label class="of"><span>${label}</span><input id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" autocomplete="off"></label>`;
   /* Danh sách gập lại: đóng thì chỉ thấy tên tài liệu đã chọn */
   const chosen = rows.map(x => x.d ? { id: x.d.id, name: x.d.name } : { id: `fw:${x.f.id}`, name: x.f.name }).filter(x => picked(x.id)), open = !!R.open.docs;
-  return `${typeHead(type, F0.redo ? btn("redo-back", `${ic("left")}Quay lại bảng`, "", "linkbtn") : "")}
+  return `${typeHead(type, F0.redo ? `${btn("redo-back", `${ic("left")}Quay lại bảng`, "", "linkbtn")}${tip("Thêm tài liệu rồi bấm Tạo lại bảng. AI soạn lại từ đầu, bảng cũ nằm trong Lịch sử.", "r")}` : "")}
   <section class="panel pad">
-    ${F0.redo ? `<p class="small muted" style="margin:0 0 12px">Thêm tài liệu rồi bấm Tạo lại bảng. AI soạn lại từ đầu, bảng cũ nằm trong Lịch sử.</p>` : ""}
     ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>`}
     <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
     ${flashView()}${R.add.open ? addForm() : ""}
@@ -3307,7 +3315,7 @@ function stepChoose(type) {
     ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${rows.map(pickRow).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${esc(x.name)}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
     ${an ? askBox(F0, an, ev) : ""}
     ${R.createErr ? `<div class="errt" role="alert" style="margin-top:14px">${ic("warn")}${esc(R.createErr)}</div>` : ""}
-    <div class="unav stick"><span class="hint">${esc(say || (sel.length || an ? "" : hasDefault() ? "Chưa chọn tài liệu: AI soạn theo tài liệu chung của công ty." : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu."))}</span>${btn("make", F0.redo ? "Tạo lại bảng" : "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
+    <div class="unav stick"><span class="hint">${say ? esc(say) : sel.length || an ? "" : tip(hasDefault() ? "Chưa chọn tài liệu: AI soạn theo tài liệu chung của công ty." : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu.")}</span>${btn("make", F0.redo ? "Tạo lại bảng" : "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
   </section>`;
 }
 /* Chỉ ở khung Chuyên môn: danh sách Cốt lõi để đối chiếu, tránh trùng */
@@ -3478,7 +3486,7 @@ function pageMine() {
   const count = k => base.filter(f => k === "all" || f.type === k).length;
   return `${head("Người dùng", "Khung của tôi", "", `<span class="row">${tab === "ref" || !base.length ? "" : `${btn("new-core", `${ic("plus")}Tạo khung Cốt lõi`, "", "btn")}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`}</span>`)}
   <div class="seg tabsx" role="tablist" aria-label="Loại khung" style="margin-bottom:10px">${[["mine", "Khung của tôi"], ["ref", "Khung tham khảo chung"]].map(([k, n]) => `<button type="button" role="tab" data-act="mine-tab" data-a="${k}" aria-selected="${tab === k}" aria-pressed="${tab === k}">${n} <span class="mono">${tabCount(k)}</span></button>`).join("")}</div>
-  <p class="small muted" style="margin:0 0 10px">${tab === "mine" ? "Chỉ bạn sửa được." : "Của người khác: xem, tải và dùng làm nguồn."}</p>
+  
   <section class="panel">${base.length ? `<div class="filters"><div class="seg">${[["all", "Tất cả"], ["core", "Cốt lõi"], ["cm", "Chuyên môn"]].map(([k, n]) => btn("mine-filter", `${n} <span class="mono">${count(k)}</span>`, k, "", `aria-pressed="${R.mineFilter === k}"`)).join("")}</div></div>
     ${list.length ? `<div class="tw" style="border:0;border-radius:0"><table class="tbl" style="min-width:860px"><thead><tr><th style="min-width:210px">Tên khung</th><th>Loại</th><th>Áp dụng</th><th>Ngày tạo</th><th>Lưu gần nhất</th><th>Trạng thái</th></tr></thead><tbody>${list.map(x => { const [t, c] = frameStatus(x), v = latest(x); return `<tr><td>${btn("view", esc(x.name || "(chưa đặt tên)"), x.id, "linkbtn")}</td><td>${kindBadge(x.type)}</td><td>${scopeLine(x)}${x.type !== "core" && x.owner ? `<div class="small muted">Người tạo: ${esc(x.owner)}${ownFrame(x) ? " (bạn)" : ""}</div>` : ""}</td><td class="small">${fmtStamp(x.created)}</td><td class="small">${v ? `${fmtStamp(v.at)}<div class="muted">v${v.v}</div>` : `<span class="muted">Chưa lưu</span>`}</td><td><span class="tag ${c}">${t}</span></td></tr>`; }).join("")}</tbody></table></div>` : empty("clock", "Chưa có khung loại này", "Đổi bộ lọc, hoặc tạo khung mới.")}` : tab === "ref" ? empty("clock", "Chưa có khung nào của người khác", "Khung người khác đã lưu sẽ hiện ở đây.") : empty("clock", "Bạn chưa tạo khung nào", "Khung bạn tạo sẽ nằm ở đây cùng ngày tạo và lịch sử.", `${btn("new-core", `${ic("plus")}Tạo khung Cốt lõi`)}${btn("new-cm", `${ic("plus")}Tạo khung Chuyên môn`, "", "btn btn-p")}`)}</section>`;
 }
@@ -3489,7 +3497,7 @@ function pageDetail(f) {
   const actions = `<span class="tag ${c}">${t}</span>${mine ? btn("edit", `${ic("edit")}${v ? "Sửa khung" : "Soạn tiếp"}`, f.id, "btn btn-p") : ""}`;
   return `${f.type === "core" && S.ui.sec === "core" ? typeHead("core", actions) : head(btn("home", `${ic("left")}Khung của tôi`, "", "linkbtn"), esc(f.name || "(chưa đặt tên)"), scopeLine(f), `${kindBadge(f.type)}${actions}`)}
   <p class="born small muted">${ic("clock")}<span>Tạo ngày <b>${fmtStamp(f.created)}</b> · ${f.versions.length} phiên bản đã lưu${f.type !== "core" && f.owner ? ` · Người tạo: <b>${esc(f.owner)}</b>${ownFrame(f) ? " (bạn)" : ""}` : ""}</span></p>
-  ${!canEdit(f) ? `<div style="margin-bottom:14px">${note("n-blue", "info", "Khung của người khác, chỉ để xem", `<p>Bạn xem và tải về được. Muốn có khung riêng thì dùng khung này làm nguồn để tạo khung mới. ${v ? btn("use-frame", `${ic("plus")}Dùng khung này để tạo khung mới`, f.id, "btn btn-sm btn-p") : ""}</p>`)}</div>` : ""}
+  ${!canEdit(f) ? `<div style="margin-bottom:14px"><div class="row" style="gap:8px"><span class="tag t-blue">Chỉ để xem</span>${tip("Khung của người khác: bạn xem và tải về được. Muốn có khung riêng thì dùng khung này làm nguồn để tạo khung mới.")}${v ? btn("use-frame", `${ic("plus")}Dùng khung này để tạo khung mới`, f.id, "btn btn-sm btn-p") : ""}</div></div>` : ""}
   ${rn.length ? `<div style="margin-bottom:14px">${note("n-yellow", "warn", "Cần rà soát", `<p>${rn.map(esc).join(" ")} Bấm “Sửa khung” để cập nhật.</p>`)}</div>` : ""}
   ${!v ? `<section class="panel">${empty("edit", "Chưa lưu phiên bản nào", "Khung đang là bản nháp.", del)}</section>` : `<div class="hist">
     <aside class="panel vlist" aria-label="Lịch sử phiên bản">${f.versions.slice().reverse().map(x => `<button type="button" data-act="ver" data-a="${x.v}" aria-pressed="${x.v === v.v}"><span class="mono">v${x.v}</span><span class="two-l"><small>Lưu ${fmtStamp(x.at)}</small>${x.note ? `<small class="strong">${esc(x.note)}</small>` : ""}</span>${x === latest(f) ? `<span class="tag t-green">Mới nhất</span>` : ""}</button>`).join("")}</aside>
@@ -3723,8 +3731,8 @@ function netManage() {
   const card = d => { const o = R.docOpen[d.id], st = docState(d); return `<div class="dcard"><div class="row between"><span class="two-l"><b>${esc(d.name)}</b><small>${DOC_TYPES[d.type]} · v${d.ver} · ${d.lines.length} ý · người tải: ${esc(uploader(d))} · tải lên ${fmtDate(d.at)}${st.usable ? "" : ` · ${st.label}`}</small></span>${docTools(d)}</div>${scanView(d)}${usedView(d)}${btn("doc-open", `${ic("chev", o ? "turn" : "")}${d.history.length > 1 ? `Lịch sử (${d.history.length})` : "Xem nội dung"}`, d.id, "linkbtn", `aria-expanded="${!!o}"`)}${o ? historyView(d) : ""}</div>`; };
   const leaf = x => x.docs.map(card).join("");
   const seen = new Set(), frames = tree.nets.flatMap(n => [n.common, ...n.positions.values()]).flatMap(x => x.frames).filter(f => !seen.has(f.id) && seen.add(f.id));
-  const framesBox = frames.length ? `<div class="shared"><b class="small strong">Khung đã lưu (${frames.length})</b><p class="small muted" style="margin:2px 0 8px">Đây là khung năng lực đã tạo xong trong công cụ, <b>không phải tài liệu tải lên</b>. Người dùng có thể chọn lại làm nguồn tham khảo khi soạn khung mới.</p>${frames.map(f => `<div class="dcard frame">${ic("seal")}${btn("view", esc(f.name), f.id, "linkbtn")}<span class="small muted">khung đã lưu v${latest(f).v} · ${latest(f).snap.items.length} năng lực</span></div>`).join("")}</div>` : "";
-  return `<p class="small muted" style="margin:0 0 12px"><b>Tài liệu</b> là file bạn tải lên (JD, KPI, Chiến lược, kể cả file khung năng lực cũ để tham khảo). <b>Khung đã lưu</b> là khung do công cụ tạo ra, nằm riêng ở phần cuối.</p>${tree.nets.map(n => netBox(n.label, `<small>${countLeaves(n)} tài liệu</small>`, [
+  const framesBox = frames.length ? `<div class="shared"><div class="lblrow"><b class="small strong">Khung đã lưu (${frames.length})</b>${tip("Khung do công cụ tạo ra, <b>không phải tài liệu tải lên</b>. Người dùng có thể chọn lại làm nguồn tham khảo khi soạn khung mới. <b>Tài liệu</b> ở phía trên là file bạn tải lên.")}</div>${frames.map(f => `<div class="dcard frame">${ic("seal")}${btn("view", esc(f.name), f.id, "linkbtn")}<span class="small muted">khung đã lưu v${latest(f).v} · ${latest(f).snap.items.length} năng lực</span></div>`).join("")}</div>` : "";
+  return `${tree.nets.map(n => netBox(n.label, `<small>${countLeaves(n)} tài liệu</small>`, [
     ...(n.common.docs.length || n.common.frames.length ? [{ label: "Dùng chung", html: leaf(n.common) }] : []),
     ...[...n.positions.values()].map(p => ({ label: p.label, html: leaf(p) }))])).join("")}
     ${tree.shared.length ? `<div class="shared"><b class="small strong">Tài liệu dùng chung toàn công ty</b>${tree.shared.map(card).join("")}</div>` : ""}${framesBox}`;
@@ -3737,7 +3745,7 @@ function bgCard(d) {
     ${def ? (state[0] === "t-green" ? "" : `<div class="row bgrow"><span class="tag ${state[0]}">${state[1]}</span></div>`) : `<div class="row bgrow"><span class="small">Đặt ở đâu?</span>${["core", "cm", "all"].map(k => btn("place-set", PLACES[k], `${d.id}|${k}`, "btn btn-sm", `title="${PLACE_HELP[k]}"`)).join("")}</div>`}
     ${def && (n || long || busy) ? `<div class="bgbrief"><div class="row between">${n ? toggle(`brief-${d.id}`, `Bản rút gọn (${n} ý)`) : `<span class="small muted">Dài ${d.lines.length} ý. AI rút gọn một lần, bạn đọc và sửa lại được.</span>`}${n && !stale && !busy ? "" : btn("bg-brief", busy ? "Đang rút gọn…" : n ? "Rút gọn lại" : "Nhờ AI rút gọn", d.id, "btn btn-sm", R.briefing || !aiActive() ? "disabled" : "")}</div>
       ${stale ? `<div class="errt">${ic("warn")}Bản rút gọn làm từ v${d.brief.ver}, tài liệu đã lên v${d.ver}. Nên rút gọn lại.</div>` : ""}${err ? `<div class="errt">${ic("warn")}${esc(err)}</div>` : ""}
-      ${n && R.open[`brief-${d.id}`] ? `<textarea class="in-t prompt-t" data-f="bg-text" data-a="${d.id}" aria-label="Bản rút gọn của ${esc(d.name)}">${esc(d.brief.text)}</textarea><p class="small muted" style="margin:6px 0 0">Mỗi dòng một ý. AI chỉ đọc bản này, không đọc bản dài. Muốn AI rút gọn lại thì xóa hết chữ trong ô.</p>` : ""}</div>` : ""}
+      ${n && R.open[`brief-${d.id}`] ? `<textarea class="in-t prompt-t" data-f="bg-text" data-a="${d.id}" aria-label="Bản rút gọn của ${esc(d.name)}">${esc(d.brief.text)}</textarea>${tip("Mỗi dòng một ý. AI chỉ đọc bản này, không đọc bản dài. Muốn AI rút gọn lại thì xóa hết chữ trong ô.")}` : ""}</div>` : ""}
     ${scanView(d)}${usedBy(d).length ? usedView(d) : ""}<div class="row">${btn("doc-open", `${ic("chev", o ? "turn" : "")}${d.history.length > 1 ? `Lịch sử (${d.history.length})` : "Xem nội dung"}`, d.id, "linkbtn", `aria-expanded="${!!o}"`)}</div>${o ? historyView(d) : ""}</div>`;
 }
 /* Tài liệu dài thì chia phần, mỗi phần một lần gọi, để không sót ý và không quá giờ */
@@ -3769,7 +3777,7 @@ async function runBrief(d) {
 }
 function bgPage(list, tab) {
   const on = list.filter(bgReady), off = tab === "all" ? list.length - on.length : 0, chars = on.reduce((n, d) => n + (briefLines(d).length ? d.brief.text.length : d.lines.reduce((m, l) => m + l.t.length, 0)), 0);
-  return `<section class="panel pad"><p class="small muted" style="margin:0 0 12px">${tab === "all" ? "Khung nào cũng được kèm các tài liệu này khi AI soạn. Người dùng không thấy, không phải chọn, và không bị báo sót ý từ đây." : "Chọn nơi đặt cho từng tài liệu. Trong lúc chờ, AI chưa dùng và người dùng không thấy."}</p>
+  return `<section class="panel pad">
     ${off ? `<div style="margin-bottom:12px">${note("n-yellow", "warn", `${off} tài liệu AI chưa dùng được`, "<p>Khung soạn lúc này sẽ thiếu tài liệu đó. Xem lý do ở từng tài liệu bên dưới.</p>")}</div>` : ""}
     ${chars > 100000 ? `<div style="margin-bottom:12px">${note("n-yellow", "warn", "Tài liệu Mặc định khá dài", "<p>Mỗi lần soạn sẽ chậm và tốn lượt hơn. Rút gọn hoặc chuyển bớt sang khung Cốt lõi, Chuyên môn.</p>")}</div>` : ""}
     <div class="bglist">${list.map(bgCard).join("")}</div></section>`;
@@ -3800,8 +3808,7 @@ const SUG_TABS = { verb: "Động từ", vague: "Từ mơ hồ", term: "Thuật 
 function readStatus() {
   const docs = S.docs.filter(d => d.lines.length), left = docs.filter(d => !scanned(d)), job = R.scanning, errs = docs.filter(d => (R.scanErr || {})[d.id]); if (!docs.length) return "";
   const now = job && docById(job.id);
-  return `<section class="panel pad docread"><div class="row between" style="flex-wrap:wrap"><b class="strong">AI đã đọc ${docs.length - left.length}/${docs.length} tài liệu</b>${now ? `<span class="tag t-blue">Đang đọc ${esc(docTitle(now))}${(R.scanQ || []).length ? `, còn ${R.scanQ.length} tài liệu` : ""}…</span>` : left.length ? btn("scan-all", `Nhờ AI đọc ${left.length} tài liệu còn lại`, "docs", "btn btn-sm", aiActive() ? "" : "disabled") : ""}</div>
-    ${left.length && !now ? `<p class="small muted" style="margin:0">Tài liệu AI chưa đọc thì mới chỉ thấy thuật ngữ và các từ có sẵn trong danh sách, nên ra ít động từ và từ mơ hồ.</p>` : ""}
+  return `<section class="panel pad docread"><div class="row between" style="flex-wrap:wrap"><span class="lblrow"><b class="strong">AI đã đọc ${docs.length - left.length}/${docs.length} tài liệu</b>${tip("Tài liệu AI chưa đọc thì mới chỉ thấy thuật ngữ và các từ có sẵn trong danh sách, nên ra ít động từ và từ mơ hồ.")}</span>${now ? `<span class="tag t-blue">Đang đọc ${esc(docTitle(now))}${(R.scanQ || []).length ? `, còn ${R.scanQ.length} tài liệu` : ""}…</span>` : left.length ? btn("scan-all", `Nhờ AI đọc ${left.length} tài liệu còn lại`, "docs", "btn btn-sm", aiActive() ? "" : "disabled") : ""}</div>
     ${errs.length ? `<div class="errt">${ic("warn")}${esc(docTitle(errs[0]))}: ${esc(R.scanErr[errs[0].id])}</div>` : ""}
     <div>${toggle("docread", "Xem từng tài liệu ra được từ gì")}</div>
     ${R.open.docread ? `<div>${docs.map(d => { const W = docWords(d), c = wordCount(W), k = `dr-${d.id}`; return `<div class="dr"><div class="row" style="flex-wrap:wrap;gap:6px 10px">${toggle(k, esc(docTitle(d)))}${scanned(d) ? "" : `<span class="tag t-yellow">AI chưa đọc</span>`}<span class="small muted">${c.verb} động từ, ${c.vague} từ mơ hồ, ${c.term} thuật ngữ</span></div>${R.open[k] ? wordTable(d, W) : ""}</div>`; }).join("")}</div>` : ""}</section>`;
@@ -3812,7 +3819,7 @@ function pageSuggest() {
   return `${head("Quy tắc AI", "Đề xuất từ nguồn", "Từ mới tìm thấy trong tài liệu ở trang Nguồn. Bạn đồng ý thì mới đưa vào quy tắc.")}${emptyTermNote() ? `<div style="margin-bottom:12px">${emptyTermNote()}</div>` : ""}
   ${readStatus()}${relevelBar()}
   <div class="seg tabs">${Object.entries(SUG_TABS).map(([k, t]) => btn("sug-tab", `${t} <span class="mono">${n(k)}</span>`, k, "", `aria-pressed="${tab === k}"`)).join("")}</div>
-  <section class="panel pad">${!S.docs.length ? empty("search", "Chưa có tài liệu", "Tải tài liệu ở mục Nguồn, từ tìm thấy sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources")) : !list.length ? empty("search", none, "Từ đã có trong quy tắc thì không đề xuất lại. Mở “Xem từng tài liệu ra được từ gì” ở trên để thấy đủ.") : tab === "verb" ? LEVELS.map(l => [l, list.filter(x => x.extra === l)]).filter(x => x[1].length).map(([l, xs]) => `<div class="wsec"><h2 class="h3">${l} <span class="small muted">(${xs.length})</span></h2>${xs.map(x => sugRow(x)).join("")}</div>`).join("") : `${tab === "term" ? `<p class="small muted" style="margin:0 0 8px">Thuật ngữ phải điền nghĩa mới đưa vào được.</p>` : ""}${list.map(x => sugRow(x)).join("")}`}</section>`;
+  <section class="panel pad">${!S.docs.length ? empty("search", "Chưa có tài liệu", "Tải tài liệu ở mục Nguồn, từ tìm thấy sẽ hiện ở đây.", btn("sec", "Sang Nguồn", "sources")) : !list.length ? empty("search", none, "Từ đã có trong quy tắc thì không đề xuất lại. Mở “Xem từng tài liệu ra được từ gì” ở trên để thấy đủ.") : tab === "verb" ? LEVELS.map(l => [l, list.filter(x => x.extra === l)]).filter(x => x[1].length).map(([l, xs]) => `<div class="wsec"><h2 class="h3">${l} <span class="small muted">(${xs.length})</span></h2>${xs.map(x => sugRow(x)).join("")}</div>`).join("") : `${tab === "term" ? `${tip("Thuật ngữ phải điền nghĩa mới đưa vào được.")}` : ""}${list.map(x => sugRow(x)).join("")}`}</section>`;
 }
 const chipList = (arr, kind, lv = "") => `<div class="chips">${arr.map((w, i) => `<span class="chip">${esc(w)}${btn("a-chipdel", ic("x"), `${kind}|${lv}|${i}`, "", `aria-label="Bỏ ${esc(w)}"`)}</span>`).join("") || `<span class="small muted">Chưa có.</span>`}</div>`;
 const addRow = (f, act, val, label, a = "") => `<div class="addrow" style="margin-top:10px"><input class="in-t" type="text" data-f="${f}" data-a="${a}" data-enter="${act}" value="${esc(val)}" placeholder="${label}" aria-label="${label} ${a}">${btn(act, `${ic("plus")}Thêm`, a, "btn btn-sm")}</div>`;
@@ -3980,7 +3987,7 @@ const PAGES = {
     const edited = k => { const v = (S.cfg.prompts || {})[k]; return !!v && v.trim() && v !== promptBase(k); };
     const box = (k, label, when) => { const lost = lostVars(k), vars = [...new Set(promptBase(k).match(/\{[^{}\n]+\}/g) || [])]; return `<section class="panel pad" style="margin-top:16px"><div class="row between"><h2 class="h3" style="margin:0">${label}</h2><span class="row" style="gap:10px"><span class="small muted">${when}</span>${edited(k) ? `<span class="tag t-yellow">Đã sửa</span>${btn("a-prreset", R.arm === `pr:${k}` ? "Bấm lần nữa để khôi phục" : "Khôi phục mặc định", k, "btn btn-sm")}` : ""}</span></div>
       <textarea class="in-t prompt-t" data-f="a-prompt" data-a="${k}" aria-label="Lệnh: ${label}">${esc(promptText(k))}</textarea>
-      ${vars.length ? `<p class="small muted" style="margin:6px 0 0">Web tự điền: ${vars.map(v => `<code>${esc(v)}</code>`).join(" ")}</p>` : ""}
+      ${vars.length ? `${tip(`Web tự điền: ${vars.map(v => `<code>${esc(v)}</code>`).join(" ")}`)}` : ""}
       ${lost.length ? `<div class="errt">${ic("warn")}Thiếu ${lost.map(esc).join(", ")}. Phần này cài ở trang khác nhưng AI sẽ không nhận được.</div>` : ""}
       ${AI_TASKS[k] ? `<div style="margin-top:8px">${toggle(`pr-${k}`, "Xem lệnh đầy đủ")}</div>${R.open[`pr-${k}`] ? promptView(promptFor(k, { "…": "dữ liệu của lần chạy" })) : ""}` : ""}</section>`; };
     const cfg = R.ai.configured, active = aiActive();
@@ -3988,15 +3995,13 @@ const PAGES = {
       ? note("n-green", "check", `Đang nối AI thật (${esc(aiProviderLabel())})`, `<p>Đã phát hiện ${cfg.length} provider trong máy chủ nội bộ: ${cfg.map(p => `<b>${esc(p.label)}</b>`).join(", ")}. Khi hết lượt miễn phí, máy chủ tự chuyển sang model dự phòng tiếp theo.</p>`)
       : note("n-yellow", "warn", "Chưa nối được AI", "<p>Mở terminal tại thư mục dự án, dán khóa API miễn phí vào file <code>.env</code> (không gửi khóa lên trình duyệt) rồi chạy <code>python3 scripts/server.py</code> và truy cập <code>http://127.0.0.1:8000</code>.</p>");
     const connPanel = `<section class="panel pad" style="margin-bottom:16px">
-      <div class="row between"><h2 class="h3" style="margin:0">Kết nối AI (Máy chủ nội bộ)</h2>${active && !R.ai.lastErr ? "" : btn("ai-check", `${ic("refresh")}Kiểm tra lại kết nối`, "", "btn btn-sm")}</div>
+      <div class="row between"><span class="lblrow"><h2 class="h3" style="margin:0">Kết nối AI (Máy chủ nội bộ)</h2>${tip("Web dựng lệnh, máy chủ thêm khóa API rồi gọi Gemini (hết lượt thì chuyển nhà cung cấp dự phòng), web kiểm lại kết quả và yêu cầu AI làm lại tối đa 2 lần nếu sai.<br><br>Khóa API chỉ để trong file <code>.env</code> ở máy chủ. Gói AI miễn phí bên ngoài: chỉ gửi tài liệu nội bộ khi đã được duyệt.")}</span>${active && !R.ai.lastErr ? "" : btn("ai-check", `${ic("refresh")}Kiểm tra lại kết nối`, "", "btn btn-sm")}</div>
       <div style="margin-top:10px">${statusNote}</div>
       ${R.ai.lastMeta ? `<p class="small muted" style="margin:10px 0 0">Lần gọi gần nhất: <b>${esc(R.ai.lastMeta.providerLabel || R.ai.lastMeta.provider)}</b> · <span class="mono">${esc(R.ai.lastMeta.model)}</span>${R.ai.lastMeta.fallbackUsed ? ` <span class="tag t-yellow">Đã dùng dự phòng</span>` : ""}</p>` : ""}
       ${R.ai.lastErr ? `<div class="errt" style="margin-top:8px">${ic("warn")}${esc(R.ai.lastErr)}</div>` : ""}
     </section>`;
     return `${head("Quy tắc AI", "Lệnh gửi AI", "Sửa thẳng câu lệnh ở đây, AI làm theo từ lần chạy sau. Chữ trong ngoặc { } là chỗ web tự điền từ các trang Quy tắc AI khác, nên giữ lại.")}
     ${connPanel}
-    ${note("n-yellow", "warn", "Bảo mật dữ liệu & khóa API", "<p>Khóa API chỉ để trong file <code>.env</code> ở máy chủ nội bộ, không để trong trang web. Khi dùng gói AI miễn phí bên ngoài, chỉ gửi dữ liệu giả/mẫu, không gửi tài liệu nội bộ khi chưa được duyệt.</p>")}
-    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Cách chạy</h2><ol class="flowl"><li>Web dựng lệnh: luật bắt buộc, dữ liệu vào, khuôn JSON phải trả.</li><li>Máy chủ trung gian thêm khóa API, gọi Gemini (tự chuyển Groq / OpenRouter / Cerebras / Ollama nếu hết lượt), yêu cầu trả JSON.</li><li>Web kiểm lại kết quả bằng chính các luật này: đủ 6 cột, 3 level, không từ mơ hồ, không trùng, không sót. Sai thì yêu cầu AI làm lại tối đa 2 lần.</li></ol></section>
     ${box("general", "Luật chung", "Gửi kèm mọi việc")}
     ${Object.entries(AI_TASKS).map(([k, T]) => box(k, T.label, T.when)).join("")}
     ${box("background", "Cách dùng tài liệu Mặc định", "Kèm khi soạn khung, gen lại, gen thêm")}

@@ -338,3 +338,8 @@ Trên bảng, mỗi năng lực có chữ i luôn hiện cạnh tên để xem n
 - Mỗi cấp có tên cấp, định nghĩa, động từ, Dấu chỉ và chức danh riêng. Sửa cấp này không đổi cấp khác.
 - Đổi tên cấp hoặc định nghĩa thì ngừng gõ 2,5 giây là AI cập nhật động từ, thanh trên báo đã thêm, bỏ gì.
 
+## Các nguồn cộng hưởng (2026-12-28)
+
+- Mọi tài liệu được chọn, tải thêm và tài liệu Mặc định đều được dùng. Không bỏ tài liệu hay ý nào chỉ vì trái nhau, kể cả Chiến lược ở khung Chuyên môn (trước đây chỉ để tham khảo, nay cũng phải phủ).
+- Khi trái nhau: JD, KPI, tài liệu tải thêm và câu trả lời được ưu tiên trong cách viết; ý bên kia vẫn phải đọc thấy (level cao hơn hoặc năng lực riêng).
+- Chỉ gộp khi trùng nghĩa (MECE).

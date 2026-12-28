@@ -565,8 +565,7 @@ def guard_input(task: str, user_input: Any, data: Any = None) -> None:
     inp = user_input if isinstance(user_input, dict) else {}
     real: set[str] = set()
     for src in inp.get("sources") or []:
-        # Chiến lược chỉ để tham khảo ở khung Chuyên môn
-        if isinstance(src, dict) and not (src.get("type") == "chienluoc" and inp.get("frameType") == "Chuyên môn"):
+        if isinstance(src, dict):
             real |= _texts(src.get("lines"))
     for ref in inp.get("referenceFrameworks") or []:
         if isinstance(ref, dict):
