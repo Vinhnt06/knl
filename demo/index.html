@@ -812,11 +812,19 @@ tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{
 .tip:hover .tip-b,.tip:focus-within .tip-b{display:block}
 .tip-c{display:block;background:var(--surface);border:1px solid var(--border-2);border-radius:10px;padding:11px 13px;box-shadow:0 12px 32px -12px rgba(17,17,17,.28);font-size:13px;line-height:1.55;font-weight:400;color:var(--text);letter-spacing:0;white-space:normal}
 .onebar{display:grid;grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr);border:1px solid var(--border-2);border-radius:10px;background:var(--surface)}
-.onebar > *{border:0;background:none;padding:12px 14px;min-width:0;width:100%;border-radius:9px}
-.onebar > * + *{border-left:1px solid var(--border);border-radius:0}
-.onebar > :last-child{border-radius:0 9px 9px 0}
-.onebar ::placeholder,.askin ::placeholder{color:var(--muted)}
-.onebar select{font-weight:600;color:var(--strong);cursor:pointer}
+.onebar > .of{display:flex;flex-direction:column;gap:2px;padding:9px 14px 8px;min-width:0;cursor:text}
+.onebar > * + *{border-left:1px solid var(--border)}
+.of > span{font-size:12px;font-weight:650;color:var(--muted)}
+.of input,.of select{border:0;background:none;padding:2px 0;width:100%;min-width:0;border-radius:4px}
+.onebar ::placeholder,.askin ::placeholder{color:var(--faint)}
+.of select{font-weight:600;color:var(--strong);cursor:pointer}
+.docpick{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:11px 14px;border:1px solid var(--border-2);border-radius:10px;background:var(--surface);cursor:pointer;text-align:left;font-weight:600;color:var(--strong)}
+.docpick small{margin-left:auto;font-weight:400;color:var(--muted)}
+.docpick .i.down{transform:rotate(90deg)}.docpick .i.up{transform:rotate(-90deg)}
+.picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pchip{display:inline-flex;align-items:center;gap:2px;padding:2px 3px 2px 11px;border:1px solid var(--border);border-radius:9999px;background:var(--surface-2);font-size:13px}
+.pchip .icon-btn{width:22px;height:22px;border-radius:50%}
+.slall{padding:8px 14px;border-bottom:1px solid var(--border);text-align:right}
 .dochead{margin-top:20px;gap:6px}.dochead .h3{margin:0}.dochead .linkbtn{margin-right:8px}
 .panel > .dochead:first-child{margin-top:0}.nodoc{margin:10px 0 0}
 .srl{display:flex;gap:11px;align-items:center;flex:1 1 260px;min-width:0;cursor:pointer}.srow.off .srl{cursor:not-allowed}
@@ -3232,13 +3240,16 @@ function stepChoose(type) {
   const probs = formProblems(), sel = selection(), rows = docsFor(type, F0), ids = rows.map(x => x.d ? x.d.id : `fw:${x.f.id}`);
   const an = F0.stage === 2 && !probs.length && evidence(type, sel).lines < realNeed() ? analysis(type, F0, sel) : null, ev = an && evidence(type, sel, formAnswers(F0, an));
   const say = probs[0] || (ev && !ev.ok ? `Còn thiếu ${ev.lack} câu trả lời.` : "");
-  const txt = (f, label, ph) => `<input id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" aria-label="${label}" autocomplete="off">`;
+  const txt = (f, label, ph) => `<label class="of"><span>${label}</span><input id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" autocomplete="off"></label>`;
+  /* Danh sách gập lại: đóng thì chỉ thấy tên tài liệu đã chọn */
+  const chosen = rows.map(x => x.d ? { id: x.d.id, name: x.d.name } : { id: `fw:${x.f.id}`, name: x.f.name }).filter(x => picked(x.id)), open = !!R.open.docs;
   return `${typeHead(type)}
   <section class="panel pad">
-    ${core ? "" : `<div class="onebar"><select data-f="f-group" aria-label="Cấp bậc">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select>${txt("f-pos", "Vị trí", "Vị trí")}${txt("f-senior", "Thâm niên, không bắt buộc", "Thâm niên (nếu có)")}</div>`}
-    <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${pickAllBtn(ids)}${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
+    ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>`}
+    <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
     ${flashView()}${R.add.open ? addForm() : ""}
-    ${rows.length ? `<div class="slist">${rows.map(pickRow).join("")}</div>` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
+    ${rows.length ? `<button type="button" class="docpick" data-act="toggle" data-a="docs" aria-expanded="${open}"><span>${chosen.length ? `Đã chọn ${chosen.length} tài liệu` : "Chọn tài liệu có sẵn"}</span><small>${rows.length} tài liệu</small>${ic("chev", open ? "up" : "down")}</button>
+    ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${rows.map(pickRow).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${esc(x.name)}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
     ${an ? askBox(F0, an, ev) : ""}
     ${R.createErr ? `<div class="errt" role="alert" style="margin-top:14px">${ic("warn")}${esc(R.createErr)}</div>` : ""}
     <div class="unav stick"><span class="hint">${esc(say || (sel.length || an ? "" : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu."))}</span>${btn("make", "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
@@ -4046,6 +4057,7 @@ const ACT = {
   clear(id) { const it = curItem(id); if (it) { delete it.unsure; if (R.ftip === id) R.ftip = null; } render(); },
   edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; S.ui.sec = f.type; S.cur[f.type] = id; render(true); scrollTop(); },
   make() { if (TYPES[S.ui.sec] && !cur()) makeFrame(S.ui.sec); },
+  "unpick"(id) { form().pick[id] = false; R.unpicked[id] = true; render(); },
   "ask-run"() { runAsk(); },
   "ask-apply"() { applyAsk(); },
   fmenu() { R.fmenu = !R.fmenu; render(); },
