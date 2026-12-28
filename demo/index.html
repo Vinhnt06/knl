@@ -728,10 +728,10 @@ label.btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed}
 .ovw{margin-bottom:12px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.chip{border:1px solid var(--border-2);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}.chip.bad{border-color:var(--red);background:var(--red-bg)}
 .plan-out .nm{text-decoration:line-through;color:var(--muted)}.planhint{margin:0;padding:0 14px 10px 40px;color:var(--muted)}
 .aiwait{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;background:var(--blue-bg)}
-.fitbar .spin,.help .spin{display:inline-block;flex:none;width:14px;height:14px;vertical-align:-2px;border:2px solid var(--border-2);border-top-color:var(--blue);border-radius:50%;animation:aispin .9s linear infinite}
+.spin{display:inline-block;flex:none;width:14px;height:14px;vertical-align:-2px;border:2px solid var(--border-2);border-top-color:var(--blue);border-radius:50%;animation:aispin .9s linear infinite}
 .aiwait .spin{flex:none;width:20px;height:20px;margin-top:2px;border:3px solid var(--border-2);border-top-color:var(--blue);border-radius:50%;animation:aispin .9s linear infinite}
 @keyframes aispin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.aiwait .spin,.fitbar .spin,.help .spin{animation-duration:3s}}
+@media (prefers-reduced-motion:reduce){.aiwait .spin,.spin{animation-duration:3s}}
 .srwrap{border-bottom:1px solid var(--border-2)}.srwrap:last-child{border-bottom:0}
 .srtools{display:flex;gap:10px;flex-wrap:wrap;padding:0 14px 8px 44px}
 .docprev{margin:0 14px 10px 44px;max-height:260px;overflow:auto;background:var(--surface-2);border:1px solid var(--border-2);border-radius:8px;padding:8px 12px;font-size:13px}
@@ -2978,7 +2978,8 @@ function askPop() {
   return `<section class="askpop" style="left:${G.x}px;top:${G.y}px" aria-label="Hỏi AI về đoạn đã chọn"><p class="askq">“${esc(cutQ)}”</p>
     ${last ? `<div class="askr" role="status"><p class="small muted">${esc(last.q)}</p>${last.a ? `<p>${esc(last.a)}</p>` : ""}${G.next ? `<p class="dif">${diffHtml(G.text, G.next)}</p>${btn("ask-apply", "Thay vào bảng", "", "btn btn-sm btn-p")}` : ""}</div>` : ""}
     ${G.err ? `<p class="small askerr" role="alert">${esc(G.err)}</p>` : ""}
-    <div class="askin"><input type="text" data-f="ask-q" data-enter="ask-run" value="${esc(G.q)}" placeholder="${last ? "Hỏi tiếp…" : "Hỏi, hoặc bảo AI sửa đoạn này…"}" aria-label="Hỏi AI" autocomplete="off" ${G.loading ? "disabled" : ""}>${G.loading ? '<span class="spin" role="status" aria-label="AI đang trả lời"></span>' : btn("ask-run", ic("right"), "", "icon-btn asksend", 'aria-label="Gửi"')}</div></section>`;
+    <div class="askin"><input type="text" data-f="ask-q" data-enter="ask-run" value="${esc(G.q)}" placeholder="${last ? "Hỏi tiếp…" : "Hỏi, hoặc bảo AI sửa đoạn này…"}" aria-label="Hỏi AI" autocomplete="off" ${G.loading ? "disabled" : ""}>${G.loading ? "" : btn("ask-run", ic("right"), "", "icon-btn asksend", 'aria-label="Gửi"')}</div>
+    ${G.loading ? aiBusy("AI đang xử lý đoạn bạn chọn…") : ""}</section>`;
 }
 /* AI hay trả cả câu dù chỉ bôi một đoạn: gỡ phần đầu, phần cuối đã có sẵn trong ô */
 function askFit(G, full, text) {
@@ -3093,6 +3094,8 @@ function tidyHelp(root) {
     const row = document.createElement("span"); row.className = "lblrow"; label.replaceWith(row); row.append(label, t.content); h.remove();
   });
 }
+/* Dải báo AI đang chạy, dùng cho mọi ô ra lệnh cho AI */
+const aiBusy = text => `<div class="fitbar on aibusy" role="status"><span class="spin" aria-hidden="true"></span><b class="small">${text}</b></div>`;
 const tip = (html, cls = "") => `<span class="tip ${cls}"><button type="button" class="tip-i" aria-label="Giải thích">${ic("info")}</button><span class="tip-b"><span class="tip-c">${html}</span></span></span>`;
 function render(anim) {
   syncGroups();
@@ -3187,7 +3190,7 @@ function addForm() {
     <div class="drop"><label class="btn btn-p">${ic("upload")}${A.replace ? "Chọn file mới" : "Chọn file (nhiều file được)"}<input class="vh" type="file" data-f="add-file" ${A.replace ? "" : "multiple"} accept=".txt,.md,.csv,.docx,.xlsx,.pdf"></label>
       ${tip("Đọc được .docx, .xlsx, .pdf (tối đa 10 MB), .txt, .csv (tối đa 2 MB). AI kiểm tra từng file và báo nếu không đọc được.")}</div>
     <div class="fld"><label class="lbl" for="add-link">Hoặc dán link ${tip("Link trang web, Google Docs hoặc file PDF, mở được mà không cần đăng nhập. Web đọc một lần rồi lưu phần chữ, không lưu link.")}</label><div class="linkin"><input class="in-t" id="add-link" type="url" inputmode="url" data-f="add-link" data-enter="link-read" value="${esc(A.link)}" placeholder="https://…" autocomplete="off" ${A.linkBusy ? "disabled" : ""}>${btn("link-read", A.linkBusy ? "Đang đọc…" : "Đọc link", "", "btn", A.linkBusy || !A.link.trim() ? "disabled" : "")}</div>
-      ${A.linkBusy ? `<span class="help" role="status"><span class="spin" aria-hidden="true"></span> ${esc(A.linkBusy)}</span>` : A.linkErr ? `<div class="errt" role="alert">${ic("warn")}<span>${esc(A.linkErr)}${A.linkRaw ? ` ${btn("link-raw", "Vẫn lấy nội dung trang", "", "linkbtn")}` : ""}</span></div>` : ""}</div>
+      ${A.linkBusy ? `<span class="small muted" role="status"><span class="spin" aria-hidden="true"></span> ${esc(A.linkBusy)}</span>` : A.linkErr ? `<div class="errt" role="alert">${ic("warn")}<span>${esc(A.linkErr)}${A.linkRaw ? ` ${btn("link-raw", "Vẫn lấy nội dung trang", "", "linkbtn")}` : ""}</span></div>` : ""}</div>
     ${A.reading ? `<p class="small muted" role="status"><span class="spin" aria-hidden="true"></span> Đang đọc ${A.reading} file… File PDF scan hoặc có bảng có thể mất khoảng một phút.</p>` : ""}
     ${unread.length && A.files.length > 1 ? note("n-red", "warn", `${unread.length} file không đọc được, sẽ không lưu`, `<p>${esc(unread.map(f => f.file || f.name).join(", "))}. Lý do ghi ở từng file bên dưới.</p>`) : ""}
     ${A.files.length ? `<div class="flist">${A.files.map(fileRow).join("")}</div>` : ""}
@@ -3480,7 +3483,8 @@ function regenWith(f, it, part, raw) {
 }
 function regenBox(f, it) {
   const G = R.regen;
-  return `<section class="regenbox pop" aria-label="AI viết lại năng lực"><div class="askin"><input id="rg-text" type="text" data-f="rg-text" data-enter="regen-run" value="${esc(G.text)}" placeholder="Muốn AI viết lại thế nào? Để trống cũng được" aria-label="Yêu cầu viết lại" autocomplete="off" ${G.loading ? "disabled" : ""}>${G.loading ? '<span class="spin" role="status" aria-label="AI đang viết lại"></span>' : btn("regen-run", "Viết lại", "", "btn btn-sm btn-p")}${btn("regen-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>${G.err ? `<div class="errt">${ic("warn")}${esc(G.err)}</div>` : ""}</section>`;
+  return `<section class="regenbox pop" aria-label="AI viết lại năng lực"><div class="askin"><input id="rg-text" type="text" data-f="rg-text" data-enter="regen-run" value="${esc(G.text)}" placeholder="Muốn AI viết lại thế nào? Để trống cũng được" aria-label="Yêu cầu viết lại" autocomplete="off" ${G.loading ? "disabled" : ""}>${G.loading ? "" : btn("regen-run", "Viết lại", "", "btn btn-sm btn-p")}${btn("regen-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
+    ${G.loading ? aiBusy("AI đang viết lại năng lực này…") : ""}${G.err ? `<div class="errt">${ic("warn")}${esc(G.err)}</div>` : ""}</section>`;
 }
 function histBox(f, it) {
   const h = it.hist || [], H = R.hist, sel = h.find(x => x.v === H.v) || h[h.length - 1], prev = h.indexOf(sel) > 0 ? h[h.indexOf(sel) - 1] : null;
@@ -3504,7 +3508,8 @@ function frameEditBox(f) {
     ${c.name !== it.name ? `<p class="small"><b>Tên:</b> ${diffHtml(it.name, c.name)}</p>` : ""}${c.def !== it.def ? `<p class="small"><b>Định nghĩa:</b> ${diffHtml(it.def, c.def)}</p>` : ""}${c.l.map((t, i) => t !== it.l[i] ? `<p class="small"><b>${LEVELS[i]}:</b> ${diffHtml(it.l[i], t)}</p>` : "").join("")}</div>`; }).join("") : "";
   const n = G.items ? G.items.filter(c => c.ok).length : 0;
   return `<section class="febox pop" aria-label="Chỉnh sửa cả khung bằng AI"><div class="row between"><b class="strong">AI sửa cả bảng</b>${btn("fe-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>
-    <div class="askin"><input id="fe-text" type="text" data-f="fe-text" data-enter="fe-run" value="${esc(G.text)}" placeholder="Ví dụ: viết ngắn gọn định nghĩa của tất cả năng lực" aria-label="Yêu cầu cho cả bảng" autocomplete="off" ${G.loading ? "disabled" : ""}>${G.loading ? '<span class="spin" role="status" aria-label="AI đang làm"></span>' : btn("fe-run", "Gửi", "", "btn btn-sm btn-p")}</div>${G.err ? `<div class="errt">${ic("warn")}${esc(G.err)}</div>` : ""}
+    <div class="askin"><input id="fe-text" type="text" data-f="fe-text" data-enter="fe-run" value="${esc(G.text)}" placeholder="Ví dụ: viết ngắn gọn định nghĩa của tất cả năng lực" aria-label="Yêu cầu cho cả bảng" autocomplete="off" ${G.loading ? "disabled" : ""}>${G.loading ? "" : btn("fe-run", "Gửi", "", "btn btn-sm btn-p")}</div>
+    ${G.loading ? aiBusy("AI đang sửa cả bảng, có thể mất khoảng một phút…") : ""}${G.err ? `<div class="errt">${ic("warn")}${esc(G.err)}</div>` : ""}
     ${G.items ? (G.items.length ? `${list}<div class="row">${btn("fe-apply", `${ic("check")}Áp dụng ${n} thay đổi`, "", "btn btn-p btn-sm", n ? "" : "disabled")}</div>` : note("n-blue", "info", "AI không đề xuất thay đổi nào", "<p>Khung đã đúng yêu cầu, hoặc yêu cầu cần cụ thể hơn.</p>")) : ""}</section>`;
 }
 function tableView(snap) {
