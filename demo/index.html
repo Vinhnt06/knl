@@ -1423,11 +1423,44 @@ function csvRows(text) {
   }
   row.push(cur); rows.push(row); return rows;
 }
+/* Ô số trong .xlsx lưu số thô: 85% là 0.85, ngày là số đếm ngày. Đổi lại theo định dạng của ô cho đúng như người dùng thấy.
+   Trả về mảng theo chỉ số kiểu ô (thuộc tính s): { pct: số chữ số lẻ } hoặc { date, time, total } hoặc null */
+function cellKinds(styles) {
+  const custom = {};
+  [...styles.matchAll(/<numFmt\b[^>]*>/g)].forEach(([t]) => { custom[(t.match(/numFmtId="(\d+)"/) || [])[1]] = unxml((t.match(/formatCode="([^"]*)"/) || [])[1] || ""); });
+  const block = (styles.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/) || [""])[0];
+  const BUILTIN = { 9: "0%", 10: "0.00%", 14: "d/m/y", 15: "d/m/y", 16: "d/m", 17: "m/y", 18: "h:m", 19: "h:m:s", 20: "h:m", 21: "h:m:s", 22: "d/m/y h:m", 45: "m:s", 46: "[h]:m:s", 47: "m:s" };
+  return [...block.matchAll(/<xf\b[^>]*>/g)].map(([t]) => {
+    const id = (t.match(/numFmtId="(\d+)"/) || [])[1], code = custom[id] ?? BUILTIN[id];
+    if (!code) return null;
+    /* Bỏ chữ để nguyên trong ngoặc kép, ký tự thoát và nhãn màu, vùng [...] trước khi xét */
+    const f = code.split(";")[0].replace(/"[^"]*"|\\.|_.|\*./g, "").replace(/\[(h+|m+|s+)\]/gi, "$1#").replace(/\[[^\]]*\]/g, "").toLowerCase();
+    if (f.includes("%")) return { pct: ((f.match(/\.([0#]+)/) || [])[1] || "").length };
+    const time = /[hs]/.test(f), day = f.includes("d"), year = f.includes("y"), date = day || year || (!time && f.includes("m"));
+    return date || time ? { date, day, time, total: f.includes("h#") } : null;
+  });
+}
+function cellNumber(raw, kind, from1904) {
+  const n = Number(raw);
+  if (!raw.trim() || !Number.isFinite(n)) return raw;
+  const tidy = x => String(parseFloat(x.toPrecision(12)));           /* 0.30000000000000004 → 0.3 */
+  if (!kind) return tidy(n);
+  if (kind.pct !== undefined) return `${tidy(Number((n * 100).toFixed(kind.pct)))}%`;
+  const two = x => String(x).padStart(2, "0"), min = Math.round(n * 1440);
+  const clock = `${two(kind.total ? Math.floor(min / 60) : Math.floor(min / 60) % 24)}:${two(min % 60)}`;
+  if (!kind.date) return clock;
+  const d = new Date(Date.UTC(1899, 11, 30) + (Math.floor(min / 1440) + (from1904 ? 1462 : 0)) * 86400000);
+  if (Number.isNaN(d.getTime())) return tidy(n);
+  const day = `${kind.day ? `${two(d.getUTCDate())}/` : ""}${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  return kind.time && min % 1440 ? `${day} ${clock}` : day;
+}
 /* Mỗi hàng của bảng tính thành một ý, các ô nối bằng dấu gạch */
 async function xlsxText(u8) {
   const z = zipEntries(u8), sheets = Object.keys(z).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort();
   if (!sheets.length) throw new Error("không phải .xlsx");
   const shared = z["xl/sharedStrings.xml"] ? texts(await zipText(u8, z["xl/sharedStrings.xml"]), "si").map(si => unxml(texts(si, "t").join(""))) : [];
+  const kinds = z["xl/styles.xml"] ? cellKinds(await zipText(u8, z["xl/styles.xml"])) : [];
+  const from1904 = !!z["xl/workbook.xml"] && /<workbookPr\b[^>]*date1904="(?:1|true)"/.test(await zipText(u8, z["xl/workbook.xml"]));
   const lines = [];
   for (const name of sheets) {
     const grid = [];
@@ -1439,7 +1472,7 @@ async function xlsxText(u8) {
         if (/\bt="s"/.test(attr)) v = shared[+(texts(body, "v")[0] || -1)] || "";
         else if (/\bt="inlineStr"/.test(attr)) v = unxml(texts(body, "t").join(""));
         else if (/\bt="str"/.test(attr)) v = unxml(texts(body, "v")[0] || "");
-        else if (!/\bt="(?:b|e)"/.test(attr)) v = unxml(texts(body, "v")[0] || "");
+        else if (!/\bt="(?:b|e)"/.test(attr)) v = cellNumber(unxml(texts(body, "v")[0] || ""), kinds[+(attr.match(/\bs="(\d+)"/) || [0, 0])[1]], from1904);
         byCol[col] = (v || "").trim();
       });
       grid.push(Array.from(byCol, c => c || ""));
