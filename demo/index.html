@@ -3420,7 +3420,7 @@ function stepEdit(f) {
       ${saved ? btn("dl", "Tải Excel", `${f.id}|${v.v}|xlsx`, "btn btn-p") : btn("save", "Lưu", "", "btn btn-p")}</div></div>
     <div class="fw-b">${framePanel(f)}${R.more ? moreView(f) : ""}${R.fhist && (f.fhist || []).length ? frameHistBox(f) : ""}${R.fe ? frameEditBox(f) : ""}
       ${n ? boardTable(f) : ""}
-      <div class="row edfoot"><span class="small muted">${n} năng lực${n < lo || n > hi ? `, nên có ${rangeText(f.type)}` : ""}</span></div>
+      <div class="row edfoot">${btn("item-new", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}<span class="small muted">${n} năng lực${n < lo || n > hi ? `, nên có ${rangeText(f.type)}` : ""}</span></div>
     </div></div>`;
 }
 /* Nguồn đã dùng để tạo khung: chỉ để xem. Muốn nguồn khác thì tạo khung mới */
@@ -4175,6 +4175,7 @@ const ACT = {
   edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; S.ui.sec = f.type; S.cur[f.type] = id; render(true); scrollTop(); },
   make() { const f = cur(); if (TYPES[S.ui.sec] && (!f || S.forms[S.ui.sec].redo === f.id)) makeFrame(S.ui.sec); },
   /* Rời bản đang mở để tạo khung khác. Bản nháp cũ đã tự lưu, mở lại ở Khung của tôi */
+  "item-new"() { const f = cur(); if (!f || !canEdit(f)) return; const it = makeItem({ name: "", def: "", l: ["", "", ""] }, [], "manual"); f.items.push(it); render(); const el = document.querySelector(`[data-a="${it.id}|name"]`); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } },
   "clash-fix"(g) { F["f-group"](g); render(); },
   "new-frame"(type) {
     const f = cur(); if (!TYPES[type] || !f) return;
