@@ -98,6 +98,8 @@ label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .pad{padding:22px} @media (max-width:640px){.pad{padding:16px}}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:28px 0 18px}
 .crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
+.subtabs{margin-top:20px}.subtabs + .ph{margin-top:14px}
+.htitle{display:flex;align-items:center;gap:4px}
 .title{font-size:24px;line-height:1.2;letter-spacing:-.02em;color:var(--strong);margin:0;font-weight:650}
 .h3{font-size:15px;font-weight:650;color:var(--strong);margin:0 0 6px}
 .lede{color:var(--muted);max-width:68ch;margin:6px 0 0}
@@ -3054,6 +3056,11 @@ async function runMoreAI(f, again = false) {
    ===================================================================== */
 const SEC = { accounts: "Tài khoản", core: "Khung Cốt lõi", cm: "Khung Chuyên môn", mine: "Khung của tôi", suggest: "Đề xuất từ nguồn", sources: "Nguồn", mece: "Không trùng, không sót", quality: "Chất lượng câu chữ", verbs: "Động từ theo Level", ask: "Câu hỏi của AI", prompt: "Lệnh gửi AI", glossary: "Thuật ngữ", template: "Khuôn đầu ra" };
 const AI_SECS = ["suggest", "ask", "mece", "quality", "verbs", "glossary", "template", "prompt"];
+/* Menu chỉ còn 4 mục; các trang gần nhau nằm chung một mục, chuyển bằng tab ở đầu trang */
+const AI_MENU = [{ name: "Đề xuất", pages: { suggest: "" } }, { name: "Level, động từ", pages: { verbs: "" } },
+  { name: "Chất lượng", pages: { quality: "Câu chữ", mece: "Trùng, sót", glossary: "Thuật ngữ" } },
+  { name: "Khuôn và câu hỏi", pages: { template: "Khuôn file", ask: "Câu hỏi", prompt: "Nâng cao" } }];
+const subTabs = sec => { const m = AI_MENU.find(x => sec in x.pages); return m && Object.keys(m.pages).length > 1 ? `<div class="seg subtabs" role="group" aria-label="${m.name}">${Object.entries(m.pages).map(([id, n]) => btn("sec", n, id, "", `aria-pressed="${sec === id}"`)).join("")}</div>` : ""; };
 /* Giải thích nằm sau chữ i: rê chuột hoặc bấm vào mới hiện */
 const tip = (html, cls = "") => `<span class="tip ${cls}"><button type="button" class="tip-i" aria-label="Giải thích">${ic("info")}</button><span class="tip-b"><span class="tip-c">${html}</span></span></span>`;
 function render(anim) {
@@ -3075,7 +3082,7 @@ function render(anim) {
 const GROWS = !!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
 function growCells() { if (!GROWS) document.querySelectorAll("textarea.cell").forEach(t => { t.style.height = "auto"; t.style.height = `${t.scrollHeight}px`; }); }
 const scrollTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
-const head = (crumb, title, lede, right = "") => `<div class="ph rv"><div>${crumb ? `<div class="crumb">${crumb}</div>` : ""}<h1 class="title">${title}</h1>${lede ? `<p class="lede">${lede}</p>` : ""}</div>${right ? `<div class="row">${right}</div>` : ""}</div>`;
+const head = (crumb, title, lede, right = "") => `<div class="ph rv"><div>${crumb ? `<div class="crumb">${crumb}</div>` : ""}<div class="htitle"><h1 class="title">${title}</h1>${lede ? tip(lede) : ""}</div></div>${right ? `<div class="row">${right}</div>` : ""}</div>`;
 const btn = (act, label, a = "", cls = "btn", extra = "") => `<button type="button" class="${cls}" data-act="${act}"${a !== "" ? ` data-a="${esc(a)}"` : ""} ${extra}>${label}</button>`;
 const note = (cls, icon, title, body = "") => `<div class="note ${cls}">${ic(icon)}<div class="body">${title ? `<b>${title}</b>` : ""}${body}</div></div>`;
 const kindBadge = t => `<span class="kind k-${t}">${TYPES[t].label}</span>`;
@@ -3088,21 +3095,21 @@ const lvBadge = l => { const n = LEVELS.indexOf(l) + 1; return `<span class="lvb
 const empty = (icon, title, text, actions = "") => `<div class="empty"><div class="bub">${ic(icon)}</div><b>${title}</b><p>${text}</p>${actions ? `<div class="row">${actions}</div>` : ""}</div>`;
 function shell() {
   const sec = S.ui.sec, isAdmin = sec === "sources" || sec === "accounts" || AI_SECS.includes(sec), open = S.ui.ai || AI_SECS.includes(sec);
-  const big = (id, cls, icon, title, sub, cnt = "") => `<button type="button" class="big ${cls}" data-act="sec" data-a="${id}" ${sec === id ? 'aria-current="page"' : ""}><span class="fwi">${ic(icon)}</span><span class="two-l"><b>${title}</b><small>${sub}</small></span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</button>`;
+  const big = (id, cls, icon, title, sub, cnt = "") => `<button type="button" class="big ${cls}" data-act="sec" data-a="${id}" ${sec === id ? 'aria-current="page"' : ""}><span class="fwi">${ic(icon)}</span><span class="two-l"><b>${title}</b></span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</button>`;
   const core = coreMain(), ideas = open ? ruleSuggestions().length : 0;
   return `<div class="alay"><div class="navwrap"><button type="button" class="menu-btn" data-act="menu" aria-expanded="${R.menu}">${ic(isAdmin ? "shield" : "user")}<span>${isAdmin ? "Quản trị viên" : "Người dùng"} · <b>${SEC[sec]}</b></span>${ic("chev", "chev")}</button>
     <nav class="snav ${R.menu ? "show" : ""}" aria-label="Chức năng">
-      ${AUTH.user.role === "admin" ? `<div class="zone"><div class="role r-adm">${ic("shield")}<span class="two-l"><b>Quản trị viên</b><small>Nguồn và quy tắc</small></span></div>
+      ${AUTH.user.role === "admin" ? `<div class="zone"><div class="role r-adm">${ic("shield")}<span class="two-l"><b>Quản trị viên</b></span></div>
         ${big("sources", "", "db", "Nguồn", "Tài liệu đầu vào")}
         ${big("accounts", "", "user", "Tài khoản", "Ai được vào web")}
-        <div class="ng ${open ? "open" : ""}"><button type="button" class="ng-h" data-act="nav-ai" aria-expanded="${open}">${ic("ruler")}<span class="two-l"><b>Quy tắc AI</b><small>AI soạn và kiểm tra thế nào</small></span>${ic("chev", "chev")}</button>
-          ${open ? `<div class="ng-b">${AI_SECS.map(id => `<button type="button" class="it" data-act="sec" data-a="${id}" ${sec === id ? 'aria-current="page"' : ""}><span>${SEC[id]}</span>${id === "suggest" && ideas ? `<span class="cnt">${ideas}</span>` : ""}</button>`).join("")}</div>` : ""}</div></div>
+        <div class="ng ${open ? "open" : ""}"><button type="button" class="ng-h" data-act="nav-ai" aria-expanded="${open}">${ic("ruler")}<span class="two-l"><b>Quy tắc AI</b></span>${ic("chev", "chev")}</button>
+          ${open ? `<div class="ng-b">${AI_MENU.map(m => { const id = Object.keys(m.pages)[0]; return `<button type="button" class="it" data-act="sec" data-a="${id}" ${sec in m.pages ? 'aria-current="page"' : ""}><span>${m.name}</span>${id === "suggest" && ideas ? `<span class="cnt">${ideas}</span>` : ""}</button>`; }).join("")}</div>` : ""}</div></div>
       ` : ""}
-      <div class="zone usr">${AUTH.user.role === "admin" ? `<div class="role r-usr">${ic("user")}<span class="two-l"><b>Người dùng</b><small>Tạo và xem lịch sử khung</small></span></div>` : ""}
+      <div class="zone usr">${AUTH.user.role === "admin" ? `<div class="role r-usr">${ic("user")}<span class="two-l"><b>Người dùng</b></span></div>` : ""}
         ${big("core", "co", "seal", "Khung Cốt lõi", "Cho mọi nhân viên", S.frames.filter(f => f.type === "core" && ownFrame(f)).length || "")}
         ${big("cm", "cm", "users", "Khung Chuyên môn", "Theo vị trí công việc")}
         ${big("mine", "", "clock", "Khung của tôi", "Đã tạo và lịch sử", S.frames.filter(ownFrame).length || "")}</div>
-    </nav></div><main>${(PAGES[sec] || PAGES.core)()}</main></div>`;
+    </nav></div><main>${subTabs(sec)}${(PAGES[sec] || PAGES.core)()}</main></div>`;
 }
 
 /* =====================================================================
@@ -3934,17 +3941,17 @@ const PAGES = {
     const slider = (f, label, v, help) => `<div class="fld"><span class="lbl">${label}</span><div class="thr"><input type="range" min="0.3" max="0.9" step="0.05" data-f="${f}" value="${v}" aria-label="${label}"><span class="val">${pct(v)}</span></div><span class="help">${help}</span></div>`;
     return `${head("Quy tắc AI", "Không trùng, không sót", "Quy tắc MECE: không hai năng lực nào cùng ý, và mọi ý cần phủ trong nguồn đều có chỗ.")}
     <div class="two" style="margin-top:0">
-      <section class="panel pad"><h2 class="h3">0 trùng lặp</h2><p class="small muted" style="margin:0 0 12px">So tên, định nghĩa và biểu hiện hành vi, trong khung và giữa Cốt lõi với Chuyên môn. Vượt ngưỡng thì người dùng chọn bỏ một, hoặc giữ cả hai kèm lý do. Nội dung đổi thì phải quyết lại. Trùng tên hẳn luôn bị chặn.</p>
+      <section class="panel pad"><h2 class="h3">0 trùng lặp ${tip(`So tên, định nghĩa và biểu hiện hành vi, trong khung và giữa Cốt lõi với Chuyên môn. Vượt ngưỡng thì người dùng chọn bỏ một, hoặc giữ cả hai kèm lý do. Nội dung đổi thì phải quyết lại. Trùng tên hẳn luôn bị chặn.`)}</h2>
         ${slider("a-dup", "Tên, định nghĩa, hoặc cả 3 hành vi giống từ", B.dup, "Thấp hơn thì báo nhiều cặp hơn.")}
         ${slider("a-dupact", "Một biểu hiện hành vi giống từ", B.dupAct, "Bắt trường hợp khác tên nhưng chép cùng một hành vi.")}
-        <p class="small muted" style="margin:0">Hai level trong cùng một năng lực giống nhau thì xét ở ${btn("sec", "Chất lượng câu chữ", "quality", "linkbtn")}. Hệ thống so theo chữ, chưa hiểu nghĩa như AI.</p></section>
-      <section class="panel pad"><h2 class="h3">0 bỏ sót</h2><p class="small muted" style="margin:0 0 12px">Mỗi ý cần phủ phải có năng lực, hoặc được bỏ qua kèm lý do. Ý ngoài phạm vi (câu chung chung, thái độ chung, Chiến lược đối với Chuyên môn) được liệt kê kèm lý do, người dùng đưa vào kiểm tra được. Chỉ kiểm được trong phạm vi nguồn đã chọn.</p>
+        </section>
+      <section class="panel pad"><h2 class="h3">0 bỏ sót ${tip(`Mỗi ý cần phủ phải có năng lực, hoặc được bỏ qua kèm lý do. Ý ngoài phạm vi (câu chung chung, thái độ chung, Chiến lược đối với Chuyên môn) được liệt kê kèm lý do, người dùng đưa vào kiểm tra được. Chỉ kiểm được trong phạm vi nguồn đã chọn.`)}</h2>
         <label class="chk"><input class="sw" type="checkbox" data-f="a-cover" ${B.cover ? "checked" : ""}><span>Bắt buộc xử lý hết rồi mới lưu được</span></label></section></div>`;
   },
   quality() {
     const B = S.cfg.rules, A = R.a;
     return `${head("Quy tắc AI", "Chất lượng câu chữ", "Quyết định mục nào bị gắn cờ. Đổi ở đây là áp dụng ngay.")}
-    <div class="two" style="margin-top:0"><section class="panel pad"><h2 class="h3">Từ mơ hồ cần tránh</h2><p class="small muted" style="margin:0 0 10px">Có ở tên, định nghĩa hay biểu hiện hành vi thì phải sửa. Câu trả lời và yêu cầu gen lại có từ này cũng không được dùng.</p><label class="chk" style="margin-bottom:12px"><input class="sw" type="checkbox" data-f="a-rule" data-a="vagueBlock" ${ruleOn("vagueBlock") ? "checked" : ""}><span>Chặn lưu khi còn từ mơ hồ (tắt thì chỉ nhắc)</span></label>${chipList(B.vague, "vague")}${addRow("a-vaguein", "a-vagueadd", A.vagueIn, "Thêm từ mơ hồ")}
+    <div class="two" style="margin-top:0"><section class="panel pad"><h2 class="h3">Từ mơ hồ cần tránh ${tip(`Có ở tên, định nghĩa hay biểu hiện hành vi thì phải sửa. Câu trả lời và yêu cầu gen lại có từ này cũng không được dùng.`)}</h2><label class="chk" style="margin-bottom:12px"><input class="sw" type="checkbox" data-f="a-rule" data-a="vagueBlock" ${ruleOn("vagueBlock") ? "checked" : ""}><span>Chặn lưu khi còn từ mơ hồ (tắt thì chỉ nhắc)</span></label>${chipList(B.vague, "vague")}${addRow("a-vaguein", "a-vagueadd", A.vagueIn, "Thêm từ mơ hồ")}
         <hr class="hr"><h2 class="h3">Động từ cấp cao không dùng ở Level 1</h2>${groupTabs()}${chipList(rulesFor(vg()).high, "high")}${addRow("a-highin", "a-highadd", A.highIn, "Thêm động từ cấp cao")}</section>
       <section class="panel pad"><h2 class="h3">Ngưỡng</h2>
         <div class="fld"><span class="lbl">Độ dài mỗi biểu hiện hành vi (số từ)</span><div class="row"><input class="in-t mono" style="width:90px" type="number" min="1" max="200" data-f="a-min" value="${B.min}" aria-label="Tối thiểu"><span class="muted">đến</span><input class="in-t mono" style="width:90px" type="number" min="1" max="200" data-f="a-max" value="${B.max}" aria-label="Tối đa"></div>${B.min > B.max ? `<div class="errt">${ic("warn")}Số tối thiểu đang lớn hơn tối đa.</div>` : ""}</div>
@@ -3958,13 +3965,13 @@ const PAGES = {
     const lvEdit = (k, l, label, v) => `<div class="fld"><label class="lbl" for="lv-${k}-${l.slice(-1)}">${label}</label><textarea class="in-t" id="lv-${k}-${l.slice(-1)}" data-f="a-lvtext" data-a="${k}|${l}" style="min-height:${k === "scope" ? 150 : 84}px">${esc(raw(k, l, v))}</textarea>${raw(k, l, v).trim() ? "" : `<span class="help">Để trống thì dùng bản mặc định.</span>`}</div>`;
     return `${head("Quy tắc AI", "Động từ theo Level", "Sửa thẳng tên cấp, định nghĩa, ví dụ và động từ của từng level. AI soạn theo định nghĩa ở đây. Động từ chỉ để gợi ý. Ví dụ không gửi cho AI để tránh bị chép lại.", edited && ["ql", "nv", "ld"].includes(g) ? btn("a-lvreset", `${ic("refresh")}${R.arm === "lvreset" ? "Bấm lần nữa để khôi phục" : "Khôi phục định nghĩa mặc định"}`) : "")}
     ${groupTabs()}${addRow("a-grpin", "a-grpadd", A.grpIn || "", "Thêm cấp bậc")}
-    <div class="row" style="margin-top:14px;align-items:flex-end"><div class="fld" style="margin:0;flex:0 1 320px"><label class="lbl" for="grp-name">Tên cấp bậc đang sửa</label><input class="in-t" id="grp-name" type="text" maxlength="40" data-f="a-grpname" value="${esc(GROUPS[g])}"></div>${g === "ql" ? "" : btn("a-grpdel", R.arm === "grpdel" ? "Bấm lần nữa để xóa" : "Xóa cấp bậc này", "", "btn btn-sm btn-q")}</div>
-    <p class="small muted" style="margin:8px 0 14px">${g === "ql" ? "Dùng cho khung Cốt lõi và khung Chuyên môn của cấp bậc này." : "Dùng cho khung Chuyên môn của cấp bậc này."} Tên cấp, định nghĩa và động từ ở đây là của riêng cấp bậc này, ghi vào cột Dấu chỉ của file. Phần mô tả của Dấu chỉ sửa ở ${btn("sec", "Khuôn đầu ra", "template", "linkbtn")}.</p>
+    <div class="row" style="margin-top:14px;align-items:flex-end"><div class="fld" style="margin:0;flex:0 1 320px"><span class="row" style="gap:2px"><label class="lbl" for="grp-name">Tên cấp bậc đang sửa</label>${tip("Tên cấp, định nghĩa và động từ là của riêng cấp bậc này. Cán bộ quản lý còn dùng cho khung Cốt lõi.")}</span><input class="in-t" id="grp-name" type="text" maxlength="40" data-f="a-grpname" value="${esc(GROUPS[g])}"></div>${g === "ql" ? "" : btn("a-grpdel", R.arm === "grpdel" ? "Bấm lần nữa để xóa" : "Xóa cấp bậc này", "", "btn btn-sm btn-q")}</div>
+    
     ${fitPanel(g)}${relevelBar()}
-    <div class="ladder">${LEVELS.map((l, i) => `<section class="panel pad lad l${i + 1}">${lvBadge(l)}<div class="fld"><label class="lbl" for="lv-name-${i + 1}">Tên cấp</label><input class="in-t lad-t" id="lv-name-${i + 1}" type="text" maxlength="40" data-f="a-lvname" data-a="${l}" value="${esc(lvName(l, g))}">${lvName(l, g).trim() ? "" : `<span class="help">Để trống thì chỉ hiện “${l}”.</span>`}<span class="help">Ghi trong file: “${esc(dauChiOf(g)[l] || l)}”</span></div>${lvEdit("scope", l, "Định nghĩa", SC[l])}${lvEdit("example", l, "Ví dụ (cho người đọc)", EX[l])}<span class="lbl">Động từ</span>${chipList(B.verbs[l], "verb", l)}${addRow("a-verbin", "a-verbadd", A.verbIn[l] || "", "Thêm động từ", l)}</section>`).join("")}</div>
-    ${g === "nv" ? "" : `<section class="panel pad" style="margin-top:16px"><h2 class="h3">Chức danh tính là ${esc(GROUPS[g])}</h2><p class="small muted" style="margin:0 0 10px">Vị trí bắt đầu bằng một trong các cụm này thì web tự chọn cấp bậc này. Người dùng vẫn đổi được.</p>${chipList(headsOf(g), "mgr")}${addRow("a-mgrin", "a-mgradd", A.mgrIn || "", "Thêm chức danh")}</section>`}
-    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Thử một câu</h2><div class="two" style="margin:8px 0 0"><div><div class="seg" style="margin-bottom:10px">${LEVELS.map(l => btn("a-sblv", l, l, "", `aria-pressed="${A.sbLevel === l}"`)).join("")}</div><textarea class="in-t" data-f="a-sbtext" aria-label="Câu thử">${esc(A.sbText)}</textarea></div>
-      <div>${sb.length ? `<ul class="qa" style="margin:0">${sb.map(x => `<li>${ic("flag", "no")}<span>${esc(x)}</span></li>`).join("")}</ul>` : note("n-green", "check", "Không bị gắn cờ")}${hint ? `<div style="margin-top:8px">${note("n-blue", "info", "Gợi ý, không bắt buộc", `<p>${esc(hint)}</p>`)}</div>` : ""}</div></div></section>`;
+    <div class="ladder">${LEVELS.map((l, i) => `<section class="panel pad lad l${i + 1}">${lvBadge(l)}<div class="fld"><span class="row" style="gap:2px"><label class="lbl" for="lv-name-${i + 1}">Tên cấp</label>${tip(`Ghi trong file: “${esc(dauChiOf(g)[l] || l)}”. Sửa phần mô tả ở Khuôn file.`)}</span><input class="in-t lad-t" id="lv-name-${i + 1}" type="text" maxlength="40" data-f="a-lvname" data-a="${l}" value="${esc(lvName(l, g))}">${lvName(l, g).trim() ? "" : `<span class="help">Để trống thì chỉ hiện “${l}”.</span>`}</div>${lvEdit("scope", l, "Định nghĩa", SC[l])}${lvEdit("example", l, "Ví dụ (cho người đọc)", EX[l])}<span class="lbl">Động từ</span>${chipList(B.verbs[l], "verb", l)}${addRow("a-verbin", "a-verbadd", A.verbIn[l] || "", "Thêm động từ", l)}</section>`).join("")}</div>
+    ${g === "nv" ? "" : `<section class="panel pad" style="margin-top:16px"><h2 class="h3">Chức danh tính là ${esc(GROUPS[g])} ${tip(`Vị trí bắt đầu bằng một trong các cụm này thì web tự chọn cấp bậc này. Người dùng vẫn đổi được.`)}</h2>${chipList(headsOf(g), "mgr")}${addRow("a-mgrin", "a-mgradd", A.mgrIn || "", "Thêm chức danh")}</section>`}
+    <section class="panel pad" style="margin-top:16px">${toggle("sandbox", "Thử một câu")}${R.open.sandbox ? `<div class="two" style="margin:8px 0 0"><div><div class="seg" style="margin-bottom:10px">${LEVELS.map(l => btn("a-sblv", l, l, "", `aria-pressed="${A.sbLevel === l}"`)).join("")}</div><textarea class="in-t" data-f="a-sbtext" aria-label="Câu thử">${esc(A.sbText)}</textarea></div>
+      <div>${sb.length ? `<ul class="qa" style="margin:0">${sb.map(x => `<li>${ic("flag", "no")}<span>${esc(x)}</span></li>`).join("")}</ul>` : note("n-green", "check", "Không bị gắn cờ")}${hint ? `<div style="margin-top:8px">${note("n-blue", "info", "Gợi ý, không bắt buộc", `<p>${esc(hint)}</p>`)}</div>` : ""}</div></div>` : ""}</section>`;
   },
   ask() {
     const C = S.cfg.ask;
@@ -3975,12 +3982,12 @@ const PAGES = {
       <div class="fld"><label class="lbl" for="q-max">AI được hỏi tối đa (trước khi soạn)</label><input class="in-t mono" style="width:90px" id="q-max" type="number" min="0" max="${MAX_ASK}" data-f="q-max" value="${C.max}"><span class="help">AI tự chọn câu theo chỗ còn thiếu, không vượt số này. Chọn 0 để không hỏi.</span></div>
       ${num("q-short", "Ý quá ngắn: dưới bao nhiêu từ", C.short, "AI không soạn từ ý đó, chỉ hỏi lại.")}
       ${num("q-shortkpi", "Riêng chỉ tiêu KPI: dưới bao nhiêu từ", C.shortKpi, "Câu KPI thường ngắn hơn.")}</div>
-      <p class="small muted" style="margin:0">Câu trả lời cần đủ ${S.cfg.rules.min} từ mới được dùng. ${btn("sec", "Đổi ở Chất lượng câu chữ", "quality", "linkbtn")}</p></section>
-    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Khung Chuyên môn</h2><p class="small muted" style="margin:0">Chỉ hỏi level mà JD chưa có việc nào. Level 3 hỏi trước. {vị trí} được thay bằng vị trí đang tạo.</p>${LEVELS.map(l => row(`cm|${l}`, l)).join("")}</section>
-    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Khung Cốt lõi</h2><p class="small muted" style="margin:0">Trong các level đang bật, chỉ hỏi chỗ giá trị chưa được nguồn tả, mỗi câu một giá trị và một level. Thứ tự: Level 3, 1, 2, rồi ý mơ hồ; còn lượt thì hỏi tiếp giá trị khác. {giá trị} được thay bằng giá trị còn thiếu. Nguồn viết dạng “Tên giá trị: việc làm…” thì mới nhận ra là đã tả.</p>${LEVELS.map(l => row(`core|${l}`, l)).join("")}</section>
+      </section>
+    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Khung Chuyên môn ${tip(`Chỉ hỏi level mà JD chưa có việc nào. Level 3 hỏi trước. {vị trí} được thay bằng vị trí đang tạo.`)}</h2>${LEVELS.map(l => row(`cm|${l}`, l)).join("")}</section>
+    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Khung Cốt lõi ${tip(`Trong các level đang bật, chỉ hỏi chỗ giá trị chưa được nguồn tả, mỗi câu một giá trị và một level. Thứ tự: Level 3, 1, 2, rồi ý mơ hồ; còn lượt thì hỏi tiếp giá trị khác. {giá trị} được thay bằng giá trị còn thiếu. Nguồn viết dạng “Tên giá trị: việc làm…” thì mới nhận ra là đã tả.`)}</h2>${LEVELS.map(l => row(`core|${l}`, l)).join("")}</section>
     <section class="panel pad" style="margin-top:16px"><h2 class="h3">Hỏi theo tình huống</h2>
       ${row("line", "Ý mơ hồ hoặc quá ngắn", "{ý} được thay bằng câu trong tài liệu. Từ mơ hồ cài ở Chất lượng câu chữ.")}</section>
-    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Cụm chỉ phạm vi rộng</h2><p class="small muted" style="margin:0 0 10px">Việc có một trong các cụm này được xếp Level 3. Động từ của từng level cài ở ${btn("sec", "Động từ theo Level", "verbs", "linkbtn")}.</p>${chipList(C.wide, "wide")}${addRow("q-widein", "q-wideadd", R.a.wideIn || "", "Thêm cụm phạm vi")}</section>`;
+    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Cụm chỉ phạm vi rộng ${tip(`Việc có một trong các cụm này được xếp Level 3. Động từ của từng level cài ở ${btn("sec", "Động từ theo Level", "verbs", "linkbtn")}.`)}</h2>${chipList(C.wide, "wide")}${addRow("q-widein", "q-wideadd", R.a.wideIn || "", "Thêm cụm phạm vi")}</section>`;
   },
   prompt() {
     const edited = k => { const v = (S.cfg.prompts || {})[k]; return !!v && v.trim() && v !== promptBase(k); };
@@ -4020,7 +4027,7 @@ const PAGES = {
     const num = (k, i, label) => { const v = ((S.cfg.rules.size || {})[k] || DEFAULT_SIZE[k])[i]; return `<input class="in-t mono" style="width:80px" type="number" min="${k === "plat" ? 0 : 1}" max="${SIZE_MAX[k] || 50}" data-f="a-size" data-a="${k}|${i}" value="${v}" aria-label="${label}">`; };
     const span = (k, label, help) => { const v = (S.cfg.rules.size || {})[k] || DEFAULT_SIZE[k]; return `<div class="fld"><span class="lbl">${label}</span><div class="row">${v.length > 1 ? `${num(k, 0, `${label}, ít nhất`)}<span class="muted">đến</span>${num(k, 1, `${label}, nhiều nhất`)}` : num(k, 0, label)}</div><span class="help">${help}</span></div>`; };
     return `${head("Quy tắc AI", "Khuôn đầu ra", "Đổi tên cột, tên nhóm, Dấu chỉ và số lượng. Khung đã lưu giữ nguyên bản cũ; khung lưu từ giờ dùng bản mới.", btn("a-dcreset", `${ic("refresh")}${R.arm === "dcreset" ? "Bấm lần nữa để khôi phục" : "Khôi phục mặc định"}`))}
-    <section class="panel pad"><h2 class="h3">Tên 6 cột của file</h2><div class="grid3">${HEAD.map((h, i) => `<div class="fld"><label class="lbl" for="col-${i}">Cột ${i + 1}</label><input class="in-t" id="col-${i}" type="text" data-f="a-col" data-a="${i}" value="${esc(own[i] || h)}" placeholder="${esc(h)}"><span class="help">${src[i]}</span></div>`).join("")}</div>
+    <section class="panel pad"><h2 class="h3">Tên 6 cột của file</h2><div class="grid3">${HEAD.map((h, i) => `<div class="fld"><label class="lbl" for="col-${i}">Cột ${i + 1}</label><input class="in-t" id="col-${i}" type="text" data-f="a-col" data-a="${i}" value="${esc(own[i] || h)}" placeholder="${esc(h)}"></div>`).join("")}</div>
       <hr class="hr"><h2 class="h3">Chữ ghi ở cột 1</h2><div class="grid3">${["core", "cm"].map(t => `<div class="fld"><label class="lbl" for="grp-${t}">Khung ${TYPES[t].label}</label><input class="in-t" id="grp-${t}" type="text" data-f="a-grp" data-a="${t}" value="${esc(groupName(t))}" placeholder="${TYPES[t].group}"></div>`).join("")}</div></section>
     <section class="panel pad" style="margin-top:16px"><h2 class="h3">Số lượng</h2><div class="grid3">
       ${span("core", "Số năng lực khung Cốt lõi", "Ít hơn thì AI phải soạn thêm; ngoài khoảng thì web nhắc.")}
@@ -4035,7 +4042,7 @@ const PAGES = {
       ${span("pdf", "File PDF AI đọc tối đa (số trang)", "Chỉ tính khi AI phải tự đọc cả file: file scan, lỗi font hoặc có bảng. Nhiều trang hơn thì lâu và tốn lượt hơn.")}
       ${span("check", "Kiểm tra file mới tải: số dòng AI xem", "AI xem từng này dòng của mỗi file để biết có đọc được không.")}</div>
       <label class="chk"><input class="sw" type="checkbox" data-f="a-rule" data-a="inherit" ${ruleOn("inherit") ? "checked" : ""}><span>Có chọn khung cũ thì AI phải kế thừa ít nhất 1 năng lực</span></label></section>
-    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Dấu chỉ theo level</h2><p class="small muted" style="margin:0 0 14px">Định dạng: <span class="mono">Tên cấp: mô tả</span>. Mỗi cấp bậc có Dấu chỉ riêng.</p>${groupTabs()}<div class="lvlcol">${LEVELS.map(l => `<div><b class="strong">${l}</b><textarea class="in-t" data-f="a-dc" data-a="${l}" style="min-height:96px;margin-top:8px" aria-label="Dấu chỉ ${l}">${esc(dauChiOf(vg())[l])}</textarea>${!(dauChiOf(vg())[l] || "").trim() ? `<div class="errt">${ic("warn")}Chưa có Dấu chỉ</div>` : ""}</div>`).join("")}</div></section>`;
+    <section class="panel pad" style="margin-top:16px"><h2 class="h3">Dấu chỉ theo level ${tip(`Định dạng: <span class="mono">Tên cấp: mô tả</span>. Mỗi cấp bậc có Dấu chỉ riêng.`)}</h2>${groupTabs()}<div class="lvlcol">${LEVELS.map(l => `<div><b class="strong">${l}</b><textarea class="in-t" data-f="a-dc" data-a="${l}" style="min-height:96px;margin-top:8px" aria-label="Dấu chỉ ${l}">${esc(dauChiOf(vg())[l])}</textarea>${!(dauChiOf(vg())[l] || "").trim() ? `<div class="errt">${ic("warn")}Chưa có Dấu chỉ</div>` : ""}</div>`).join("")}</div></section>`;
   }
 };
 
