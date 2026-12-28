@@ -72,7 +72,6 @@ h1,h2,h3{text-wrap:balance}
 .t-red{background:var(--red-bg);color:var(--red)} .t-blue{background:var(--blue-bg);color:var(--blue)}
 .ubox{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
 .ubox .who{font-weight:600;margin:0} .ubox .sv{color:var(--muted,#6b7280);font-size:12px}
-.docguide{display:block;padding:14px 16px;margin:0 0 12px;background:var(--surface-2)} .gd-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px} .gd{display:flex;gap:10px;align-items:flex-start} .gd-b{min-width:0} .gd-eg{margin:2px 0 6px;padding-left:18px;color:var(--muted)}
 .login{max-width:380px;margin:72px auto;padding:0 16px} .login h1{font-size:22px;margin:0 0 4px} .login .fld{margin-top:12px}
 .t-green{background:var(--green-bg);color:var(--green)} .t-yellow{background:var(--yellow-bg);color:var(--yellow)}
 .kind{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;padding:2px 10px 2px 9px;border-radius:9999px;white-space:nowrap;line-height:1.7}
@@ -99,6 +98,7 @@ label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:28px 0 18px}
 .crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
 .subtabs{margin-top:20px}.subtabs + .ph{margin-top:14px}
+.ph{position:relative;z-index:12}
 .htitle{display:flex;align-items:center;gap:4px}
 .title{font-size:24px;line-height:1.2;letter-spacing:-.02em;color:var(--strong);margin:0;font-weight:650}
 .h3{font-size:15px;font-weight:650;color:var(--strong);margin:0 0 6px}
@@ -3275,18 +3275,6 @@ function sampleDocx(lines) {
     { name: "word/document.xml", text: `${XML}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr/></w:body></w:document>` }
   ]), { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
-function docGuide(type, sel) {
-  const have = new Set(sel.map(docById).filter(Boolean).map(d => d.type)), open = !!R.open[`guide-${type}`];
-  const rows = DOC_GUIDE[type].map(g => {
-    const ok = have.has(g.t);
-    return `<li class="gd"><span class="dot ${ok ? "d-done" : "d-warn"}">${ic(ok ? "check" : "file")}</span><div class="gd-b"><div class="row" style="gap:8px;flex-wrap:wrap"><b>${DOC_TYPES[g.t]}</b><span class="small muted">${g.tag} · ${ok ? "đã có" : "chưa có"}</span></div>
-      <p class="small muted" style="margin:2px 0">${g.why}</p>
-      <p class="small" style="margin:4px 0">${g.how} Ví dụ:</p><ul class="gd-eg small">${g.eg.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${btn("sample-dl", `${ic("download")}Tải file mẫu Word`, `${type}|${g.t}`, "linkbtn")}</div></li>`;
-  }).join("");
-  return `<div class="box docguide" aria-label="Nên tải tài liệu gì"><div class="row between" style="gap:10px;flex-wrap:wrap">${toggle(`guide-${type}`, "Nên tải tài liệu gì?")}</div>
-    ${open ? `<ul class="gd-list">${rows}</ul>
-    <p class="small muted" style="margin:6px 0 0">Nhận file <b>Word (.docx), Excel (.xlsx), PDF, .txt, .csv</b>, hoặc dán chữ. Mỗi dòng nên là một ý. <b>Không nên tải</b> biên bản họp, slide, hợp đồng, email: chúng không mô tả năng lực nên AI soạn lạc đề.</p>` : ""}</div>`;
-}
 /* Chỉ quản trị viên thấy: khung này sẽ được tự kèm tài liệu Mặc định nào */
 function adminBgNote() {
   if (!AUTH.user || AUTH.user.role !== "admin") return "";
@@ -3798,9 +3786,8 @@ function pageSources() {
   const tab = srcTab(), list = tabDocs(tab), own = tab === "core" || tab === "cm";
   const desc = { core: "Tài liệu cấp công ty. Mọi người đều thấy khi soạn khung Cốt lõi.", cm: "Tài liệu của từng vị trí, tự tách theo từ khoá trong chức danh. Mọi người đều thấy khi soạn khung Chuyên môn.", all: "Tài liệu nền, bắt buộc có ở mọi khung. Chỉ quản trị viên thấy.", later: "Tài liệu đã tải lên nhưng chưa chọn nơi đặt. Chỉ quản trị viên thấy." }[tab];
   const [t, sub] = { core: ["Chưa có nguồn cho khung Cốt lõi", "Tải Giá trị văn hóa và Chiến lược công ty lên."], cm: ["Chưa có tài liệu cho khung Chuyên môn", "Tải JD, KPI lên, ghi rõ dùng cho vị trí nào. Hệ thống tự tách theo từ khoá."], all: ["Chưa có tài liệu Mặc định", "Tải tài liệu lên rồi chọn “Mặc định”, ví dụ phương pháp luận, bài chia sẻ của lãnh đạo."], later: ["Không có tài liệu nào chờ phân loại", "Khi tải lên mà chọn “Để sau”, tài liệu sẽ nằm ở đây."] }[tab];
-  return `${head("Quản trị viên", "Nguồn", desc, `${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`)}
+  return `${head("Quản trị viên", "Nguồn", own ? `${desc}<br><br>${docTip(tab)}` : desc, `${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải tài liệu lên`, "", "btn btn-p")}`)}
   ${flashView()}${R.add.open ? addForm() : ""}
-  ${own ? docGuide(tab, list.map(d => d.id)) : ""}
   <div class="seg tabs">${Object.entries(PLACE_TAB).map(([k, n]) => btn("filter", `${n} <span class="mono">${tabDocs(k).length}</span>`, k, "", `aria-pressed="${tab === k}"`)).join("")}</div>
   ${scanBar(list)}
   ${!list.length ? `<section class="panel">${empty("file", t, sub)}</section>` : !own ? bgPage(list, tab) : tab === "core" ? sourceTable(list) : `<section class="panel pad">${netManage()}</section>`}`;
