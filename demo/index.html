@@ -3456,7 +3456,17 @@ const knownVague = w => S.cfg.rules.vague.some(x => key(x) === key(w));
 /* AI đã đọc đúng bản đang dùng của tài liệu */
 const scanned = d => !!d.scan && d.scan.ver === d.ver;
 /* Gợi ý quy tắc từ một hoặc nhiều tài liệu. Tài liệu AI chưa đọc thì tạm dò theo danh sách có sẵn. Từ viết tắt luôn dò theo chữ in hoa */
+/* Rà toàn bộ tài liệu tốn hàng trăm mili giây, mà menu cần con số này ở mỗi lần vẽ lại (mỗi phím gõ): nhớ kết quả,
+   chỉ rà lại khi tài liệu, quy tắc, thuật ngữ hoặc danh sách từ đã bỏ qua đổi. Nơi gọi không được sửa mảng trả về */
+const sugCache = new Map();
 function ruleSuggestions(docs = S.docs) {
+  const ids = docs.map(d => d.id).join(), sig = JSON.stringify([S.cfg.rules, S.cfg.glossary, S.dismiss, docs]), hit = sugCache.get(ids);
+  if (hit && hit.sig === sig) return hit.out;
+  const out = scanSuggestions(docs);
+  sugCache.set(ids, { sig, out });
+  return out;
+}
+function scanSuggestions(docs) {
   const out = [], caps = new Map(); let at = null;
   const push = (kind, word, extra, where, groups = null) => {
     const k = kind === "verb" ? `verb|${extra}|${nameKey(word)}` : `${kind}|${nameKey(word)}`, had = out.find(x => x.k === k);
