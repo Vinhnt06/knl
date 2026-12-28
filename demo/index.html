@@ -1047,6 +1047,13 @@ const guessGroup = pos => {
   Object.keys(GROUPS).forEach(g => headsOf(g).forEach(h => { if (h.length > len && low.startsWith(` ${h} `)) { best = g; len = h.length; } }));
   return best || (GROUPS.nv ? "nv" : "ql");
 };
+/* Chức danh rõ ràng thuộc cấp khác cấp đang chọn: trả về cấp đó để cảnh báo (không chặn) */
+const groupClash = (pos, chosen) => {
+  const low = ` ${String(pos || "").trim().toLocaleLowerCase("vi")} `;
+  let best = "", len = 0;
+  Object.keys(GROUPS).forEach(g => [...headsOf(g), GROUPS[g].toLocaleLowerCase("vi")].forEach(h => { if (h.length > len && low.startsWith(` ${h} `)) { best = g; len = h.length; } }));
+  return best && best !== chosen ? best : "";
+};
 const TYPES = {
   core: { label: "Cốt lõi", group: "NL Cốt lõi", prefix: "CL", sources: ["vanhoa", "chienluoc", "khungcu", "khac"], rec: ["vanhoa", "chienluoc"],
     about: "Năng lực chung cho mọi nhân viên." },
@@ -3308,7 +3315,7 @@ function stepChoose(type) {
   const chosen = rows.map(x => x.d ? { id: x.d.id, name: x.d.name } : { id: `fw:${x.f.id}`, name: x.f.name }).filter(x => picked(x.id)), open = !!R.open.docs;
   return `${typeHead(type, F0.redo ? `${btn("redo-back", `${ic("left")}Quay lại bảng`, "", "linkbtn")}${tip("Thêm tài liệu rồi bấm Tạo lại bảng. AI soạn lại từ đầu, bảng cũ nằm trong Lịch sử.", "r")}` : "")}
   <section class="panel pad">
-    ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>`}
+    ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>${clashNote(F0)}`}
     <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
     ${flashView()}${R.add.open ? addForm() : ""}
     ${rows.length ? `<button type="button" class="docpick" data-act="toggle" data-a="docs" aria-expanded="${open}"><span>${chosen.length ? `Đã chọn ${chosen.length} tài liệu` : "Chọn tài liệu có sẵn"}</span><small>${rows.length} tài liệu</small>${ic("chev", open ? "up" : "down")}</button>
@@ -3317,6 +3324,10 @@ function stepChoose(type) {
     ${R.createErr ? `<div class="errt" role="alert" style="margin-top:14px">${ic("warn")}${esc(R.createErr)}</div>` : ""}
     <div class="unav stick"><span class="hint">${say ? esc(say) : sel.length || an ? "" : tip(hasDefault() ? "Chưa chọn tài liệu: AI soạn theo tài liệu chung của công ty." : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu.")}</span>${btn("make", F0.redo ? "Tạo lại bảng" : "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
   </section>`;
+}
+function clashNote(F0) {
+  const g = groupClash(F0.pos, groupOf(F0));
+  return g ? `<div class="errt" role="status" style="margin-top:8px">${ic("warn")}<span>Vị trí này có vẻ thuộc cấp <b>${esc(GROUPS[g])}</b>, đang chọn <b>${esc(GROUPS[groupOf(F0)])}</b>.</span> ${btn("clash-fix", `Đổi sang ${esc(GROUPS[g])}`, g, "linkbtn")}</div>` : "";
 }
 /* Chỉ ở khung Chuyên môn: danh sách Cốt lõi để đối chiếu, tránh trùng */
 function coreRef() {
@@ -4124,6 +4135,7 @@ const ACT = {
   edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; S.ui.sec = f.type; S.cur[f.type] = id; render(true); scrollTop(); },
   make() { const f = cur(); if (TYPES[S.ui.sec] && (!f || S.forms[S.ui.sec].redo === f.id)) makeFrame(S.ui.sec); },
   /* Rời bản đang mở để tạo khung khác. Bản nháp cũ đã tự lưu, mở lại ở Khung của tôi */
+  "clash-fix"(g) { F["f-group"](g); render(); },
   "new-frame"(type) {
     const f = cur(); if (!TYPES[type] || !f) return;
     leave(); S.cur[type] = null; S.forms[type] = newForm(type); R.open = {}; R.add = newAdd(); R.createErr = ""; save(); render(true); scrollTop();
