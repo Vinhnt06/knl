@@ -323,3 +323,12 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - **Bảng** (`boardTable`): mỗi ô là ô gõ. Rê chuột vào một năng lực mới hiện các nút: lấy từ đâu, AI viết lại, lịch sử, bỏ. Có lỗi thì hiện nhãn "Cần xem". Việc ít dùng nằm trong nút ba chấm.
   - **Lưu**: còn lỗi thì mở danh sách việc cần xử lý, không để nút mờ. Các luật chặn lưu giữ nguyên.
   - **Bôi đen để hỏi AI** (việc `ask` trong `demo/ai-shared.js`): hỏi thì AI trả lời; bảo sửa thì AI đưa đoạn thay, hiện chỗ khác, bấm **Thay vào bảng** mới đổi. Đoạn thay phải qua các luật của ô đó, và ghi vào Lịch sử.
+
+## Ba cách lấy nguồn (2026-12-28)
+
+1. **Không chọn gì**: AI soạn theo tài liệu Mặc định. Chưa có tài liệu Mặc định thì hỏi vài câu như trước.
+2. **Chọn tài liệu có sẵn**: soạn từ tài liệu đó, tài liệu Mặc định vẫn được kèm thêm.
+3. **Có sẵn + tự tải lên + Mặc định**: gộp cả ba.
+
+Trên bảng, mỗi năng lực có chữ i luôn hiện cạnh tên để xem nguồn (người dùng thường chỉ thấy “tài liệu chung của công ty”). Nút **Thêm tài liệu** soạn lại cả bảng từ đầu, bản cũ nằm trong Lịch sử. Đã bỏ nút Thêm năng lực dưới bảng.
+

@@ -514,10 +514,27 @@ def attach_background(task: str, user_input: Any, data: Any) -> tuple[Any, list[
     out = {k: v for k, v in user_input.items() if k != "companyContext"}
     if task not in BACKGROUND_TASKS:
         return out, []
+    out.pop("fromCompanyContext", None)
     found = auth.background_for(data)
     if found:
         out["companyContext"] = found
+        if task in ("draft", "more") and nothing_chosen(out):
+            out["fromCompanyContext"] = True
     return out, [x["id"] for x in found]
+
+
+FROM_COMPANY_TEXT = (
+    "TRƯỜNG HỢP NÀY (thay cho các câu ở trên nói companyContext không phải là nguồn hoặc chỉ bổ sung): "
+    "người dùng không chọn tài liệu nào, companyContext là nguồn. Soạn cho đúng vị trí và loại khung, đủ số năng lực yêu cầu, "
+    "không trả rỗng, không giới hạn số năng lực rút từ companyContext. Năng lực rút từ định hướng công ty ghi basis “company” "
+    "và companyRef là id tài liệu; năng lực vị trí bắt buộc phải có mà định hướng không nói thì ghi basis “platform”. "
+    "from để rỗng, why nói ngắn gọn vì sao cần. Không nhắc tên tài liệu, tên người, số liệu trong companyContext."
+)
+
+
+def nothing_chosen(inp: dict[str, Any]) -> bool:
+    """Người dùng không chọn tài liệu, không trả lời câu nào: khi đó tài liệu Mặc định là nguồn."""
+    return not any(inp.get(k) for k in ("sources", "referenceFrameworks", "answers"))
 
 
 def _texts(items: Any, *keys: str) -> set[str]:
@@ -557,7 +574,7 @@ def guard_input(task: str, user_input: Any, data: Any = None) -> None:
     if task in ("draft", "more"):
         real |= _texts(inp.get("answers"), "answer")
         need = real_need(data)
-        if len(real) < need:
+        if len(real) < need and not (nothing_chosen(inp) and auth.background_for(data)):
             raise AuthError(422, f"Chưa đủ nguồn để AI soạn: có {len(real)}/{need} ý. Chọn tài liệu hoặc trả lời câu hỏi trước.")
     elif task == "analyze":
         if not real and not _texts([inp.get("position")]):
@@ -1139,6 +1156,8 @@ class KNLHandler(SimpleHTTPRequestHandler):
             guard_input(task, body.get("input", {}), state)
             user_input, bg_ids = attach_background(task, body.get("input", {}), state)
             pdf = knl_pdf.held(user["username"], user_input.get("file") if isinstance(user_input, dict) else None) if task == "pdf" else None
+            if isinstance(user_input, dict) and user_input.get("fromCompanyContext"):
+                system_text += "\n\n" + FROM_COMPANY_TEXT
             log_ai_sources(task, user_input, user["username"])
             data, meta = run_ai_task(
                 task=task,

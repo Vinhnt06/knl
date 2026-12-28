@@ -856,6 +856,7 @@ tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{
 .cell:hover{border-color:var(--border-2)}.cell:focus{border-color:var(--focus);outline:none;background:var(--surface)}
 .cell::placeholder{color:var(--faint)}
 .nmcell{font-weight:640;color:var(--strong)}
+.nmrow{display:flex;align-items:flex-start;gap:2px}.nmrow .cell{flex:1;min-width:0}.nmrow .icon-btn{width:24px;height:24px;margin-top:5px;flex:0 0 auto}
 .ract{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:0 3px;min-height:30px}
 .ract .flagb{border:0;cursor:pointer}
 .ricons .icon-btn{width:26px}
@@ -864,7 +865,7 @@ tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{
 @media (hover:none){.ricons{opacity:1}}
 .board6 .regenrow td{padding:10px 14px;background:var(--surface-2)}
 .iinfo{display:grid;gap:9px;font-size:13.5px}.iinfo p,.iinfo ul{margin:0}.iinfo ul{padding-left:18px}.iinfo > .btn{justify-self:start}
-.edfoot{margin-top:12px;justify-content:space-between}
+.edfoot{margin-top:12px;justify-content:flex-end}
 .askin{display:flex;align-items:center;gap:6px;border:1px solid var(--border-2);border-radius:9px;padding:3px 4px 3px 11px;background:var(--surface)}
 .askin:focus-within{border-color:var(--focus)}
 .askin input{flex:1;min-width:0;border:0;background:none;outline:none;padding:6px 0}
@@ -1648,10 +1649,10 @@ const savedFrames = exceptId => S.frames.filter(f => f.versions.length && f.id !
 const reusable = type => savedFrames().filter(f => f.type === type);
 const selection = () => [...S.docs.map(d => d.id).filter(picked), ...reusable(form().type).map(f => `fw:${f.id}`).filter(picked)];
 function formProblems() {
-  const F0 = form(), out = [], sel = selection(), cm = F0.type === "cm", need = realNeed(), n = evidence(F0.type, sel).lines;
+  const F0 = form(), out = [], sel = selection(), cm = F0.type === "cm", need = realNeed(), ev = evidence(F0.type, sel), n = ev.lines;
   if (cm && nameKey(F0.pos).length < 2) out.push("Nhập vị trí công việc.");
   /* Chuyên môn thiếu tài liệu vẫn sang bước 2 được để trả lời câu hỏi, miễn là số câu được hỏi đủ bù. Tài liệu Mặc định không thay cho nguồn */
-  if (n < need && !(cm && n + S.cfg.ask.max >= need)) out.push(!sel.length ? "Chọn ít nhất một tài liệu, hoặc bấm Tải lên để thêm." : `Cần ít nhất ${need} ý rõ ràng trong tài liệu, hiện có ${n}. Câu chung chung hoặc quá ngắn không tính.`);
+  if (!ev.ok && !(cm && n + S.cfg.ask.max >= need)) out.push(!sel.length ? "Chọn ít nhất một tài liệu, hoặc bấm Tải lên để thêm." : `Cần ít nhất ${need} ý rõ ràng trong tài liệu, hiện có ${n}. Câu chung chung hoặc quá ngắn không tính.`);
   return out;
 }
 
@@ -1796,6 +1797,10 @@ function analysis(type, F0, sel) {
    Máy chủ kiểm tra lại lần nữa (guard_input trong server.py)
    ===================================================================== */
 const realNeed = () => Math.max(1, rangeOf("real")[0]);
+/* Công ty đã đặt tài liệu Mặc định chưa. Người dùng thường không thấy tài liệu đó, máy chủ chỉ báo có hay không */
+const hasDefault = () => AUTH.user && AUTH.user.role === "admin" ? S.docs.some(d => placeOf(d) === "all" && d.lines.length) : !!(SYNC.background || {}).core;
+/* Không chọn tài liệu, không trả lời gì: AI soạn theo tài liệu Mặc định */
+const fromDefault = (sel, answers = []) => !sel.length && !answers.length && hasDefault();
 function evidence(type, sel, answers = []) {
   const keys = new Set(), add = t => { const k = lineKey(t); if (k) keys.add(k); };
   sel.map(docById).filter(d => d && !isBg(d) && !(type === "cm" && d.type === "chienluoc")).forEach(d => contentLines(d).forEach(l => {
@@ -1803,6 +1808,7 @@ function evidence(type, sel, answers = []) {
   }));
   sel.filter(i => i.startsWith("fw:")).map(i => latest(frameById(i.slice(3)))).filter(Boolean).forEach(v => v.snap.items.forEach(i => add(i.name)));
   const lines = keys.size;
+  if (fromDefault(sel, answers.filter(answerOk))) return { lines: 0, answers: 0, total: 0, need: realNeed(), lack: 0, ok: true };
   answers.filter(answerOk).forEach(add);
   const total = keys.size, need = realNeed();
   return { lines, answers: total - lines, total, need, lack: Math.max(0, need - total), ok: total >= need };
@@ -2017,7 +2023,7 @@ function clashOf(f, it) {
 }
 function blockers(f) {
   const out = [];
-  if (!f.items.length) out.push({ k: "empty", msg: "Khung chưa có năng lực nào", sub: "Để AI viết giúp, hoặc bấm Thêm năng lực dưới bảng." });
+  if (!f.items.length) out.push({ k: "empty", msg: "Khung chưa có năng lực nào", sub: "Bấm nút ba chấm, chọn AI đề xuất thêm năng lực." });
   if (!nameKey(f.name)) out.push({ k: "name", msg: "Khung chưa có tên", sub: "Nhập tên ở ô Tên khung." });
   else if (S.frames.some(g => g.id !== f.id && ownFrame(g) && sameName(g.name, f.name))) out.push({ k: "name", msg: "Tên khung này đã có rồi", sub: "Đổi sang tên khác ở ô Tên khung." });
   f.items.forEach((it, i) => {
@@ -2595,10 +2601,10 @@ function validateDraft(data, f, input) {
   if (!Array.isArray(list) || !list.length) return "Danh sách competencies rỗng.";
   const errs = [], answers = (input && input.answers) || [], facts = evidence(f.type, f.sel, answers.map(a => a.answer)).total;
   /* Năng lực không có nguồn tự bị bỏ khi nhận. Chỉ hỏi lại AI khi bỏ xong còn quá ít, để đỡ tốn lượt. Nguồn ít ý thì chấp nhận ít năng lực */
-  const { items, dropped } = mapAICompetencies(f, list, answers), least = Math.min(rangeOf(f.type)[0], Math.max(Math.ceil(facts / 2), facts - 2));
+  const { items, dropped } = mapAICompetencies(f, list, answers), free = fromDefault(f.sel, answers), least = free ? rangeOf(f.type)[0] : Math.min(rangeOf(f.type)[0], Math.max(Math.ceil(facts / 2), facts - 2));
   if (items.length < least) errs.push(`Mới có ${items.length} năng lực dùng được, cần ít nhất ${least}.${dropped.length ? ` Không nhận ${dropped.slice(0, 4).map(n => `“${n}”`).join(", ")} vì không có nguồn: basis source thì from phải chép nguyên văn một dòng trong sources[].lines hoặc answers[].answer; platform và company không được nhiều hơn số năng lực rút từ nguồn.` : ""}`);
   const pLo = rangeOf("plat")[0], nPlat = list.filter(c => c.basis === "platform").length;
-  if (f && f.type === "cm" && nPlat < pLo) errs.push(`Thiếu năng lực nền tảng (basis platform): thêm cho đủ ít nhất ${pLo} năng lực vị trí này cần mà nguồn không viết ra.`);
+  if (!free && f && f.type === "cm" && nPlat < pLo) errs.push(`Thiếu năng lực nền tảng (basis platform): thêm cho đủ ít nhất ${pLo} năng lực vị trí này cần mà nguồn không viết ra.`);
   if (f && ruleOn("inherit") && referencePayload(f.sel).length && !list.some(c => c.basis === "reference" || refOrigin(f, String(c.name || "")))) errs.push("Chưa kế thừa năng lực nào từ referenceFrameworks: chọn ít nhất 1 năng lực của khung cũ còn phù hợp, giữ tên và cách viết, ghi basis reference.");
   list.forEach((c, idx) => {
     const fake = { name: String(c.name || ""), def: String(c.definition || ""), l: Array.isArray(c.levels) ? c.levels.map(x => String(x || "")) : ["", "", ""] };
@@ -2641,7 +2647,7 @@ function refOrigin(f, name) {
    - nền tảng theo vị trí (chỉ Chuyên môn), theo định hướng công ty: nhận có hạn, không bao giờ nhiều hơn phần có nguồn
    - còn lại là AI tự nghĩ ra: bỏ, và báo cho người dùng biết đã bỏ gì */
 function mapAICompetencies(f, list, answers = []) {
-  const made = [], dropped = [], extra = it => ["base", "comp"].includes(it.origin);
+  const made = [], dropped = [], extra = it => ["base", "comp"].includes(it.origin), free = fromDefault(f.sel, answers);
   list.forEach(c => {
     const name = String(c.name || "").trim();
     const def = cleanDef(c.definition);
@@ -2653,7 +2659,7 @@ function mapAICompetencies(f, list, answers = []) {
     let refs = claims ? matchSourceRefs(f, c.from, answers) : [];
     if (claims && !refs.length) refs = answers.filter(a => { const aw = new Set(words(a.answer)), tw = new Set(words([name, def, ...lv].join(" "))); return [...aw].filter(w => tw.has(w)).length >= aw.size * 0.7; }).map(a => ({ doc: "qa", text: a.answer, level: a.level || LEVELS[0] }));
     const old = refs.length || comp ? "" : refOrigin(f, name) || (c.basis === "reference" ? refOrigin(f, def) : "");
-    const origin = refs.length ? "doc" : comp ? "comp" : old ? "ref" : !claims && f.type === "cm" ? "base" : "";
+    const origin = refs.length ? "doc" : comp ? "comp" : old ? "ref" : !claims && f.type === "cm" ? "base" : free ? (f.type === "cm" ? "base" : "comp") : "";
     if (!origin) { dropped.push(name || def); return; }
     const it = makeItem({ name, def, l: lv }, refs, origin);
     if (c.why) it.why = String(c.why).trim();
@@ -2664,7 +2670,7 @@ function mapAICompetencies(f, list, answers = []) {
   });
   let room = made.filter(it => !extra(it)).length, plat = rangeOf("plat")[1];
   const items = made.filter(it => {
-    if (!extra(it)) return true;
+    if (free || !extra(it)) return true;
     const ok = room > 0 && (it.origin !== "base" || plat > 0);
     if (ok) { room--; if (it.origin === "base") plat--; } else dropped.push(it.name);
     return ok;
@@ -2687,7 +2693,7 @@ function shellFrame(type, F0, sel) {
 const planSig = (type, F0, sel) => hash([aiSig(type, F0, sel), type === "core" ? "ql" : groupOf(F0), JSON.stringify(Object.entries(F0.answers).filter(([, v]) => answerOk(v)).sort()), JSON.stringify(Object.entries(F0.levels).sort())].join("|"));
 const PLAN_MAX = 5;
 /* Danh sách phải có ít nhất một năng lực bám nguồn (hoặc bạn tự viết) thì mới đưa vào khung được */
-const planBacked = P => P.items.some(i => i.st !== "out" && !["base", "comp", "ai"].includes(basisOf(i)));
+const planBacked = P => P.free || P.items.some(i => i.st !== "out" && !["base", "comp", "ai"].includes(basisOf(i)));
 const curPlan = F0 => (F0.plans || []).find(p => p.v === F0.planV) || null;
 function attachAnswers(items, input) {
   const used = [];
@@ -2717,7 +2723,7 @@ async function runPlan(type) {
     const { items, dropped } = takeDraft(f, data, input);
     items.forEach(i => { i.st = "in"; });
     const list = F0.plans || (F0.plans = []), v = (list.length ? list[list.length - 1].v : 0) + 1;
-    list.push({ v, at: nowStamp(), sig, items, dropped, model: meta.model || "", ask: { answers: input.answers, taskLevels: input.taskLevels } });
+    list.push({ v, at: nowStamp(), sig, free: fromDefault(sel, input.answers), items, dropped, model: meta.model || "", ask: { answers: input.answers, taskLevels: input.taskLevels } });
     if (list.length > PLAN_MAX) list.splice(0, list.length - PLAN_MAX);
     F0.planV = v; save();
   } catch (e) { R.createErr = errLine(e.message, "Chưa có gì thay đổi."); }
@@ -2731,7 +2737,7 @@ async function makeFrame(type) {
   if (!aiActive()) { R.createErr = "AI đang tạm ngưng nên chưa tạo được. Bạn báo quản trị viên giúp nhé."; return render(); }
   Object.assign(R, { making: type, makeAt: "read", createErr: "", add: newAdd(), flash: "" }); render(true); scrollTop();
   try {
-    await atForm(type, () => runAnalyzeAI(type));
+    if (!atForm(type, () => fromDefault(selection()))) await atForm(type, () => runAnalyzeAI(type));
     if (gone()) return;
     const sigOf = () => planSig(type, F0, atForm(type, selection)), sel = atForm(type, selection), ready = () => { const P = curPlan(F0); return !!P && planBacked(P) && P.sig === sigOf(); };
     if (!evidence(type, sel, formAnswers(F0, analysis(type, F0, sel))).ok) {
@@ -2761,6 +2767,19 @@ function createFromPlan(type) {
   f.removed = P.items.filter(i => i.st === "out" && i.name.trim()).map(strip);
   f.levels = { ...F0.levels }; f.srcVer = verMap(sel);
   f.ask = clone(P.ask);
+  /* Thêm tài liệu vào khung đang có: soạn lại từ đầu trên chính khung đó, bản cũ nằm trong Lịch sử */
+  const old = F0.redo && frameById(F0.redo);
+  if (old) {
+    syncFrameRev(old);
+    /* Đổi vị trí thì tên tự đặt đổi theo; tên người dùng tự sửa thì giữ */
+    const auto = [`Khung ${TYPES[type].label}`, old.pos || old.dept, old.senior].filter(Boolean).join(" · ");
+    if (type === "cm" && old.name === auto && (old.pos !== f.pos || old.senior !== f.senior)) old.name = f.name;
+    ["group", "dept", "pos", "senior", "sel", "items", "levels", "srcVer", "ask"].forEach(k => { old[k] = f[k]; });
+    Object.assign(old, { removed: [], skip: {}, keep: {} });
+    pushFrameRev(old, "Thêm tài liệu, soạn lại từ đầu");
+    S.forms[type] = newForm(type); R.createErr = ""; R.open = {}; R.add = newAdd();
+    save(); render(true); scrollTop(); return toast(`Đã soạn lại: ${old.items.length} năng lực. Bấm Lưu để chốt bản mới.`);
+  }
   /* Ý nguồn chỉ thuộc năng lực bạn đã bỏ: coi là bạn chủ động bỏ, không báo sót */
   f.removed.forEach(i => i.from.forEach(x => { if (x.doc === "qa") return; const k = lineKey(x.text); if (!covered(f, k)) f.skip[k] = `Bạn đã bỏ năng lực “${i.name}”`; }));
   pushFrameRev(f, "Bản đầu");
@@ -3124,8 +3143,9 @@ const typeHead = (type, right = "") => `<header class="typehead ${type} rv"><h1>
 const canEdit = f => !!AUTH.user && (AUTH.user.role === "admin" || f.owner === AUTH.user.username);
 const canDelete = f => !!AUTH.user && (AUTH.user.role === "admin" || f.owner === AUTH.user.username);
 function pageFrames(type) {
-  const f = frameById(S.cur[type]);
-  return f ? stepEdit(f) : stepChoose(type);
+  const f = frameById(S.cur[type]), redo = S.forms[type].redo;
+  if (redo && (!f || f.id !== redo) && !R.making) S.forms[type] = newForm(type);
+  return f && S.forms[type].redo !== f.id ? stepEdit(f) : stepChoose(type);
 }
 function moreView(f) {
   const aiState = R.moreAI && R.moreAI.frameId === f.id ? R.moreAI : null;
@@ -3160,9 +3180,9 @@ function pickAllBtn(ids) {
 function docsFor(type, F0) {
   if (type === "core") {
     const rank = d => (TYPES.core.sources.indexOf(d.type) + 99) % 99;
-    return [...S.docs.filter(d => allowed(d, "core")).sort((a, b) => (docState(b).usable - docState(a).usable) || (rank(a) - rank(b))).map(d => ({ d })), ...reusable("core").map(f => ({ f }))];
+    return [...S.docs.filter(d => allowed(d, "core")).sort((a, b) => (docState(b).usable - docState(a).usable) || (rank(a) - rank(b))).map(d => ({ d })), ...reusable("core").filter(x => x.id !== F0.redo).map(f => ({ f }))];
   }
-  const tree = netTree(S.docs.filter(d => allowed(d, "cm")), reusable("cm")), pos = F0.pos.trim();
+  const tree = netTree(S.docs.filter(d => allowed(d, "cm")), reusable("cm").filter(x => x.id !== F0.redo)), pos = F0.pos.trim();
   const mine = pos ? tree.nets.find(n => n.key === deptCore(F0.dept)) || tree.nets.find(n => deptMatch(n.label, F0.dept)) : null;
   const leaf = (x, hit = false) => [...x.docs.map(d => ({ d, hit })), ...x.frames.map(f => ({ f, hit }))], list = mine ? [...mine.positions.values()] : [];
   const exact = list.filter(p => nameKey(p.label) === nameKey(pos)), here = exact.length ? exact : list.filter(p => posMatch(p.label, pos));
@@ -3238,13 +3258,14 @@ function stepChoose(type) {
   const F0 = S.forms[type], core = type === "core";
   if (R.making === type) return `${typeHead(type)}<section class="panel pad"><div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><b>${R.makeAt === "write" ? "AI đang viết bảng…" : "AI đang đọc tài liệu…"}</b></div></section>`;
   const probs = formProblems(), sel = selection(), rows = docsFor(type, F0), ids = rows.map(x => x.d ? x.d.id : `fw:${x.f.id}`);
-  const an = F0.stage === 2 && !probs.length && evidence(type, sel).lines < realNeed() ? analysis(type, F0, sel) : null, ev = an && evidence(type, sel, formAnswers(F0, an));
+  const an = F0.stage === 2 && !probs.length && evidence(type, sel).lines < realNeed() && !evidence(type, sel).ok ? analysis(type, F0, sel) : null, ev = an && evidence(type, sel, formAnswers(F0, an));
   const say = probs[0] || (ev && !ev.ok ? `Còn thiếu ${ev.lack} câu trả lời.` : "");
   const txt = (f, label, ph) => `<label class="of"><span>${label}</span><input id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" autocomplete="off"></label>`;
   /* Danh sách gập lại: đóng thì chỉ thấy tên tài liệu đã chọn */
   const chosen = rows.map(x => x.d ? { id: x.d.id, name: x.d.name } : { id: `fw:${x.f.id}`, name: x.f.name }).filter(x => picked(x.id)), open = !!R.open.docs;
-  return `${typeHead(type)}
+  return `${typeHead(type, F0.redo ? btn("redo-back", `${ic("left")}Quay lại bảng`, "", "linkbtn") : "")}
   <section class="panel pad">
+    ${F0.redo ? `<p class="small muted" style="margin:0 0 12px">Thêm tài liệu rồi bấm Tạo lại bảng. AI soạn lại từ đầu, bảng cũ nằm trong Lịch sử.</p>` : ""}
     ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>`}
     <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
     ${flashView()}${R.add.open ? addForm() : ""}
@@ -3252,7 +3273,7 @@ function stepChoose(type) {
     ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${rows.map(pickRow).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${esc(x.name)}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
     ${an ? askBox(F0, an, ev) : ""}
     ${R.createErr ? `<div class="errt" role="alert" style="margin-top:14px">${ic("warn")}${esc(R.createErr)}</div>` : ""}
-    <div class="unav stick"><span class="hint">${esc(say || (sel.length || an ? "" : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu."))}</span>${btn("make", "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
+    <div class="unav stick"><span class="hint">${esc(say || (sel.length || an ? "" : hasDefault() ? "Chưa chọn tài liệu: AI soạn theo tài liệu chung của công ty." : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu."))}</span>${btn("make", F0.redo ? "Tạo lại bảng" : "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
   </section>`;
 }
 /* Chỉ ở khung Chuyên môn: danh sách Cốt lõi để đối chiếu, tránh trùng */
@@ -3268,8 +3289,8 @@ function boardTable(f) {
   const rows = f.items.map(it => {
     const n = flagReasons(f, it).length, code = S.codes[`${f.type === "core" ? "core" : "x"}|${nameKey(it.name)}`], rg = R.regen && R.regen.id === it.id, hs = R.hist && R.hist.id === it.id, more = R.ftip === it.id;
     const extra = more || rg || hs ? `<tr class="regenrow"><td colspan="6">${more ? itemInfo(f, it) : ""}${rg ? regenBox(f, it) : ""}${hs ? histBox(f, it) : ""}</td></tr>` : "";
-    const tools = `<div class="ract">${n ? btn("flag-tip", `Cần xem (${n})`, it.id, "tag t-red flagb", `aria-expanded="${more}"`) : ""}<span class="ricons">${n ? "" : icon("flag-tip", "info", "Lấy từ đâu", it.id, more)}${icon("regen-open", "refresh", "AI viết lại", `${it.id}|all`, rg)}${(it.hist || []).length > 1 ? icon("hist-open", "clock", "Lịch sử", it.id, hs) : ""}${icon("item-del", "trash", "Bỏ năng lực này", it.id)}</span></div>`;
-    return `<tbody class="${hlc(it.id)}" id="it-${it.id}">${it.l.map((t, i) => `<tr>${i ? "" : `<td rowspan="3" class="grp">${esc(groupName(f.type))}${code ? ` (${code})` : ""}</td><td rowspan="3">${cell(it, "name", "Tên năng lực", "nmcell")}${tools}</td><td rowspan="3">${cell(it, "def", "Định nghĩa")}</td>`}<td class="nw">${LEVELS[i]}</td><td class="sign">${esc(S.cfg.dauChi[LEVELS[i]])}</td><td>${cell(it, `l${i}`, LEVELS[i])}</td></tr>`).join("")}${extra}</tbody>`;
+    const tools = `<div class="ract">${n ? btn("flag-tip", `Cần xem (${n})`, it.id, "tag t-red flagb", `aria-expanded="${more}"`) : ""}<span class="ricons">${icon("regen-open", "refresh", "AI viết lại", `${it.id}|all`, rg)}${(it.hist || []).length > 1 ? icon("hist-open", "clock", "Lịch sử", it.id, hs) : ""}${icon("item-del", "trash", "Bỏ năng lực này", it.id)}</span></div>`;
+    return `<tbody class="${hlc(it.id)}" id="it-${it.id}">${it.l.map((t, i) => `<tr>${i ? "" : `<td rowspan="3" class="grp">${esc(groupName(f.type))}${code ? ` (${code})` : ""}</td><td rowspan="3"><div class="nmrow">${cell(it, "name", "Tên năng lực", "nmcell")}${icon("flag-tip", "info", "Xem nguồn", it.id, more)}</div>${tools}</td><td rowspan="3">${cell(it, "def", "Định nghĩa")}</td>`}<td class="nw">${LEVELS[i]}</td><td class="sign">${esc(S.cfg.dauChi[LEVELS[i]])}</td><td>${cell(it, `l${i}`, LEVELS[i])}</td></tr>`).join("")}${extra}</tbody>`;
   }).join("");
   return `<div class="tw"><table class="tbl pv board6"><thead><tr>${headNames().map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>${rows}</table></div>`;
 }
@@ -3282,6 +3303,7 @@ function itemInfo(f, it) {
     ${clash && clash.other ? `<div class="row">${btn("take-other", "Lấy nội dung bên kia", it.id, "btn btn-sm")}${btn("push-other", R.arm === `push:${it.id}` ? "Bấm lần nữa: khung kia sẽ có bản mới" : "Dùng nội dung này cho cả hai", it.id, "btn btn-sm", hasEmpty(it) ? "disabled" : "")}</div>` : ""}
     ${fl.length && !hasEmpty(it) ? `<div class="why-f"><input class="in-t ${R.whyErr === it.id ? "bad" : ""}" type="text" data-f="acc-why" data-a="${it.id}" data-enter="accept" value="${esc(it.accWhy)}" placeholder="Muốn giữ nguyên thì ghi lý do" aria-label="Lý do giữ nguyên">${btn("accept", "Giữ nguyên", it.id, "btn btn-sm")}</div>` : ""}
     <p class="small">${basisTag(it)} ${esc([hasWhy(it) ? it.why : "", compDoc(it), thin.length && !own ? `AI suy ra ${thin.join(", ")}, tài liệu chưa nói tới.` : ""].filter(Boolean).join(" "))}</p>
+    ${it.from.length ? "" : `<p class="small muted">${it.origin === "comp" ? "Nguồn: tài liệu chung của công ty." : it.origin === "base" ? "Chưa có dòng tài liệu nào, AI đề xuất theo vị trí." : "Chưa có dòng tài liệu nào để đối chiếu."}</p>`}
     ${it.from.length ? `<ul class="srcl">${it.from.map(x => `<li>${esc(x.text)} <span class="muted">· ${esc(srcName(x.doc))}</span></li>`).join("")}</ul>` : ""}</div>`;
 }
 /* Các phần ít dùng: mở từ nút ba chấm, mỗi lần một phần */
@@ -3301,11 +3323,12 @@ function stepEdit(f) {
       <input class="ftitle" id="fw-name" type="text" data-f="fw-name" value="${esc(f.name)}" placeholder="Tên khung" aria-label="Tên khung">
       ${tip(`Bấm vào ô để sửa. Bôi đen chữ để hỏi AI hoặc nhờ AI sửa.<br>Rê chuột vào một năng lực để xem nguồn, viết lại hoặc bỏ.<br>Bản nháp tự lưu. Bấm Lưu để chốt phiên bản và tải file.${said ? `<br><br>${esc(said)}` : ""}`, "r")}
       <span class="grow"></span>${saved ? `<span class="tag t-green">Đã lưu v${v.v}</span>` : fixPill(f)}
+      ${canEdit(f) ? btn("redo", "Thêm tài liệu", "", "btn btn-sm") : ""}
       <span class="mnuw">${btn("fmenu", ic("dots"), "", "icon-btn", `aria-label="Thêm" title="Thêm" aria-haspopup="menu" aria-expanded="${R.fmenu}"`)}${menu}</span>
       ${saved ? btn("dl", "Tải Excel", `${f.id}|${v.v}|xlsx`, "btn btn-p") : btn("save", "Lưu", "", "btn btn-p")}</div>
     <div class="fw-b">${framePanel(f)}${R.more ? moreView(f) : ""}${R.fhist && (f.fhist || []).length ? frameHistBox(f) : ""}${R.fe ? frameEditBox(f) : ""}
       ${n ? boardTable(f) : ""}
-      <div class="row edfoot">${btn("item-new", `${ic("plus")}Thêm năng lực`, "", "linkbtn")}<span class="small muted">${n} năng lực${n < lo || n > hi ? `, nên có ${rangeText(f.type)}` : ""}</span></div>
+      <div class="row edfoot"><span class="small muted">${n} năng lực${n < lo || n > hi ? `, nên có ${rangeText(f.type)}` : ""}</span></div>
     </div></div>`;
 }
 /* Nguồn đã dùng để tạo khung: chỉ để xem. Muốn nguồn khác thì tạo khung mới */
@@ -4056,7 +4079,14 @@ const ACT = {
   "frame-redraft"() { const f = cur(); if (f) redraftFrame(f); },
   clear(id) { const it = curItem(id); if (it) { delete it.unsure; if (R.ftip === id) R.ftip = null; } render(); },
   edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; S.ui.sec = f.type; S.cur[f.type] = id; render(true); scrollTop(); },
-  make() { if (TYPES[S.ui.sec] && !cur()) makeFrame(S.ui.sec); },
+  make() { const f = cur(); if (TYPES[S.ui.sec] && (!f || S.forms[S.ui.sec].redo === f.id)) makeFrame(S.ui.sec); },
+  redo() {
+    const f = cur(); if (!f || !canEdit(f)) return;
+    leave();
+    S.forms[f.type] = { ...newForm(f.type), redo: f.id, group: f.group, groupSet: true, dept: f.dept, pos: f.pos, senior: f.senior, pick: Object.fromEntries([...S.docs.map(d => [d.id, false]), ...f.sel.map(x => [x, true])]) };
+    R.open = { docs: true }; render(true); scrollTop();
+  },
+  "redo-back"() { const t = S.ui.sec; if (!TYPES[t]) return; S.forms[t] = newForm(t); leave(); R.open = {}; render(true); scrollTop(); },
   "unpick"(id) { form().pick[id] = false; R.unpicked[id] = true; render(); },
   "ask-run"() { runAsk(); },
   "ask-apply"() { applyAsk(); },
@@ -4148,7 +4178,6 @@ const ACT = {
       render();
     }
   },
-  "item-new"() { const f = cur(); if (!f) return; const it = makeItem({ name: "", def: "", l: ["", "", ""] }, [], "manual"); f.items.push(it); render(); const el = document.querySelector(`[data-a="${it.id}|name"]`); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } },
   "item-del"(id) { removeItem(cur(), id); render(); },
   "item-restore"(id) { restoreItem(cur(), id); render(); },
   accept(id) { const it = curItem(id); if (!it || hasEmpty(it)) return; if (!it.accWhy.trim()) { R.whyErr = id; return render(); } it.accFlags = [...new Set([...(it.acc ? it.accFlags : []), ...flagsOf(it)])]; it.acc = true; it.accWhy = it.accWhy.trim(); R.whyErr = null; render(); },
