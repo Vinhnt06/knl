@@ -100,6 +100,7 @@ label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .subtabs{margin-top:20px}.subtabs + .ph{margin-top:14px}
 .ph{position:relative;z-index:12}
 .board6 td.bad{background:#fdeeee;box-shadow:inset 3px 0 0 #b42318}.cnote{margin:6px 0 0;font-size:12px;line-height:1.4;color:#b42318}
+.addwarn{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 12px 0}
 .slgroup{padding:10px 12px 4px;font-size:12px;font-weight:700;color:var(--muted)}
 .lblrow{display:flex;align-items:center;gap:2px}
 .htitle{display:flex;align-items:center;gap:4px}
@@ -3336,7 +3337,7 @@ function stepChoose(type) {
   <section class="panel pad">
     ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>${clashNote(F0)}`}
     <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
-    ${flashView()}${R.add.open ? addForm() : ""}
+    ${F0.auto ? `<p class="small strong" style="margin:0 0 8px">Tải tài liệu mới lên rồi bấm Lưu, AI tự soạn thêm năng lực.</p>` : ""}${flashView()}${R.add.open ? addForm() : ""}
     ${rows.length ? `<button type="button" class="docpick" data-act="toggle" data-a="docs" aria-expanded="${open}"><span>${chosen.length ? `Đã chọn ${countKinds(chosen)}` : "Chọn khung hoặc tài liệu có sẵn"}</span><small>${countKinds(rows.map(x => ({ id: x.d ? x.d.id : "fw:" })))}</small>${ic("chev", open ? "up" : "down")}</button>
     ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${[["Khung năng lực", rows.filter(x => x.f)], ["Tài liệu", rows.filter(x => x.d)]].filter(([, g]) => g.length).map(([n, g]) => `<div class="slgroup">${n} <span class="mono">${g.length}</span></div>${g.map(pickRow).join("")}`).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${ic(x.id.startsWith("fw:") ? "seal" : "file")}${esc(x.name)}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
     ${an ? askBox(F0, an, ev) : ""}
@@ -3420,6 +3421,7 @@ function stepEdit(f) {
       ${saved ? btn("dl", "Tải Excel", `${f.id}|${v.v}|xlsx`, "btn btn-p") : btn("save", "Lưu", "", "btn btn-p")}</div></div>
     <div class="fw-b">${framePanel(f)}${R.more ? moreView(f) : ""}${R.fhist && (f.fhist || []).length ? frameHistBox(f) : ""}${R.fe ? frameEditBox(f) : ""}
       ${n ? boardTable(f) : ""}
+      ${R.addWarn === f.id ? `<div class="errt addwarn" role="alert">${ic("warn")}<span>AI đã dùng hết tài liệu đang chọn.</span>${btn("add-more", "Tiếp tục: thêm tài liệu", "", "btn btn-sm btn-p")}${btn("item-blank", "Tự gõ", "", "linkbtn")}${btn("add-warn-close", ic("x"), "", "icon-btn", 'aria-label="Đóng"')}</div>` : ""}
       <div class="row edfoot">${btn("item-new", `${ic("plus")}Thêm năng lực`, "", "btn btn-sm")}<span class="small muted">${n} năng lực${n < lo || n > hi ? `, nên có ${rangeText(f.type)}` : ""}</span></div>
     </div></div>`;
 }
@@ -4138,8 +4140,10 @@ const ACT = {
   "add-fdel"(i) { R.add.files.splice(+i, 1); R.add.prev = {}; render(); },
   "add-save"() {
     const isNew = !R.add.replace, docs = saveSource();
-    if (docs && TYPES[S.ui.sec]) docs.forEach(d => { const f = cur(); if (f) { if (allowed(d, f.type) && !f.sel.includes(d.id)) { f.sel.push(d.id); f.srcVer = { ...f.srcVer, [d.id]: d.ver }; } } else if (isNew) form().pick[d.id] = true; });
+    if (docs && TYPES[S.ui.sec]) docs.forEach(d => { const f = form().redo ? null : cur(); if (f) { if (allowed(d, f.type) && !f.sel.includes(d.id)) { f.sel.push(d.id); f.srcVer = { ...f.srcVer, [d.id]: d.ver }; } } else if (isNew || form().redo) form().pick[d.id] = true; });
     render(true);
+    /* Đang thêm năng lực bằng tài liệu mới: lưu xong là soạn luôn */
+    if (docs && TYPES[S.ui.sec] && form().auto) return ACT.make();
     if (docs && S.ui.sec === "sources") { if (isNew && !docs.some(d => tabDocs(srcTab()).includes(d))) { R.filter = placeOf(docs[0]) || "core"; render(); } if (aiActive()) { queueScan(docs.map(d => d.id)); queueBrief(docs.filter(d => placeOf(d) === "all" && bgTooLong(d)).map(d => d.id)); } }
   },
   filter(k) { R.filter = k; render(); },
@@ -4175,7 +4179,11 @@ const ACT = {
   edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; S.ui.sec = f.type; S.cur[f.type] = id; render(true); scrollTop(); },
   make() { const f = cur(); if (TYPES[S.ui.sec] && (!f || S.forms[S.ui.sec].redo === f.id)) makeFrame(S.ui.sec); },
   /* Rời bản đang mở để tạo khung khác. Bản nháp cũ đã tự lưu, mở lại ở Khung của tôi */
-  "item-new"() { const f = cur(); if (!f || !canEdit(f)) return; const it = makeItem({ name: "", def: "", l: ["", "", ""] }, [], "manual"); f.items.push(it); render(); const el = document.querySelector(`[data-a="${it.id}|name"]`); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } },
+  /* Tài liệu đã dùng hết thì cảnh báo trước: muốn AI soạn thêm cần thêm tài liệu */
+  "item-new"() { const f = cur(); if (!f || !canEdit(f)) return; if (openGaps(f).length) return ACT["item-blank"](); R.addWarn = f.id; render(); },
+  "add-warn-close"() { R.addWarn = null; render(); },
+  "add-more"() { const f = cur(); if (!f || !canEdit(f)) return; R.addWarn = null; ACT.redo(); form().auto = true; ACT["add-open"](); },
+  "item-blank"() { const f = cur(); if (!f || !canEdit(f)) return; R.addWarn = null; const it = makeItem({ name: "", def: "", l: ["", "", ""] }, [], "manual"); f.items.push(it); render(); const el = document.querySelector(`[data-a="${it.id}|name"]`); if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } },
   "clash-fix"(g) { F["f-group"](g); render(); },
   "new-frame"(type) {
     const f = cur(); if (!TYPES[type] || !f) return;

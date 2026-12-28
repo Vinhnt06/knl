@@ -354,3 +354,8 @@ Trên bảng, mỗi năng lực có chữ i luôn hiện cạnh tên để xem n
 
 - Tên năng lực không có chữ “và” hay “&”: hai ý thì tách hai năng lực. AI được yêu cầu làm lại nếu vi phạm; bảng cũ bị gắn cờ.
 - Ô có lỗi được tô đỏ và ghi lý do ngay dưới chữ. “Cần xem” vẫn mở phần cách xử lý.
+
+## Thêm năng lực khi tài liệu đã dùng hết (2026-12-28)
+
+- Nguồn đã phủ hết: bấm “Thêm năng lực” hiện cảnh báo, chọn “Tiếp tục: thêm tài liệu” hoặc “Tự gõ”. Còn ý chưa phủ: thêm dòng trống như thường.
+- “Tiếp tục” mở bước 1 với bảng đang làm tích sẵn và ô tải lên; lưu tài liệu xong AI tự soạn lại, giữ năng lực cũ và thêm năng lực mới.
