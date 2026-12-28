@@ -834,9 +834,10 @@ tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{
 .askbox textarea.in-t{min-height:42px;field-sizing:content}
 .fw.ed{margin-top:18px}
 .panel > .unav.stick{flex-wrap:nowrap}.panel > .unav.stick .hint{flex:1 1 auto;order:0;text-align:left}.panel > .unav.stick .btn{flex:0 0 auto;width:auto}
-.edbar{position:sticky;top:48px;z-index:15;display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border);border-radius:11px 11px 0 0}
+.edbar{position:sticky;top:48px;z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border);border-radius:11px 11px 0 0}
 .edbar > *{flex:0 0 auto}.edbar > .grow{flex:1 1 0}
-.edbar .ftitle{flex:0 1 auto;field-sizing:content;min-width:90px;text-overflow:ellipsis;max-width:100%;border:1px solid transparent;background:none;border-radius:6px;padding:5px 8px;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.edbar > .edacts{display:flex;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-left:auto}
+.edbar .ftitle{flex:0 1 auto;field-sizing:content;min-width:min(300px,70%);text-overflow:ellipsis;max-width:100%;border:1px solid transparent;background:none;border-radius:6px;padding:5px 8px;font-size:17px;font-weight:650;letter-spacing:-.01em}
 .fw.core .ftitle{color:var(--core)} .fw.cm .ftitle{color:var(--cm)}
 .ftitle:hover{border-color:var(--border-2)}
 .fw.ed .fixpill{padding:4px 11px;font-size:13px}
@@ -3322,10 +3323,11 @@ function stepEdit(f) {
   return `<div class="fw ed ${f.type}"><div class="edbar">${btn("mine-list", ic("left"), f.type, "icon-btn", 'aria-label="Khung của tôi" title="Khung của tôi"')}
       <input class="ftitle" id="fw-name" type="text" data-f="fw-name" value="${esc(f.name)}" placeholder="Tên khung" aria-label="Tên khung">
       ${tip(`Bấm vào ô để sửa. Bôi đen chữ để hỏi AI hoặc nhờ AI sửa.<br>Rê chuột vào một năng lực để xem nguồn, viết lại hoặc bỏ.<br>Bản nháp tự lưu. Bấm Lưu để chốt phiên bản và tải file.${said ? `<br><br>${esc(said)}` : ""}`, "r")}
-      <span class="grow"></span>${saved ? `<span class="tag t-green">Đã lưu v${v.v}</span>` : fixPill(f)}
+      <div class="edacts">${saved ? `<span class="tag t-green">Đã lưu v${v.v}</span>` : fixPill(f)}
+      ${btn("new-frame", `${ic("plus")}Tạo khung mới`, f.type, "btn btn-sm")}
       ${canEdit(f) ? btn("redo", "Thêm tài liệu", "", "btn btn-sm") : ""}
       <span class="mnuw">${btn("fmenu", ic("dots"), "", "icon-btn", `aria-label="Thêm" title="Thêm" aria-haspopup="menu" aria-expanded="${R.fmenu}"`)}${menu}</span>
-      ${saved ? btn("dl", "Tải Excel", `${f.id}|${v.v}|xlsx`, "btn btn-p") : btn("save", "Lưu", "", "btn btn-p")}</div>
+      ${saved ? btn("dl", "Tải Excel", `${f.id}|${v.v}|xlsx`, "btn btn-p") : btn("save", "Lưu", "", "btn btn-p")}</div></div>
     <div class="fw-b">${framePanel(f)}${R.more ? moreView(f) : ""}${R.fhist && (f.fhist || []).length ? frameHistBox(f) : ""}${R.fe ? frameEditBox(f) : ""}
       ${n ? boardTable(f) : ""}
       <div class="row edfoot"><span class="small muted">${n} năng lực${n < lo || n > hi ? `, nên có ${rangeText(f.type)}` : ""}</span></div>
@@ -4080,6 +4082,12 @@ const ACT = {
   clear(id) { const it = curItem(id); if (it) { delete it.unsure; if (R.ftip === id) R.ftip = null; } render(); },
   edit(id) { const f = frameById(id); if (!f || !canEdit(f)) return; leave(); R.open = {}; S.ui.sec = f.type; S.cur[f.type] = id; render(true); scrollTop(); },
   make() { const f = cur(); if (TYPES[S.ui.sec] && (!f || S.forms[S.ui.sec].redo === f.id)) makeFrame(S.ui.sec); },
+  /* Rời bản đang mở để tạo khung khác. Bản nháp cũ đã tự lưu, mở lại ở Khung của tôi */
+  "new-frame"(type) {
+    const f = cur(); if (!TYPES[type] || !f) return;
+    leave(); S.cur[type] = null; S.forms[type] = newForm(type); R.open = {}; R.add = newAdd(); R.createErr = ""; save(); render(true); scrollTop();
+    toast(`“${f.name}” vẫn còn ở Khung của tôi.`);
+  },
   redo() {
     const f = cur(); if (!f || !canEdit(f)) return;
     leave();
