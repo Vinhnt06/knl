@@ -343,3 +343,9 @@ Trên bảng, mỗi năng lực có chữ i luôn hiện cạnh tên để xem n
 - Mọi tài liệu được chọn, tải thêm và tài liệu Mặc định đều được dùng. Không bỏ tài liệu hay ý nào chỉ vì trái nhau, kể cả Chiến lược ở khung Chuyên môn (trước đây chỉ để tham khảo, nay cũng phải phủ).
 - Khi trái nhau: JD, KPI, tài liệu tải thêm và câu trả lời được ưu tiên trong cách viết; ý bên kia vẫn phải đọc thấy (level cao hơn hoặc năng lực riêng).
 - Chỉ gộp khi trùng nghĩa (MECE).
+
+## Thêm tài liệu vào khung đang làm (2026-12-28)
+
+- Quay lại bước 1, bảng đang làm được tích sẵn làm nguồn (mã `fw:<id khung>~cu`), tài liệu cũ vẫn tích.
+- Danh sách chọn chia hai nhóm: Khung năng lực và Tài liệu.
+- AI giữ các năng lực của bảng đang làm, bổ sung ý từ tài liệu mới, chỉ gộp khi trùng nghĩa. Bản cũ nằm trong Lịch sử.

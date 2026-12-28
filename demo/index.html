@@ -99,6 +99,7 @@ label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
 .subtabs{margin-top:20px}.subtabs + .ph{margin-top:14px}
 .ph{position:relative;z-index:12}
+.slgroup{padding:10px 12px 4px;font-size:12px;font-weight:700;color:var(--muted)}
 .lblrow{display:flex;align-items:center;gap:2px}
 .htitle{display:flex;align-items:center;gap:4px}
 .title{font-size:24px;line-height:1.2;letter-spacing:-.02em;color:var(--strong);margin:0;font-weight:650}
@@ -1214,7 +1215,15 @@ const isHidden = id => ((SYNC.background || {}).ids || []).includes(id);
 const docById = id => S.docs.find(d => d.id === id) || null;
 /* Số thứ tự tăng dần, để biết nguồn đổi trước hay sau lần lưu khung */
 const nextSeq = () => (S.seq = (S.seq || 0) + 1);
-const frameById = id => S.frames.find(f => f.id === id) || null;
+/* "<id>~cu": bảng đang làm dở của khung đó, dùng làm nguồn khi thêm tài liệu */
+const frameById = id => {
+  const s = String(id);
+  if (!s.endsWith("~cu")) return S.frames.find(f => f.id === id) || null;
+  const g = S.frames.find(f => f.id === s.slice(0, -3));
+  return g && g.base ? { id: s, prev: true, type: g.type, owner: g.owner, name: `${g.name} (bảng đang làm)`, versions: [{ v: 0, at: g.base.at, snap: { items: g.base.items } }] } : null;
+};
+/* Bảng đang làm dở, chỉ có khi đang thêm tài liệu vào một khung */
+const prevFrame = F0 => (F0.redo ? frameById(`${F0.redo}~cu`) : null);
 const latest = f => (f && f.versions.length ? f.versions[f.versions.length - 1] : null);
 const lineKey = t => nameKey(t);
 const fmtStamp = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}${s.slice(11) && s.slice(11) !== "00:00" ? ` ${s.slice(11)}` : ""}` : "Chưa rõ";
@@ -1696,7 +1705,7 @@ const ownSaved = exceptId => savedFrames(exceptId).filter(ownFrame);
 const savedFrames = exceptId => S.frames.filter(f => f.versions.length && f.id !== exceptId);
 /* Chỉ khung Chuyên môn dùng lại được làm nguồn, và chỉ cho khung Chuyên môn */
 const reusable = type => savedFrames().filter(f => f.type === type);
-const selection = () => [...S.docs.map(d => d.id).filter(picked), ...reusable(form().type).map(f => `fw:${f.id}`).filter(picked)];
+const selection = () => [...S.docs.map(d => d.id).filter(picked), ...[prevFrame(form()), ...reusable(form().type).filter(f => f.id !== form().redo)].filter(Boolean).map(f => `fw:${f.id}`).filter(picked)];
 function formProblems() {
   const F0 = form(), out = [], sel = selection(), cm = F0.type === "cm", need = realNeed(), ev = evidence(F0.type, sel), n = ev.lines;
   if (cm && nameKey(F0.pos).length < 2) out.push("Nhập vị trí công việc.");
@@ -2540,7 +2549,7 @@ const sourcePayload = sel => sel.map(docById).filter(d => d && !isRef(d) && !isB
 }));
 /* Khung năng lực cũ người dùng chọn: tài liệu loại "khung cũ" và khung đã lưu. AI phải tham khảo */
 const referencePayload = sel => sel.map(docById).filter(d => isRef(d) && !isBg(d)).map(d => ({ name: d.name, from: "tài liệu tải lên", lines: contentLines(d).map(x => x.t) }))
-  .concat(sel.filter(x => x.startsWith("fw:")).map(x => { const g = frameById(x.slice(3)), v = g && latest(g); return v ? { name: g.name, from: "khung đã lưu", competencies: v.snap.items.map(i => ({ name: i.name, definition: i.def, levels: i.l })) } : null; }).filter(Boolean));
+  .concat(sel.filter(x => x.startsWith("fw:")).map(x => { const g = frameById(x.slice(3)), v = g && latest(g); return v ? { name: g.name, from: g.prev ? "khung đang làm dở" : "khung đã lưu", competencies: v.snap.items.map(i => ({ name: i.name, definition: i.def, levels: i.l })) } : null; }).filter(Boolean));
 /* Đối chiếu: nguồn nào thật sự được nạp vào lệnh gửi AI, bao nhiêu ý, bao nhiêu ký tự */
 function loadedReport(sel) {
   const rows = sourcePayload(sel).map(x => ({ name: x.name, kind: DOC_TYPES[x.type], lines: x.lines.length, chars: x.lines.join("").length }))
@@ -3252,11 +3261,12 @@ function docsFor(type, F0) {
   const far = tree.nets.filter(n => n !== mine).flatMap(n => [n.common, ...n.positions.values()]).flatMap(x => leaf(x)).filter(x => { const id = x.d ? x.d.id : `fw:${x.f.id}`; return picked(id) || R.unpicked[id]; });
   return [...here.flatMap(p => leaf(p, true)), ...(mine ? leaf(mine.common) : []), ...list.filter(p => !here.includes(p)).flatMap(p => leaf(p)), ...tree.shared.map(d => ({ d })), ...far];
 }
+const countKinds = list => { const k = list.filter(x => x.id.startsWith("fw:")).length; return [k && `${k} khung`, list.length - k && `${list.length - k} tài liệu`].filter(Boolean).join(", "); };
 function pickRow({ d, f, hit }) {
   const id = d ? d.id : `fw:${f.id}`, st = d ? docState(d) : { usable: true }, see = d ? d.id : f.id, open = R.docSee[see], v = f && latest(f);
-  const meta = d ? `${DOC_TYPES[d.type]} · ${esc(scopeLabel(d))}` : `Khung đã lưu${ownFrame(f) ? "" : ` · của ${esc(f.owner)}`}`;
-  const more = d ? `${d.lines.length} ý · v${d.ver} · người tải: ${uploader(d)}${d.desc ? ` · ${d.desc}` : ""}` : `v${v.v} · ${v.snap.items.length} năng lực`;
-  const tools = `${btn("doc-see", ic("search"), see, `icon-btn ${open ? "on" : ""}`, `aria-label="Xem nội dung" title="Xem nội dung" aria-expanded="${!!open}"`)}${d ? btn("doc-dl", ic("download"), d.id, "icon-btn", 'aria-label="Tải bản đã đọc" title="Tải bản đã đọc"') : btn("dl", ic("download"), `${f.id}|${v.v}|xlsx`, "icon-btn", 'aria-label="Tải Excel" title="Tải Excel"')}${d && canDelDoc(d) ? docDelBtn(d) : ""}`;
+  const meta = d ? `${DOC_TYPES[d.type]} · ${esc(scopeLabel(d))}` : f.prev ? "Bảng đang làm dở" : `Khung đã lưu${ownFrame(f) ? "" : ` · của ${esc(f.owner)}`}`;
+  const more = d ? `${d.lines.length} ý · v${d.ver} · người tải: ${uploader(d)}${d.desc ? ` · ${d.desc}` : ""}` : `${f.prev ? "" : `v${v.v} · `}${v.snap.items.length} năng lực`;
+  const tools = `${btn("doc-see", ic("search"), see, `icon-btn ${open ? "on" : ""}`, `aria-label="Xem nội dung" title="Xem nội dung" aria-expanded="${!!open}"`)}${d ? btn("doc-dl", ic("download"), d.id, "icon-btn", 'aria-label="Tải bản đã đọc" title="Tải bản đã đọc"') : f.prev ? "" : btn("dl", ic("download"), `${f.id}|${v.v}|xlsx`, "icon-btn", 'aria-label="Tải Excel" title="Tải Excel"')}${d && canDelDoc(d) ? docDelBtn(d) : ""}`;
   return `<div class="srwrap"><div class="srow ${st.usable ? "" : "off"}" title="${esc(more)}"><label class="srl"><input type="checkbox" data-f="pick" data-a="${id}" ${picked(id) ? "checked" : ""} ${st.usable ? "" : "disabled"}><span class="two-l"><b>${esc(d ? d.name : f.name)}</b><small>${meta}</small></span></label>${hit ? `<span class="tag t-green">Đúng vị trí</span>` : ""}${d ? unfitNote(d.name) : ""}${st.usable ? "" : `<span class="tag ${st.cls}">${st.label}</span>`}<span class="srt">${tools}</span></div>${open ? (d ? docLinesView(d) : frameSnapView(f)) : ""}</div>`;
 }
 /* Hướng dẫn nên tải tài liệu gì, kèm ví dụ và file mẫu */
@@ -3307,7 +3317,7 @@ function askBox(F0, an, ev) {
 function stepChoose(type) {
   const F0 = S.forms[type], core = type === "core";
   if (R.making === type) return `${typeHead(type)}<section class="panel pad"><div class="aiwait" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><b>${R.makeAt === "write" ? "AI đang viết bảng…" : "AI đang đọc tài liệu…"}</b></div></section>`;
-  const probs = formProblems(), sel = selection(), rows = docsFor(type, F0), ids = rows.map(x => x.d ? x.d.id : `fw:${x.f.id}`);
+  const probs = formProblems(), sel = selection(), prev = prevFrame(F0), rows = [...(prev ? [{ f: prev }] : []), ...docsFor(type, F0)], ids = rows.map(x => x.d ? x.d.id : `fw:${x.f.id}`);
   const an = F0.stage === 2 && !probs.length && evidence(type, sel).lines < realNeed() && !evidence(type, sel).ok ? analysis(type, F0, sel) : null, ev = an && evidence(type, sel, formAnswers(F0, an));
   const say = probs[0] || (ev && !ev.ok ? `Còn thiếu ${ev.lack} câu trả lời.` : "");
   const txt = (f, label, ph) => `<label class="of"><span>${label}</span><input id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" autocomplete="off"></label>`;
@@ -3318,8 +3328,8 @@ function stepChoose(type) {
     ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>${clashNote(F0)}`}
     <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
     ${flashView()}${R.add.open ? addForm() : ""}
-    ${rows.length ? `<button type="button" class="docpick" data-act="toggle" data-a="docs" aria-expanded="${open}"><span>${chosen.length ? `Đã chọn ${chosen.length} tài liệu` : "Chọn tài liệu có sẵn"}</span><small>${rows.length} tài liệu</small>${ic("chev", open ? "up" : "down")}</button>
-    ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${rows.map(pickRow).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${esc(x.name)}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
+    ${rows.length ? `<button type="button" class="docpick" data-act="toggle" data-a="docs" aria-expanded="${open}"><span>${chosen.length ? `Đã chọn ${countKinds(chosen)}` : "Chọn khung hoặc tài liệu có sẵn"}</span><small>${countKinds(rows.map(x => ({ id: x.d ? x.d.id : "fw:" })))}</small>${ic("chev", open ? "up" : "down")}</button>
+    ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${[["Khung năng lực", rows.filter(x => x.f)], ["Tài liệu", rows.filter(x => x.d)]].filter(([, g]) => g.length).map(([n, g]) => `<div class="slgroup">${n} <span class="mono">${g.length}</span></div>${g.map(pickRow).join("")}`).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${ic(x.id.startsWith("fw:") ? "seal" : "file")}${esc(x.name)}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
     ${an ? askBox(F0, an, ev) : ""}
     ${R.createErr ? `<div class="errt" role="alert" style="margin-top:14px">${ic("warn")}${esc(R.createErr)}</div>` : ""}
     <div class="unav stick"><span class="hint">${say ? esc(say) : sel.length || an ? "" : tip(hasDefault() ? "Chưa chọn tài liệu: AI soạn theo tài liệu chung của công ty." : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu.")}</span>${btn("make", F0.redo ? "Tạo lại bảng" : "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
@@ -4144,7 +4154,8 @@ const ACT = {
   redo() {
     const f = cur(); if (!f || !canEdit(f)) return;
     leave();
-    S.forms[f.type] = { ...newForm(f.type), redo: f.id, group: f.group, groupSet: true, dept: f.dept, pos: f.pos, senior: f.senior, pick: Object.fromEntries([...S.docs.map(d => [d.id, false]), ...f.sel.map(x => [x, true])]) };
+    f.base = { at: nowStamp(), items: clone(f.items) };
+    S.forms[f.type] = { ...newForm(f.type), redo: f.id, group: f.group, groupSet: true, dept: f.dept, pos: f.pos, senior: f.senior, pick: Object.fromEntries([...S.docs.map(d => [d.id, false]), ...f.sel.map(x => [x, true]), [`fw:${f.id}~cu`, true]]) };
     R.open = { docs: true }; render(true); scrollTop();
   },
   "redo-back"() { const t = S.ui.sec; if (!TYPES[t]) return; S.forms[t] = newForm(t); leave(); R.open = {}; render(true); scrollTop(); },
