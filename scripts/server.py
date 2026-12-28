@@ -33,12 +33,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import knl_auth as auth  # noqa: E402
 import knl_link  # noqa: E402
 import knl_pdf  # noqa: E402
+import knl_prompt  # noqa: E402
 import knl_state  # noqa: E402
 from knl_auth import AuthError  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 512 * 1024
-ALLOWED_TASKS = {"analyze", "draft", "regen", "more", "term", "frameedit", "brief", "scan", "link", "verbs", "check", "pdf"}
 # Việc được máy chủ tự kèm tài liệu nền (người dùng không thấy, không gửi lên)
 BACKGROUND_TASKS = {"draft", "regen", "more"}
 # Ít nhất bao nhiêu ý thật của người dùng thì AI mới được soạn (khi quản trị viên chưa đổi)
@@ -781,7 +781,7 @@ def google_user_for(info: dict[str, Any]) -> str:
 
 COOKIE = "knl_sid"
 OAUTH_COOKIE = "knl_oauth"
-PUBLIC_FILES = {"/demo/index.html", "/demo/privacy.html", "/favicon.ico"}  # chỉ trang web được phát công khai, không phát file nào khác
+PUBLIC_FILES = {"/demo/index.html", "/demo/ai-shared.js", "/demo/privacy.html", "/favicon.ico"}  # chỉ trang web được phát công khai, không phát file nào khác
 
 
 class KNLHandler(SimpleHTTPRequestHandler):
@@ -1128,13 +1128,11 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 raise AuthError(403, "Cần đổi mật khẩu trước.")
             body = self._read_body()
             task = str(body.get("task", "")).strip()
-            if task not in ALLOWED_TASKS:
+            if task not in knl_prompt.TASKS:
                 raise AuthError(400, f"Invalid task: {task}")
-            system_text = str(body.get("system", "")).strip()
-            if not system_text:
-                raise AuthError(400, "Missing system prompt")
-            schema = body.get("schema")
-            state = auth.read_state().get("data") if task in BACKGROUND_TASKS else None
+            state = auth.read_state().get("data")
+            # Luật và khuôn JSON do máy chủ dựng; "system", "schema" trình duyệt gửi lên (nếu có) bị bỏ
+            system_text, schema = knl_prompt.build(task, body.get("input", {}), state)
             guard_input(task, body.get("input", {}), state)
             user_input, bg_ids = attach_background(task, body.get("input", {}), state)
             pdf = knl_pdf.held(user["username"], user_input.get("file") if isinstance(user_input, dict) else None) if task == "pdf" else None
@@ -1143,7 +1141,7 @@ class KNLHandler(SimpleHTTPRequestHandler):
                 task=task,
                 system_text=system_text,
                 user_input=user_input,
-                schema=schema if isinstance(schema, dict) else None,
+                schema=schema,
                 preferred_provider=str(body.get("provider", "auto")),
                 strict=bool(body.get("strict", False)),
                 pdf=pdf,
