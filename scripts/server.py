@@ -567,6 +567,9 @@ def guard_input(task: str, user_input: Any, data: Any = None) -> None:
         body = _texts([comp.get("definition")]) | _texts(comp.get("levels"))
         if not (body if inp.get("partKey") == "name" else _texts([comp.get("name")])):
             raise AuthError(422, "Chưa đủ nguồn để AI viết lại: năng lực này còn trống.")
+    elif task == "ask":
+        if not _texts([inp.get("selected")]) or not _texts([inp.get("request")]):
+            raise AuthError(422, "Chưa có gì để hỏi AI: bôi đen một đoạn rồi gõ câu hỏi.")
     elif task == "frameedit":
         if not _texts(inp.get("competencies"), "name") or not _texts([inp.get("instruction")]):
             raise AuthError(422, "Chưa đủ nguồn để AI sửa: khung còn trống hoặc chưa ghi yêu cầu.")

@@ -63,14 +63,14 @@ Hai loại không được trùng tên năng lực. Khi soạn khung Chuyên mô
 - Thiếu loại tài liệu nên có (Cốt lõi: Văn hóa, Chiến lược; Chuyên môn: JD, KPI) thì **nhắc một câu, không chặn**.
 - Tài liệu có bản mới: khung đã dùng nó hiện **Cần rà soát**.
 
-## 5. Bốn bước tạo khung
+## 5. Tạo khung: một nút, ra bảng luôn (từ 2026-12-28)
 
-| Bước | Làm gì | Được đi tiếp khi |
-|---|---|---|
-| 1. Chọn nguồn | Nhập vị trí (Chuyên môn); chọn hoặc tải tài liệu | Có phòng ban (Chuyên môn) và ít nhất **3 ý rõ ràng** |
-| 2. Phân tích level | Xem việc nào thuộc Level nào, sửa nếu sai; trả lời câu AI hỏi | Đủ tài liệu thì câu hỏi không bắt buộc; thiếu tài liệu thì phải trả lời cho đủ ý (xem Rào nguồn, 2026-12-25) |
-| 3. Soạn & chỉnh | Xem **bảng 6 cột**, sửa; chat; gen lại; **gen thêm**; AI hỏi; xử lý trùng và sót | Đi tiếp lúc nào cũng được |
-| 4. Lưu | Đặt tên, ghi chú, lưu phiên bản, tải CSV | Không còn lỗi chặn |
+| Màn | Làm gì |
+|---|---|
+| Nhập | Một dòng **Cấp bậc, Vị trí, Thâm niên** (Cốt lõi không có dòng này), tích hoặc tải tài liệu, bấm **Tạo bảng** |
+| Bảng | AI đọc tài liệu rồi viết luôn bảng 6 cột. Sửa ngay trong ô, bôi đen chữ để hỏi AI, bấm **Lưu**, rồi **Tải Excel** |
+
+Các mục cũ bên dưới có nhắc "Bước 1, 2, 3, 4" là cách làm trước ngày 2026-12-28.
 
 ### Phân biệt 3 level
 
@@ -317,3 +317,9 @@ Cả sáu trường hợp đi từ nguồn đến file CSV đủ cột (nay là 
   - Khung đỏ “Chưa lưu được, còn N việc cần xử lý” (`fixPanel`) nằm ở đầu bước Lưu và ở mục Kiểm tra của bước Chỉnh sửa. Mỗi việc một dòng, có nút xử lý ngay; nhiều lỗi của cùng một năng lực gộp thành một việc (`fixRows`). Thanh dưới cùng luôn có nhãn đỏ “Còn N việc cần xử lý”.
   - Quy tắc nào chặn lưu thì giữ nguyên (`blockers`). Quản trị viên tắt được phần “Bắt buộc xử lý hết rồi mới lưu được” ở Không trùng, không sót.
   - Lỗi AI viết bằng lời thường (`AI_SAYS`), không hiện tên model hay mã lỗi. Chi tiết kỹ thuật chỉ còn ở trang Lệnh gửi AI của quản trị viên.
+- **Làm lại giao diện người dùng (2026-12-28):**
+  - Bỏ thanh bước, hộp Hướng dẫn, khung "Nên tải tài liệu gì?" và chip gợi ý ở trang người dùng. Giải thích nằm sau chữ **i** (`tip`), rê chuột mới hiện.
+  - **Tạo bảng** (`makeFrame`): AI phân tích, soạn, mở thẳng bảng. Không còn màn duyệt danh sách dự kiến. AI chỉ hỏi khi tài liệu chưa đủ ý (`askBox`); luật "không tự nghĩ ra khung" giữ nguyên. Đổi trang giữa chừng vẫn tạo xong và báo.
+  - **Bảng** (`boardTable`): mỗi ô là ô gõ. Rê chuột vào một năng lực mới hiện các nút: lấy từ đâu, AI viết lại, lịch sử, bỏ. Có lỗi thì hiện nhãn "Cần xem". Việc ít dùng nằm trong nút ba chấm.
+  - **Lưu**: còn lỗi thì mở danh sách việc cần xử lý, không để nút mờ. Các luật chặn lưu giữ nguyên.
+  - **Bôi đen để hỏi AI** (việc `ask` trong `demo/ai-shared.js`): hỏi thì AI trả lời; bảo sửa thì AI đưa đoạn thay, hiện chỗ khác, bấm **Thay vào bảng** mới đổi. Đoạn thay phải qua các luật của ô đó, và ghi vào Lịch sử.
