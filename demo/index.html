@@ -829,6 +829,7 @@ tr.hl td,.ci.hl,.lvf.hl{animation:hlflash 4s ease-out}@keyframes hlflash{0%,70%{
 .docpick .i.down{transform:rotate(90deg)}.docpick .i.up{transform:rotate(-90deg)}
 .picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pchip{display:inline-flex;align-items:center;gap:2px;padding:2px 3px 2px 11px;border:1px solid var(--border);border-radius:9999px;background:var(--surface-2);font-size:13px}
+.pchip .tag{margin-left:5px}
 .pchip .icon-btn{width:22px;height:22px;border-radius:50%}
 .slall{padding:8px 14px;border-bottom:1px solid var(--border);text-align:right}
 .dochead{margin-top:20px;gap:6px}.dochead .h3{margin:0}.dochead .linkbtn{margin-right:8px}
@@ -3272,12 +3273,14 @@ function docsFor(type, F0) {
   return [...here.flatMap(p => leaf(p, true)), ...(mine ? leaf(mine.common) : []), ...list.filter(p => !here.includes(p)).flatMap(p => leaf(p)), ...tree.shared.map(d => ({ d })), ...far];
 }
 const countKinds = list => { const k = list.filter(x => x.id.startsWith("fw:")).length; return [k && `${k} khung`, list.length - k && `${list.length - k} tài liệu`].filter(Boolean).join(", "); };
+/* Nhãn nhỏ cho biết ai tải tài liệu lên: quản trị viên, chính mình hay người khác */
+const byBadge = d => isAdminDoc(d) ? `<span class="tag t-blue">Admin</span>` : isMine(d) ? `<span class="tag t-green">Bạn</span>` : `<span class="tag">${esc(d.owner)}</span>`;
 function pickRow({ d, f, hit }) {
   const id = d ? d.id : `fw:${f.id}`, st = d ? docState(d) : { usable: true }, see = d ? d.id : f.id, open = R.docSee[see], v = f && latest(f);
   const meta = d ? `${DOC_TYPES[d.type]} · ${esc(scopeLabel(d))}` : f.prev ? "Bảng đang làm dở" : `Khung đã lưu${ownFrame(f) ? "" : ` · của ${esc(f.owner)}`}`;
   const more = d ? `${d.lines.length} ý · v${d.ver} · người tải: ${uploader(d)}${d.desc ? ` · ${d.desc}` : ""}` : `${f.prev ? "" : `v${v.v} · `}${v.snap.items.length} năng lực`;
   const tools = `${btn("doc-see", ic("search"), see, `icon-btn ${open ? "on" : ""}`, `aria-label="Xem nội dung" title="Xem nội dung" aria-expanded="${!!open}"`)}${d ? btn("doc-dl", ic("download"), d.id, "icon-btn", 'aria-label="Tải bản đã đọc" title="Tải bản đã đọc"') : f.prev ? "" : btn("dl", ic("download"), `${f.id}|${v.v}|xlsx`, "icon-btn", 'aria-label="Tải Excel" title="Tải Excel"')}${d && canDelDoc(d) ? docDelBtn(d) : ""}`;
-  return `<div class="srwrap"><div class="srow ${st.usable ? "" : "off"}" title="${esc(more)}"><label class="srl"><input type="checkbox" data-f="pick" data-a="${id}" ${picked(id) ? "checked" : ""} ${st.usable ? "" : "disabled"}><span class="two-l"><b>${esc(d ? d.name : f.name)}</b><small>${meta}</small></span></label>${hit ? `<span class="tag t-green">Đúng vị trí</span>` : ""}${d ? unfitNote(d.name) : ""}${st.usable ? "" : `<span class="tag ${st.cls}">${st.label}</span>`}<span class="srt">${tools}</span></div>${open ? (d ? docLinesView(d) : frameSnapView(f)) : ""}</div>`;
+  return `<div class="srwrap"><div class="srow ${st.usable ? "" : "off"}" title="${esc(more)}"><label class="srl"><input type="checkbox" data-f="pick" data-a="${id}" ${picked(id) ? "checked" : ""} ${st.usable ? "" : "disabled"}><span class="two-l"><b>${esc(d ? d.name : f.name)}</b><small>${meta}</small></span></label>${d ? byBadge(d) : ""}${hit ? `<span class="tag t-green">Đúng vị trí</span>` : ""}${d ? unfitNote(d.name) : ""}${st.usable ? "" : `<span class="tag ${st.cls}">${st.label}</span>`}<span class="srt">${tools}</span></div>${open ? (d ? docLinesView(d) : frameSnapView(f)) : ""}</div>`;
 }
 /* Hướng dẫn nên tải tài liệu gì, kèm ví dụ và file mẫu */
 const DOC_GUIDE = {
@@ -3332,14 +3335,14 @@ function stepChoose(type) {
   const say = probs[0] || (ev && !ev.ok ? `Còn thiếu ${ev.lack} câu trả lời.` : "");
   const txt = (f, label, ph) => `<label class="of"><span>${label}</span><input id="${f}" type="text" data-f="${f}" value="${esc(F0[f.slice(2)])}" placeholder="${ph}" autocomplete="off"></label>`;
   /* Danh sách gập lại: đóng thì chỉ thấy tên tài liệu đã chọn */
-  const chosen = rows.map(x => x.d ? { id: x.d.id, name: x.d.name } : { id: `fw:${x.f.id}`, name: x.f.name }).filter(x => picked(x.id)), open = !!R.open.docs;
+  const chosen = rows.map(x => x.d ? { id: x.d.id, name: x.d.name, d: x.d } : { id: `fw:${x.f.id}`, name: x.f.name }).filter(x => picked(x.id)), open = !!R.open.docs;
   return `${typeHead(type, F0.redo ? `${btn("redo-back", `${ic("left")}Quay lại bảng`, "", "linkbtn")}${tip("Thêm tài liệu rồi bấm Tạo lại bảng. AI soạn lại từ đầu, bảng cũ nằm trong Lịch sử.", "r")}` : "")}
   <section class="panel pad">
     ${core ? "" : `<div class="onebar"><label class="of"><span>Cấp bậc</span><select data-f="f-group">${Object.entries(GROUPS).map(([k, n]) => `<option value="${k}" ${groupOf(F0) === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>${txt("f-pos", "Vị trí", "Ví dụ: Nhân viên kinh doanh")}${txt("f-senior", "Thâm niên (nếu có)", "Ví dụ: 1 năm")}</div>${clashNote(F0)}`}
     <div class="row dochead"><h2 class="h3">Tài liệu</h2>${tip(docTip(type))}<span class="grow"></span>${R.add.open ? "" : btn("add-open", `${ic("upload")}Tải lên`, "", "btn btn-sm")}</div>
     ${F0.auto ? `<p class="small strong" style="margin:0 0 8px">Tải tài liệu mới lên rồi bấm Lưu, AI tự soạn thêm năng lực.</p>` : ""}${flashView()}${R.add.open ? addForm() : ""}
     ${rows.length ? `<button type="button" class="docpick" data-act="toggle" data-a="docs" aria-expanded="${open}"><span>${chosen.length ? `Đã chọn ${countKinds(chosen)}` : "Chọn khung hoặc tài liệu có sẵn"}</span><small>${countKinds(rows.map(x => ({ id: x.d ? x.d.id : "fw:" })))}</small>${ic("chev", open ? "up" : "down")}</button>
-    ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${[["Khung năng lực", rows.filter(x => x.f)], ["Tài liệu", rows.filter(x => x.d)]].filter(([, g]) => g.length).map(([n, g]) => `<div class="slgroup">${n} <span class="mono">${g.length}</span></div>${g.map(pickRow).join("")}`).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${ic(x.id.startsWith("fw:") ? "seal" : "file")}${esc(x.name)}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
+    ${open ? `<div class="slist">${ids.filter(pickable).length > 1 ? `<div class="slall">${pickAllBtn(ids)}</div>` : ""}${[["Khung năng lực", rows.filter(x => x.f)], ["Admin tải lên", rows.filter(x => x.d && isAdminDoc(x.d))], ["Người dùng tải lên", rows.filter(x => x.d && !isAdminDoc(x.d))]].filter(([, g]) => g.length).map(([n, g]) => `<div class="slgroup">${n} <span class="mono">${g.length}</span></div>${g.map(pickRow).join("")}`).join("")}</div>` : chosen.length ? `<div class="picked">${chosen.map(x => `<span class="pchip">${ic(x.id.startsWith("fw:") ? "seal" : "file")}${esc(x.name)}${x.d ? byBadge(x.d) : ""}${btn("unpick", ic("x"), x.id, "icon-btn", `aria-label="Bỏ chọn ${esc(x.name)}" title="Bỏ chọn"`)}</span>`).join("")}</div>` : ""}` : R.add.open ? "" : core || F0.pos.trim() ? `<p class="small muted nodoc">Chưa có tài liệu. Bấm Tải lên.</p>` : ""}
     ${an ? askBox(F0, an, ev) : ""}
     ${R.createErr ? `<div class="errt" role="alert" style="margin-top:14px">${ic("warn")}${esc(R.createErr)}</div>` : ""}
     <div class="unav stick"><span class="hint">${say ? esc(say) : sel.length || an ? "" : tip(hasDefault() ? "Chưa chọn tài liệu: AI soạn theo tài liệu chung của công ty." : "Chưa chọn tài liệu, AI sẽ hỏi bạn vài câu.")}</span>${btn("make", F0.redo ? "Tạo lại bảng" : "Tạo bảng", "", "btn btn-p", say ? "disabled" : "")}</div>
