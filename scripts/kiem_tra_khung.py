@@ -63,6 +63,21 @@ def contains_term(text: str, term: str) -> bool:
     return k in t
 
 
+# "Đúng định hướng", "định hướng đã có", "chuyển đổi số" là danh từ, không tính là động từ cấp cao
+NOUN_BEFORE = ("đúng", "theo", "các", "những", "một", "về", "của", "bám sát", "nắm", "nắm bắt", "nắm rõ", "hiểu", "hiểu rõ",
+               "tuân thủ", "thực hiện", "triển khai", "truyền đạt", "phổ biến", "cụ thể hóa")
+NOUN_AFTER = ("đã", "được giao", "được duyệt", "chung", "của")
+
+
+def high_verb_in(text: str, verb: str) -> bool:
+    k = re.escape(key(verb))
+    before, after = ("|".join(re.escape(key(w)) for w in ws) for ws in (NOUN_BEFORE, NOUN_AFTER))
+    rest = re.sub(re.escape(key("chuyển đổi số")) + r"(?!\w| liệu)", " , ", key(text))
+    rest = re.sub(rf"(?<!\w)(?:{before})\s+{k}(?!\w)", " , ", rest)
+    rest = re.sub(rf"(?<!\w){k}(?=\s+(?:{after})(?!\w))", " , ", rest)
+    return contains_term(rest, verb)
+
+
 # ---------- đọc file ----------
 
 @dataclass
@@ -216,7 +231,7 @@ def kiem_tra_nang_luc(nl: NangLuc, cfg: dict) -> list[tuple[str, str, str]]:
             out.append((CANH_BAO, vtl, f"Không thấy động từ đặc trưng của {lv} "
                                       f"(ví dụ: {', '.join(dong_tu.get(lv, [])[:4])})"))
         if key(lv) == key(levels_can[0]):
-            cao = [v for v in cam_l1 if contains_term(bh, v)]
+            cao = [v for v in cam_l1 if high_verb_in(bh, v)]
             if cao:
                 out.append((CANH_BAO, vtl, f"Level 1 dùng động từ cấp cao: {', '.join(cao)}"))
 

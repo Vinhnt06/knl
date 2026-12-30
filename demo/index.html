@@ -1927,6 +1927,16 @@ function frameName(F0) {
 /* =====================================================================
    KIỂM TRA
    ===================================================================== */
+/* “Đúng định hướng”, “định hướng đã có”, “chuyển đổi số” là danh từ, không phải người Level 1 tự làm việc cấp cao */
+const NOUN_BEFORE = ["đúng", "theo", "các", "những", "một", "về", "của", "bám sát", "nắm", "nắm bắt", "nắm rõ", "hiểu", "hiểu rõ", "tuân thủ", "thực hiện", "triển khai", "truyền đạt", "phổ biến", "cụ thể hóa"];
+const NOUN_AFTER = ["đã", "được giao", "được duyệt", "chung", "của"];
+function highVerbIn(text, verb) {
+  const k = toneKey(verb).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), words = list => list.map(toneKey).join("|"), L = "[\\p{L}\\p{N}_]";
+  const rest = toneKey(text).replace(new RegExp(`${toneKey("chuyển đổi số")}(?!${L}| liệu)`, "gu"), " , ")
+    .replace(new RegExp(`(?<!${L})(?:${words(NOUN_BEFORE)})\\s+${k}(?!${L})`, "gu"), " , ")
+    .replace(new RegExp(`(?<!${L})${k}(?=\\s+(?:${words(NOUN_AFTER)})(?!${L}))`, "gu"), " , ");
+  return hasTerm(rest, verb);
+}
 function checkRow(text, lv, R0) {
   const out = [], t = String(text || "").trim();
   if (!t) return ["Nội dung trống."];
@@ -1934,7 +1944,7 @@ function checkRow(text, lv, R0) {
   if (n < R0.min || n > R0.max) out.push(`Độ dài ${n} từ, nên trong khoảng ${R0.min}–${R0.max} từ.`);
   if (R0.period !== false && !t.endsWith(".")) out.push("Thiếu dấu chấm cuối câu.");
   /* Chữ trong ngoặc kép là tên công việc, không tính là động từ của câu */
-  if (lv === "Level 1") { const own = t.replace(/“[^”]*”/g, " "), h = R0.high.filter(v => hasTerm(own, v)); if (h.length) out.push(`Level 1 dùng động từ cấp cao: ${h.join(", ")}.`); }
+  if (lv === "Level 1") { const own = t.replace(/“[^”]*”/g, " "), h = R0.high.filter(v => highVerbIn(own, v)); if (h.length) out.push(`Level 1 dùng động từ cấp cao: ${h.join(", ")}.`); }
   const vg = R0.vague.filter(v => hasTerm(t, v));
   if (vg.length) out.push(`Từ mơ hồ: ${vg.join(", ")}, nên thay bằng hành vi quan sát được.`);
   return out;
